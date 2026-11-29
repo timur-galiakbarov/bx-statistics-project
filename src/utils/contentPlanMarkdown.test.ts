@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { normalizeTelegramRichText } from '../../api/src/services/telegramRichText';
 import { renderContentPlanMarkdown } from './contentPlanMarkdown';
 
 test('content plan markdown escapes HTML', () => {
@@ -17,6 +18,18 @@ test('content plan markdown renders bold, italic and links', () => {
 test('content plan markdown renders lists and quotes', () => {
   assert.equal(renderContentPlanMarkdown('- один\n- два'), '<ul><li>один</li><li>два</li></ul>');
   assert.equal(renderContentPlanMarkdown('> цитата'), '<blockquote>цитата</blockquote>');
+});
+
+test('Telegram Markdown renders article headings as bold and preserves lists and blank lines', () => {
+  const markdown = '# Новогодний стол\n\n## Традиционный вариант\n\n- Оливье\n- Селёдка\n\n**Итого**';
+  const render = (text: string) => renderContentPlanMarkdown(text, 'telegram', { headings: true });
+  const html = render(markdown).split('<div class="cp-empty-line"></div>').join('<br>');
+  assert.deepEqual(normalizeTelegramRichText(html), {
+    html: '<b>Новогодний стол</b>\n\n<b>Традиционный вариант</b>\n\n• Оливье\n• Селёдка\n\n<b>Итого</b>',
+    text: 'Новогодний стол\n\nТрадиционный вариант\n\n• Оливье\n• Селёдка\n\nИтого',
+  });
+  assert.equal(render('#хештег'), '<div>#хештег</div>');
+  assert.equal(render('# **Новый** год'), '<div><strong>Новый год</strong></div>');
 });
 
 

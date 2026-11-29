@@ -22,9 +22,13 @@ function renderInline(value: string) {
 /**
  * Мини-markdown для предпросмотра поста. Вход экранируется, поэтому HTML из
  * текста не исполняется. Поддерживает жирный, курсив, подчёркивание,
- * зачёркивание, код, ссылки, списки и цитаты.
+ * зачёркивание, код, ссылки, списки, цитаты и заголовки.
  */
-export function renderContentPlanMarkdown(text: string, platform: 'telegram' | 'vk' = 'telegram') {
+export function renderContentPlanMarkdown(
+  text: string,
+  platform: 'telegram' | 'vk' = 'telegram',
+  { headings = false } = {},
+) {
   if (platform === 'vk') {
     // Повторяет markdownToVkText на сервере: предпросмотр показывает текст,
     // который уйдёт на стену, без оформления, доступного только в Telegram.
@@ -64,6 +68,12 @@ export function renderContentPlanMarkdown(text: string, platform: 'telegram' | '
       continue;
     }
     closeList();
+    const heading = headings && /^\s{0,3}#{1,6}[ \t]+(.+)$/.exec(line);
+    if (heading) {
+      const title = renderInline(heading[1].replace(/[ \t]+#+[ \t]*$/, '')).replace(/<\/?strong>/g, '');
+      html += '<div><strong>' + title + '</strong></div>';
+      continue;
+    }
     if (/^\s*>\s?/.test(line)) {
       html += '<blockquote>' + renderInline(line.replace(/^\s*>\s?/, '')) + '</blockquote>';
       continue;

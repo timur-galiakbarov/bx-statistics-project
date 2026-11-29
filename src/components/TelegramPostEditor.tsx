@@ -11,6 +11,38 @@ const styles = [
   ['formatBlock', 'Цитата', '❝'],
 ] as const;
 
+const headingTags = 'h1, h2, h3, h4, h5, h6';
+const formattedTags = 'b, strong, i, em, u, s, strike, a[href], blockquote, li';
+
+function renderEditorMarkdown(text: string, options?: { headings: boolean }) {
+  return renderContentPlanMarkdown(text, 'telegram', options).split('<div class="cp-empty-line"></div>').join('<br>');
+}
+
+function clipboardFormatting(plain: string, rich: string) {
+  const fragment = document.createElement('template');
+  fragment.innerHTML = rich;
+  fragment.content.querySelectorAll('script, style, template, noscript').forEach((node) => node.remove());
+
+  // A copied Markdown source can be wrapped in a code block by the browser.
+  const hasRichFormatting = fragment.content.querySelector(`${formattedTags}, ${headingTags}`);
+  if (!hasRichFormatting) {
+    const markdown = renderEditorMarkdown(plain.replace(/\r\n?/g, '\n'), { headings: true });
+    if (/<(?:strong|em|u|s|code|blockquote|li|a)\b/.test(markdown)) {
+      return normalizeTelegramRichText(markdown).html;
+    }
+    if (!fragment.content.querySelector('code') && plain) return '';
+  }
+
+  for (const heading of fragment.content.querySelectorAll(headingTags)) {
+    const block = document.createElement('div');
+    const bold = document.createElement('b');
+    bold.append(...heading.childNodes);
+    block.append(bold);
+    heading.replaceWith(block);
+  }
+  return normalizeTelegramRichText(fragment.innerHTML).html;
+}
+
 export function TelegramPostEditor({ text, html, disabled, onChange }: {
   text: string;
   html?: string;
@@ -25,9 +57,7 @@ export function TelegramPostEditor({ text, html, disabled, onChange }: {
 
   useLayoutEffect(() => {
     if (!field.current || (html !== undefined && html === lastHtml.current)) return;
-    field.current.innerHTML = html === undefined
-      ? normalizeTelegramRichText(renderContentPlanMarkdown(text).split('<div class="cp-empty-line"></div>').join('<br>')).html.replace(/\n/g, '<br>')
-      : normalizeTelegramRichText(html).html.replace(/\n/g, '<br>');
+    field.current.innerHTML = normalizeTelegramRichText(html ?? renderEditorMarkdown(text)).html.replace(/\n/g, '<br>');
     lastHtml.current = html;
   }, [text, html]);
 
@@ -89,8 +119,14 @@ export function TelegramPostEditor({ text, html, disabled, onChange }: {
       aria-disabled={disabled} onInput={sync} onBlur={saveSelection} onMouseUp={saveSelection} onKeyUp={saveSelection}
       onPaste={(event) => {
         event.preventDefault();
+        const plain = event.clipboardData.getData('text/plain');
+        const formatted = clipboardFormatting(plain, event.clipboardData.getData('text/html'));
         saveSelection();
-        apply('insertText', event.clipboardData.getData('text/plain'));
+        if (formatted) {
+          apply('insertHTML', formatted.replace(/\n/g, '<br>'));
+        } else if (plain) {
+          apply('insertText', plain);
+        }
       }}
       onDrop={(event) => event.preventDefault()} />
     <p className="cp-md-hint">Выделите текст, чтобы применить форматирование.</p>

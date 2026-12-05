@@ -181,7 +181,8 @@ export async function uploadVkWallPhoto(userId: string, groupId: string, mediaId
   let invalidParameter: string | undefined;
   try {
     const { upload_url } = await vkApiRequest<{ upload_url: string }>('photos.getWallUploadServer', token, { group_id: groupId });
-    const body = JSON.stringify({ requestId, source: mediaReadUrl(mediaId), destination: upload_url, expiresAt: Date.now() + 60_000 });
+    // Запас до предела функции (60 с) учитывает небольшое расхождение часов API и функции.
+    const body = JSON.stringify({ requestId, source: mediaReadUrl(mediaId), destination: upload_url, expiresAt: Date.now() + 30_000 });
     stage = 'photoRelay';
     const response = await fetch(relay.url, {
       method: 'POST',

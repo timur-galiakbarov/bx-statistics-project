@@ -121,3 +121,59 @@ test('VK photo upload identifies failing stages without exposing secrets', async
   assert.doesNotMatch(JSON.stringify(logs.mock.calls), /private-/);
   assert.equal(logs.mock.calls.length, 30);
 });
+
+test('photo relay accepts the API request when clocks differ and still rejects expired or unsigned requests', async (t) => {
+  const { createRequire } = await import('node:module');
+  const { handler } = createRequire(import.meta.url)('../../../deploy/functions/vk-photo/index.js');
+  const values = {
+    CONTENT_PLAN_VK_PHOTO_RELAY_URL: 'https://functions.yandexcloud.net/testrelay',
+    CONTENT_PLAN_VK_PHOTO_RELAY_SECRET: 'clock-regression-secret-'.repeat(2),
+    VK_PHOTO_RELAY_SECRET: 'clock-regression-secret-'.repeat(2),
+    CONTENT_PLAN_MEDIA_BUCKET: 'test-media', CONTENT_PLAN_MEDIA_ACCESS_KEY: 'test-access', CONTENT_PLAN_MEDIA_SECRET_KEY: 'test-secret'
+  };
+  const previous = Object.fromEntries(Object.keys(values).map((key) => [key, process.env[key]]));
+  Object.assign(process.env, values);
+  t.after(() => Object.entries(previous).forEach(([key, value]) => {
+    if (value === undefined) delete process.env[key]; else process.env[key] = value;
+  }));
+  t.mock.method(console, 'info', () => undefined);
+  t.mock.method(console, 'error', () => undefined);
+  t.mock.method(VkTokenModel, 'findOne', () => ({ sort: () => ({ lean: async () => ({ accessToken: 'test-token' }) }) }));
+  const apiTime = Date.now();
+  let now = apiTime;
+  t.mock.method(Date, 'now', () => now);
+  let clockDifference = -200;
+  let lastEvent: { body: string; headers: Record<string, string> } | undefined;
+  let relayRequest: any;
+  const http = t.mock.method(globalThis, 'fetch', async (target: any, init: any) => {
+    const url = String(target);
+    if (url.includes('/photos.getWallUploadServer?')) return Response.json({ response: { upload_url: 'https://upload.vk.com/photo' } });
+    if (url === values.CONTENT_PLAN_VK_PHOTO_RELAY_URL) {
+      lastEvent = { body: String(init.body), headers: init.headers };
+      now = apiTime + clockDifference;
+      try {
+        const result = await handler(lastEvent);
+        return new Response(result.body, { status: result.statusCode, headers: result.headers });
+      } finally { now = apiTime; }
+    }
+    if (url.startsWith('https://storage.yandexcloud.net/')) return new Response('png', {
+      headers: { 'Content-Type': 'image/png', 'Content-Length': '3' }
+    });
+    if (url === 'https://upload.vk.com/photo') return Response.json({ server: 123, photo: 'uploaded', hash: 'test-hash' });
+    if (url.endsWith('/photos.saveWallPhoto')) return Response.json({ response: [{ id: 456, owner_id: -123 }] });
+    throw new Error('Unexpected request');
+  });
+
+  // Первая проверка воспроизводит прод: часы функции отстают на 200 мс.
+  for (clockDifference of [-200, -5_000, 5_000]) {
+    assert.equal(await uploadVkWallPhoto('user', '123', 'content-plan/test'), 'photo-123_456');
+    assert.ok(lastEvent);
+    relayRequest = lastEvent;
+  }
+  const callsBefore = http.mock.calls.length;
+  now = JSON.parse(relayRequest.body).expiresAt + 1;
+  assert.equal((await handler(relayRequest)).statusCode, 403);
+  now = apiTime;
+  assert.equal((await handler({ ...relayRequest, headers: {} })).statusCode, 403);
+  assert.equal(http.mock.calls.length, callsBefore, 'Expired and unsigned requests must not fetch the file');
+});

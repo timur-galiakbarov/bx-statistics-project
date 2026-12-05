@@ -1,3 +1,4 @@
+import { MAX_VK_PHOTOS, postMediaIds } from './contentPlanAttachments.js';
 import { discardMedia, mediaReadUrl } from './contentPlanMedia.js';
 import mongoose from 'mongoose';
 import { DomainError } from '../errors/domainError.js';
@@ -70,16 +71,28 @@ async function sendAndUpdate(post: any): Promise<ContentPlanPostDto> {
     let externalPostId = '';
     let externalUrl = '';
 
+    const mediaIds = postMediaIds(post);
+    if (mediaIds.length > (post.platform === 'vk' ? MAX_VK_PHOTOS : 1) || new Set(mediaIds).size !== mediaIds.length) {
+      throw new DomainError('Проверьте количество и порядок фото в посте.', { status: 422, code: 'CONTENT_PLAN_MEDIA_INVALID' });
+    }
     if (post.platform === 'vk') {
       const token = await getVkTokenForChannel(channel);
-      const attachment = post.mediaId ? await uploadVkWallPhoto(String(post.userId), channel.externalId, post.mediaId) : undefined;
+      const attachment: string[] = [];
+      for (let index = 0; index < mediaIds.length; index++) {
+        try {
+          attachment.push(await uploadVkWallPhoto(String(post.userId), channel.externalId, mediaIds[index]));
+        } catch (error) {
+          if (error instanceof DomainError) throw new DomainError(`Фото ${index + 1} из ${mediaIds.length}: ${error.message}`, { status: error.status, code: error.code });
+          throw error;
+        }
+      }
       const sent = await sendVkPost(token, channel.externalId, markdownToVkText(post.text), attachment);
       externalPostId = String(sent.postId);
       externalUrl = sent.url;
     } else {
       const bot = await getBotTokenForChannel(channel);
       botId = bot.botId;
-      const sent = await sendTelegramMessage(bot.token, channel.externalId, channel.handle, (post.telegramHtml ?? markdownToTelegramHtml(post.text)), post.mediaId ? mediaReadUrl(post.mediaId) : undefined);
+      const sent = await sendTelegramMessage(bot.token, channel.externalId, channel.handle, (post.telegramHtml ?? markdownToTelegramHtml(post.text)), mediaIds[0] ? mediaReadUrl(mediaIds[0]) : undefined);
       externalPostId = String(sent.messageId);
       externalUrl = sent.url;
     }
@@ -99,7 +112,7 @@ async function sendAndUpdate(post: any): Promise<ContentPlanPostDto> {
       { new: true }
     );
     if (!updated) throw new Error('Published post not found');
-    if (post.mediaId) await discardMedia(post.mediaId).catch(() => undefined);
+    for (const mediaId of mediaIds) await discardMedia(mediaId).catch(() => undefined);
     await ContentPlanChannelModel.updateOne(
       { _id: channel._id },
       { $set: { status: 'connected', canPost: true, error: '', lastCheckedAt: new Date() } }

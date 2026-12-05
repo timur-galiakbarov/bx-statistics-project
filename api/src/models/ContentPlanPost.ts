@@ -13,6 +13,7 @@ const schema = new Schema(
     channelId: { type: Schema.Types.ObjectId, ref: 'ContentPlanChannel', required: true, index: true },
     platform: { type: String, enum: ['vk', 'telegram'], required: true },
     mediaId: { type: String },
+    mediaIds: { type: [String], default: undefined },
     telegramHtml: String,
     title: { type: String, default: '' },
     text: { type: String, required: true },
@@ -26,12 +27,16 @@ const schema = new Schema(
     error: { type: String, default: '' },
     attempts: { type: Number, default: 0 },
     nextAttemptAt: { type: Date, default: null },
+    // Блокировка удаления действует две минуты; токен защищает от завершения старого запроса.
+    deletionToken: { type: String, select: false },
+    deletionStartedAt: { type: Date, select: false },
     sourceIdeaId: { type: Schema.Types.ObjectId, default: null }
   },
   { timestamps: true }
 );
 
 schema.index({ mediaId: 1 }, { unique: true, sparse: true });
+schema.index({ mediaIds: 1 }, { unique: true, sparse: true });
 schema.index({ userId: 1, scheduledAt: 1 });
 schema.index({ status: 1, nextAttemptAt: 1, scheduledAt: 1 });
 

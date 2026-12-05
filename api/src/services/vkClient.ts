@@ -57,7 +57,8 @@ async function performVkApiRequest<T>(
   method: string,
   accessToken: string,
   params: Record<string, string | number | boolean | undefined>,
-  httpMethod: 'GET' | 'POST' = 'GET'
+  httpMethod: 'GET' | 'POST' = 'GET',
+  signal?: AbortSignal
 ) {
   const query = new URLSearchParams({
     access_token: accessToken,
@@ -72,8 +73,8 @@ async function performVkApiRequest<T>(
 
   // Длинный текст сообщения не помещается в URL, поэтому messages.send идёт POST-ом.
   const response = httpMethod === 'POST'
-    ? await fetch(`${VK_API_BASE_URL}/${method}`, { method: 'POST', body: query })
-    : await fetch(`${VK_API_BASE_URL}/${method}?${query.toString()}`);
+    ? await fetch(`${VK_API_BASE_URL}/${method}`, { method: 'POST', body: query, signal })
+    : await fetch(`${VK_API_BASE_URL}/${method}?${query.toString()}`, { signal });
   const payload = (await response.json()) as VkApiPayload<T>;
 
   if (!response.ok || payload.error) {
@@ -93,11 +94,12 @@ export async function vkApiRequest<T>(
   method: string,
   accessToken: string,
   params: Record<string, string | number | boolean | undefined>,
-  httpMethod: 'GET' | 'POST' = 'GET'
+  httpMethod: 'GET' | 'POST' = 'GET',
+  signal?: AbortSignal
 ) {
   for (let attempt = 0; attempt <= VK_RETRY_DELAYS_MS.length; attempt++) {
     try {
-      return await performVkApiRequest<T>(method, accessToken, params, httpMethod);
+      return await performVkApiRequest<T>(method, accessToken, params, httpMethod, signal);
     } catch (error) {
       if (
         error instanceof VkApiError &&

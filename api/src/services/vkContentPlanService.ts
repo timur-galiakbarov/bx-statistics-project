@@ -235,7 +235,8 @@ export async function uploadVkWallPhoto(userId: string, groupId: string, mediaId
   }
 }
 
-export async function sendVkPost(token: string, groupId: string, text: string, attachment?: string) {
+export async function sendVkPost(token: string, groupId: string, text: string, attachment?: string | string[]) {
+  const attachments = Array.isArray(attachment) ? attachment : attachment ? [attachment] : [];
   try {
     const result = await vkApiRequest<{ post_id: number }>(
       'wall.post',
@@ -244,7 +245,8 @@ export async function sendVkPost(token: string, groupId: string, text: string, a
         owner_id: -Math.abs(Number(groupId)),
         from_group: 1,
         message: text,
-        ...(attachment ? { attachments: attachment } : {})
+        ...(attachments.length ? { attachments: attachments.join(',') } : {}),
+        ...(attachments.length > 1 ? { primary_attachments_mode: 'carousel' } : {})
       },
       'POST'
     );
@@ -285,6 +287,51 @@ export async function sendVkPost(token: string, groupId: string, text: string, a
     throw new DomainError('ВК не подтвердил публикацию. Проверьте группу перед повтором.', {
       status: 502,
       code: 'VK_PUBLISH_FAILED'
+    });
+  }
+}
+
+/** wall.delete принимает пользовательский токен администратора сообщества. */
+export async function deleteVkPost(userId: string, groupId: string, postId: string): Promise<void> {
+  const group = Number(groupId);
+  const post = Number(postId);
+  if (!/^\d+$/.test(groupId) || !Number.isSafeInteger(group) || group <= 0 ||
+      !/^\d+$/.test(postId) || !Number.isSafeInteger(post) || post <= 0) {
+    throw new DomainError('Не удалось определить публикацию ВК. Запись сохранена в контент-плане.', {
+      status: 409, code: 'VK_DELETE_TARGET_INVALID'
+    });
+  }
+  const token = await getVkAccessToken(userId);
+  if (!token) {
+    throw new DomainError('Подключите профиль ВК с правами администратора сообщества для удаления публикации.', {
+      status: 409, code: 'VK_TOKEN_REQUIRED'
+    });
+  }
+  try {
+    const result = await vkApiRequest<number>('wall.delete', token, {
+      owner_id: -group, post_id: post
+    }, 'POST', AbortSignal.timeout(20_000));
+    if (result !== 1) throw new Error('Deletion not confirmed');
+  } catch (error) {
+    if (error instanceof VkApiError) {
+      if (error.vkCode === 5) {
+        throw new DomainError('Переподключите профиль ВК, чтобы удалить публикацию.', {
+          status: 401, code: 'VK_DELETE_TOKEN_INVALID'
+        });
+      }
+      if (error.vkCode === 6) {
+        throw new DomainError('ВК ограничил частоту запросов. Повторите удаление через минуту.', {
+          status: 429, code: 'VK_RATE_LIMITED'
+        });
+      }
+      if ([7, 15, 20, 27, 28, 1051, 200, 203].includes(error.vkCode ?? -1)) {
+        throw new DomainError('ВК не разрешил удалить публикацию. Проверьте права профиля администратора и доступ приложения к стене.', {
+          status: 422, code: 'VK_DELETE_PERMISSION_DENIED'
+        });
+      }
+    }
+    throw new DomainError('ВК не подтвердил удаление. Проверьте сообщество перед повтором. Запись сохранена в контент-плане.', {
+      status: 502, code: 'VK_DELETE_UNKNOWN'
     });
   }
 }

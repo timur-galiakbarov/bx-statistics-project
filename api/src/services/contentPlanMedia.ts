@@ -53,7 +53,7 @@ export async function createMediaUpload(userId: string, type: unknown) {
   if (typeof type !== 'string' || !types.includes(type)) {
     throw new DomainError('Выберите изображение JPEG или PNG.', { status: 400, code: 'MEDIA_TYPE' });
   }
-  if (await uploads.countDocuments({ userId, writableUntil: { $gt: new Date() } }) >= 10) {
+  if (await uploads.countDocuments({ userId, writableUntil: { $gt: new Date() } }) >= 30) {
     throw new DomainError('Слишком много загрузок. Попробуйте через несколько минут.', { status: 429, code: 'MEDIA_UPLOAD_LIMIT' });
   }
   const auth = signing();
@@ -111,7 +111,7 @@ export async function cleanupMedia() {
   const now = new Date();
   for (const media of await uploads.find({ cleanupAt: { $lte: now } }).sort({ cleanupAt: 1 }).limit(5).lean()) {
     if (!media._id) continue;
-    const post = await ContentPlanPostModel.findOne({ mediaId: media._id }).select('status updatedAt').lean();
+    const post = await ContentPlanPostModel.findOne({ $or: [{ mediaId: media._id }, { mediaIds: media._id }] }).select('status updatedAt').lean();
     const keep = post && ['draft', 'scheduled', 'publishing'].includes(post.status);
     const retry = post?.status === 'failed' && now.getTime() - post.updatedAt.getTime() < 7 * day;
     if ((keep || retry) && !media.deleting) {

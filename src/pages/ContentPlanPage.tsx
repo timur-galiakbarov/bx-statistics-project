@@ -1,3 +1,5 @@
+import { PostPhotoCarousel } from '../components/contentPlan/PostPhotoCarousel';
+import { movePostPhoto, postPhotos, withPostPhotos } from '../utils/contentPlanPhotos';
 import { TelegramPostEditor } from '../components/TelegramPostEditor';
 import { normalizeTelegramRichText } from '../../api/src/services/telegramRichText';
 import {
@@ -353,6 +355,8 @@ type PlanPost = {
   telegramHtml?: string;
   mediaId?: string;
   mediaPreviewUrl?: string;
+  mediaIds?: string[];
+  mediaPreviewUrls?: string[];
   status: 'draft' | 'scheduled' | 'publishing' | 'published' | 'failed';
   scheduledAt: string | null;
   timeZone: string;
@@ -396,6 +400,8 @@ type EditorState = {
   telegramHtml?: string;
   mediaId?: string;
   mediaPreviewUrl?: string;
+  mediaIds?: string[];
+  mediaPreviewUrls?: string[];
 };
 
 const MONTHS = [
@@ -519,6 +525,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [channelsOpen, setChannelsOpen] = useState(false);
   const [viewedPostId, setViewedPostId] = useState<string | null>(null);
+  const [viewedPostError, setViewedPostError] = useState('');
   const viewedPost = meta?.posts.find((post) => post.id === viewedPostId);
   const [publishMode, setPublishMode] = useState<'scheduled' | 'now'>('scheduled');
   const [publishConfirm, setPublishConfirm] = useState(false);
@@ -585,7 +592,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
   const persistDraft = (value: EditorState | null) => {
     try {
       if (!userId) throw new Error('Account identity unavailable');
-      if (value) localStorage.setItem(draftKey, JSON.stringify({ ...value, mediaPreviewUrl: undefined }));
+      if (value) localStorage.setItem(draftKey, JSON.stringify({ ...value, mediaPreviewUrl: undefined, mediaPreviewUrls: undefined }));
       else localStorage.removeItem(draftKey);
       setStorageError(false);
     } catch {
@@ -639,6 +646,8 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
         ...value,
         mediaId: undefined,
         mediaPreviewUrl: undefined,
+        mediaIds: undefined,
+        mediaPreviewUrls: undefined,
         postId: null,
         ...nextSlot(),
         failure: 'Исходный пост уже отправлен или отправляется. Несохранённый текст восстановлен как новый черновик.',
@@ -654,10 +663,12 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
       return;
     if (backup && backup.postId !== value.postId) persistDraft(null);
     if (backup && backup.postId === value.postId) value = backup;
-    if (value.mediaId && !value.mediaPreviewUrl) {
-      const id = value.mediaId;
-      void apiPost<{ previewUrl: string }>('/api/content-plan/media/confirm', { id }).then(({ previewUrl }) => {
-        setEditor((current) => current?.mediaId === id ? { ...current, mediaPreviewUrl: previewUrl } : current);
+    const openingPostId = value.postId;
+    const openingChannelId = value.channelId;
+    for (const photo of postPhotos(value).filter((photo) => !photo.url)) {
+      void apiPost<{ previewUrl: string }>('/api/content-plan/media/confirm', { id: photo.id }).then(({ previewUrl }) => {
+        setEditor((current) => current && current.postId === openingPostId && current.channelId === openingChannelId
+          ? withPostPhotos(current, postPhotos(current).map((item) => item.id === photo.id ? { ...item, url: previewUrl } : item)) : current);
       }).catch(() => setEditorError('Не удалось открыть фото. Попробуйте загрузить его заново.'));
     }
     editorBaseline.current = JSON.stringify(value);
@@ -794,6 +805,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
   const limit = editorChannel?.platform === 'vk' ? 16000 : editor?.mediaId ? 1024 : 4096;
   const canAttachPhoto = editorChannel?.status === 'connected' && editorChannel.canPost && (editorChannel.platform === 'vk' ? meta?.vkPhotoEnabled : meta?.mediaEnabled);
   const isVkEditor = editorChannel?.platform === 'vk';
+  const editorPhotos = postPhotos(editor);
   const saveRules: SaveRules = async (channelId, rules, previousRules) => {
     const saved = await apiPatch<{ rules: string }>('/api/content-plan/writing-rules', { channelId: channelId || null, rules, previousRules });
     setMeta((current) => {
@@ -844,17 +856,36 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
 
   function attachPhoto(photo: { id: string; previewUrl: string }) {
     setEditorError('');
-    setEditor(current => current ? { ...current, mediaId: photo.id, mediaPreviewUrl: photo.previewUrl } : current);
+    setEditor(current => {
+      if (!current) return current;
+      const vk = meta?.channels.find((channel) => channel.id === current.channelId)?.platform === 'vk';
+      const previous = postPhotos(current);
+      if (vk && previous.length >= 10) return current;
+      return withPostPhotos(current, [...(vk ? previous : []), { id: photo.id, url: photo.previewUrl }]);
+    });
   }
 
-  const uploadPhoto = async (file: File) => {
-    if (!editor || !canAttachPhoto || saving) return;
+  const uploadPhotos = async (files: File[]) => {
+    if (!editor || !canAttachPhoto || saving || !files.length) return;
+    if (files.length + (isVkEditor ? editorPhotos.length : 0) > (isVkEditor ? 10 : 1)) {
+      setEditorError(isVkEditor ? 'В карусели может быть не больше 10 фото.' : 'Выберите одно фото для Telegram.');
+      return;
+    }
+    if (files.some((file) => !['image/jpeg', 'image/png'].includes(file.type) || file.size < 1 || file.size > 5 * 1024 * 1024)) {
+      setEditorError('Каждое фото должно быть JPEG или PNG размером до 5 МБ.');
+      return;
+    }
     setSaving(true);
     setEditorError('');
+    let completed = 0;
     try {
-      attachPhoto(await stagePhoto(file));
+      for (const file of files) {
+        attachPhoto(await stagePhoto(file));
+        completed++;
+      }
     } catch (error) {
-      setEditorError(error instanceof Error ? error.message : 'Не удалось загрузить изображение.');
+      setEditorError(`Не удалось загрузить фото ${completed + 1} из ${files.length}. ` +
+        (error instanceof Error ? error.message : 'Повторите загрузку.') + (completed ? ' Уже загруженные фото сохранены в редакторе.' : ''));
     } finally {
       setSaving(false);
     }
@@ -888,6 +919,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
     if (!meta) return;
     if (post.status === 'published' || post.status === 'publishing') {
       setSelectedDay(null);
+      setViewedPostError('');
       setViewedPostId(post.id);
       return;
     }
@@ -901,6 +933,8 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
       telegramHtml: post.telegramHtml,
       mediaId: post.mediaId,
       mediaPreviewUrl: post.mediaPreviewUrl,
+      mediaIds: post.mediaIds,
+      mediaPreviewUrls: post.mediaPreviewUrls,
       failure: post.error ? 'Прошлая публикация не удалась: ' + post.error : '',
     });
     setEditorError('');
@@ -956,6 +990,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
         text: editor.text,
         telegramHtml: editor.telegramHtml,
         mediaId: editor.mediaId ?? null,
+        mediaIds: editorPhotos.map((photo) => photo.id),
         status,
         scheduledAt,
         timeZone,
@@ -1010,6 +1045,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
           text: editor.text,
           telegramHtml: editor.telegramHtml,
           mediaId: editor.mediaId ?? null,
+          mediaIds: editorPhotos.map((photo) => photo.id),
           status: 'draft',
           scheduledAt: new Date().toISOString(),
           timeZone,
@@ -1025,6 +1061,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
           text: editor.text,
           telegramHtml: editor.telegramHtml,
           mediaId: editor.mediaId ?? null,
+          mediaIds: editorPhotos.map((photo) => photo.id),
           status: 'draft',
           scheduledAt: new Date().toISOString(),
           timeZone,
@@ -1053,6 +1090,25 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
       showToast('Опубликовано в ' + (channel.platform === 'vk' ? 'ВКонтакте' : 'Telegram'));
     } catch (reason) {
       setEditorError(reason instanceof Error ? reason.message : 'Не удалось опубликовать пост.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const removePublishedPost = async () => {
+    if (!viewedPost || viewedPost.status !== 'published' || saving) return;
+    const platform = viewedPost.platform === 'vk' ? 'ВКонтакте' : 'Telegram';
+    if (!window.confirm(`Удалить публикацию из ${platform} и контент-плана Socstat? Восстановить её через Socstat нельзя.`)) return;
+    const postId = viewedPost.id;
+    setSaving(true);
+    setViewedPostError('');
+    try {
+      await apiDelete('/api/content-plan/posts/' + postId);
+      setMeta((current) => current ? { ...current, posts: current.posts.filter((post) => post.id !== postId) } : current);
+      setViewedPostId(null);
+      showToast('Публикация удалена из ' + platform + ' и контент-плана');
+    } catch (reason) {
+      setViewedPostError(reason instanceof Error ? reason.message : 'Не удалось удалить публикацию. Запись сохранена в контент-плане.');
     } finally {
       setSaving(false);
     }
@@ -1855,7 +1911,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
         </div>
       )}
       {viewedPost && (
-        <div className="cp-modal-overlay" onClick={() => setViewedPostId(null)}>
+        <div className="cp-modal-overlay" onClick={() => { if (!saving) setViewedPostId(null); }}>
           <section
             className="cp-modal cp-view-post"
             role="dialog"
@@ -1875,6 +1931,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
                 className="cp-icon-button"
                 type="button"
                 aria-label="Закрыть"
+                disabled={saving}
                 onClick={() => setViewedPostId(null)}
               >
                 <X size={18} />
@@ -1892,6 +1949,21 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
               <a href={viewedPost.externalUrl} target="_blank" rel="noreferrer">
                 Открыть в {viewedPost.platform === 'vk' ? 'ВКонтакте' : 'Telegram'} <ChevronRight size={16} />
               </a>
+            )}
+            {(viewedPostError || viewedPost.error) && (
+              <div className="cp-error" role="alert">
+                {viewedPostError || viewedPost.error}
+                {viewedPost.platform === 'vk' && !saving && (
+                  <p><a href={`${import.meta.env.VITE_API_BASE ?? ''}/api/auth/vk/publishing-start`}>Обновить доступ профиля ВК</a></p>
+                )}
+              </div>
+            )}
+            {viewedPost.status === 'published' && (
+              <div className="cp-modal-actions">
+                <button className="cp-editor-delete" type="button" disabled={saving} onClick={() => void removePublishedPost()}>
+                  <Trash2 size={16} aria-hidden="true" /> {saving ? 'Удаляем…' : 'Удалить публикацию'}
+                </button>
+              </div>
             )}
           </section>
         </div>
@@ -1926,7 +1998,15 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
                 <select
                   disabled={saving}
                   value={editor.channelId}
-                  onChange={(event) => setEditor({ ...editor, channelId: event.target.value })}
+                  onChange={(event) => {
+                    const channelId = event.target.value;
+                    if (meta.channels.find(channel => channel.id === channelId)?.platform === 'telegram' && editorPhotos.length > 1) {
+                      setEditorError('Для Telegram оставьте одно фото или выберите канал ВК.');
+                      return;
+                    }
+                    setEditorError('');
+                    setEditor({ ...editor, channelId });
+                  }}
                 >
                   <option value="">Выберите канал</option>
                   {meta.channels.map((channel) => (
@@ -1988,29 +2068,42 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
                   </>}
                   </div>
                   <section className="cp-wizard-photo" aria-label="Фото к посту">
-                    <h4>Фото <small>необязательно</small></h4>
-                    {editor.mediaPreviewUrl
-                      ? <img src={editor.mediaPreviewUrl} alt="Фото для поста" referrerPolicy="no-referrer" />
-                      : <div className="cp-wizard-photo-empty"><ImagePlus size={24} aria-hidden="true" />
-                        <small>{canAttachPhoto ? 'JPEG или PNG до 5 МБ' : 'Фото доступно для подключённого канала с загрузкой изображений.'}</small>
-                      </div>}
+                    <h4>{isVkEditor && editorPhotos.length > 1 ? 'Карусель' : 'Фото'} <small>{isVkEditor ? `${editorPhotos.length} / 10` : 'необязательно'}</small></h4>
+                    {editorPhotos.length ? <>
+                      <PostPhotoCarousel photos={editorPhotos} />
+                      {isVkEditor && <ol className="cp-photo-order" aria-label="Порядок фото">
+                        {editorPhotos.map((photo, index) => <li key={photo.id}>
+                          {photo.url && <img src={photo.url} alt={`Кадр ${index + 1}`} referrerPolicy="no-referrer" />}
+                          <span>{index + 1}</span>
+                          <button className="cp-icon-button" type="button" disabled={saving || index === 0} aria-label={`Переместить фото ${index + 1} раньше`}
+                            onClick={() => setEditor(current => current ? withPostPhotos(current, movePostPhoto(postPhotos(current), index, -1)) : current)}><ChevronLeft size={16} /></button>
+                          <button className="cp-icon-button" type="button" disabled={saving || index === editorPhotos.length - 1} aria-label={`Переместить фото ${index + 1} позже`}
+                            onClick={() => setEditor(current => current ? withPostPhotos(current, movePostPhoto(postPhotos(current), index, 1)) : current)}><ChevronRight size={16} /></button>
+                          <button className="cp-icon-button" type="button" disabled={saving} aria-label={`Удалить фото ${index + 1}`}
+                            onClick={() => setEditor(current => current ? withPostPhotos(current, postPhotos(current).filter((item) => item.id !== photo.id)) : current)}><Trash2 size={16} /></button>
+                        </li>)}
+                      </ol>}
+                    </> : <div className="cp-wizard-photo-empty"><ImagePlus size={24} aria-hidden="true" />
+                      <small>{canAttachPhoto ? (isVkEditor ? 'До 10 фото JPEG или PNG, каждое до 5 МБ' : 'JPEG или PNG до 5 МБ') : 'Фото доступно для подключённого канала с загрузкой изображений.'}</small>
+                    </div>}
                     <div className="cp-wizard-photo-actions">
                     {canAttachPhoto && (
                       <label className="secondary-button cp-photo-picker">
-                        <input type="file" aria-label={editor.mediaId ? 'Заменить фото' : 'Добавить фото'} accept="image/jpeg,image/png" disabled={saving} onChange={(event) => {
-                          const file = event.currentTarget.files?.[0];
+                        <input type="file" aria-label={isVkEditor ? 'Добавить фото в карусель' : editor.mediaId ? 'Заменить фото' : 'Добавить фото'} accept="image/jpeg,image/png"
+                          multiple={isVkEditor} disabled={saving || Boolean(isVkEditor && editorPhotos.length >= 10)} onChange={(event) => {
+                          const files = Array.from(event.currentTarget.files ?? []);
                           event.currentTarget.value = '';
-                          if (file) void uploadPhoto(file);
+                          void uploadPhotos(files);
                         }} />
-                        <ImagePlus size={16} aria-hidden="true" /> {editor.mediaId ? 'Заменить' : 'Загрузить'}
+                        <ImagePlus size={16} aria-hidden="true" /> {isVkEditor ? 'Добавить фото' : editor.mediaId ? 'Заменить' : 'Загрузить'}
                       </label>
                     )}
-                    {editor.mediaId && (
+                    {editor.mediaId && !isVkEditor && (
                       <button className="cp-icon-button" aria-label="Удалить фото" type="button" disabled={saving}
-                        onClick={() => setEditor({ ...editor, mediaId: undefined, mediaPreviewUrl: undefined })}><Trash2 size={16} /></button>
+                        onClick={() => setEditor(withPostPhotos(editor, []))}><Trash2 size={16} /></button>
                     )}
                       {canAttachPhoto && <PostImageGenerator key={editor.channelId} channelId={editor.channelId}
-                        disabled={saving} hasPhoto={Boolean(editor.mediaId)} commonRules={meta.imageRules ?? ''}
+                        disabled={saving || Boolean(isVkEditor && editorPhotos.length >= 10)} hasPhoto={!isVkEditor && Boolean(editor.mediaId)} commonRules={meta.imageRules ?? ''}
                         channelRules={editorChannel?.imageRules ?? ''} onSaveRules={saveImageRules} onStage={stagePhoto} onAttach={attachPhoto} />}
                     </div>
                   </section>
@@ -2079,7 +2172,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
                         <small>{platformLabel} · предпросмотр</small>
                       </div>
                     </div>
-                    {editor.mediaPreviewUrl && <img className="cp-preview-photo" src={editor.mediaPreviewUrl} alt="Фото в публикации" referrerPolicy="no-referrer" />}
+                    <PostPhotoCarousel photos={editorPhotos} />
                     <div
                       className="cp-preview-text"
                       dangerouslySetInnerHTML={{
@@ -2152,7 +2245,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
             </div>
             <div className="cp-publish-scroll">
               <article className="cp-publish-card">
-                {editor.mediaPreviewUrl && <img src={editor.mediaPreviewUrl} alt="Фото для отправки" referrerPolicy="no-referrer" />}
+                <PostPhotoCarousel photos={editorPhotos} />
                 <div className="cp-preview-text" dangerouslySetInnerHTML={{ __html: previewHtml }} />
               </article>
             </div>

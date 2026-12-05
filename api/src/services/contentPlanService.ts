@@ -1,5 +1,7 @@
+import { MAX_VK_PHOTOS, postMediaIds } from './contentPlanAttachments.js';
 import { normalizeTelegramRichText } from './telegramRichText.js';
-import { vkPhotoEnabled } from './vkContentPlanService.js';
+import { randomUUID } from 'node:crypto';
+import { deleteVkPost, vkPhotoEnabled } from './vkContentPlanService.js';
 import { confirmMedia, mediaEnabled, mediaReadUrl } from './contentPlanMedia.js';
 import mongoose from 'mongoose';
 import { DomainError } from '../errors/domainError.js';
@@ -8,7 +10,7 @@ import { ContentPlanChannelModel } from '../models/ContentPlanChannel.js';
 import { ContentPlanPostModel, type ContentPlanStatus } from '../models/ContentPlanPost.js';
 import { UserModel } from '../models/User.js';
 import { decryptBotToken, encryptBotToken, botTokenLooksValid } from './contentPlanSecrets.js';
-import { getTelegramBotInfo, resolveTelegramChannel } from './telegramBotClient.js';
+import { deleteTelegramMessage, getTelegramBotInfo, resolveTelegramChannel } from './telegramBotClient.js';
 
 const TEXT_LIMITS: Record<'vk' | 'telegram', number> = { telegram: 4096, vk: 16000 };
 
@@ -31,6 +33,8 @@ export type ContentPlanPostDto = {
   id: string;
   channelId: string;
   mediaId?: string;
+  mediaIds?: string[];
+  mediaPreviewUrls?: string[];
   telegramHtml?: string;
   mediaPreviewUrl?: string;
   platform: 'vk' | 'telegram';
@@ -47,6 +51,7 @@ export type ContentPlanPostDto = {
 type PostInput = {
   channelId?: unknown;
   mediaId?: unknown;
+  mediaIds?: unknown;
   telegramHtml?: unknown;
   text?: unknown;
   status?: unknown;
@@ -88,6 +93,8 @@ function toBotDto(doc: any): ContentPlanBotDto {
 }
 
 export function toPostDto(doc: any): ContentPlanPostDto {
+  const ids = postMediaIds(doc);
+  const previews = ids.length && doc.status !== 'published' && mediaEnabled() ? ids.map(mediaReadUrl) : [];
   return {
     id: String(doc._id),
     channelId: String(doc.channelId),
@@ -95,7 +102,7 @@ export function toPostDto(doc: any): ContentPlanPostDto {
     title: doc.title ?? '',
     text: doc.text,
     telegramHtml: doc.telegramHtml,
-    ...(doc.mediaId && doc.status !== 'published' && mediaEnabled() ? { mediaId: doc.mediaId, mediaPreviewUrl: mediaReadUrl(doc.mediaId) } : {}),
+    ...(previews.length ? { mediaId: ids[0], mediaPreviewUrl: previews[0], mediaIds: ids, mediaPreviewUrls: previews } : {}),
     status: doc.status,
     scheduledAt: doc.scheduledAt ? new Date(doc.scheduledAt).toISOString() : null,
     timeZone: doc.timeZone ?? 'UTC',
@@ -333,25 +340,41 @@ export async function listPosts(userId: string): Promise<ContentPlanPostDto[]> {
   return docs.map(toPostDto);
 }
 
-async function validatePostMedia(userId: string, platform: string, id: unknown, postId?: string) {
-  if (id === undefined || id === null) return undefined;
-  if (platform === 'vk' && !vkPhotoEnabled()) throw new DomainError('Загрузка фото в ВК не настроена.', { status: 503, code: 'VK_PHOTO_DISABLED' });
-  const media = await confirmMedia(userId, id);
-  if (await ContentPlanPostModel.exists({ mediaId: media.id, ...(postId ? { _id: { $ne: postId } } : {}) })) {
-    throw new DomainError('Фото уже прикреплено к другому посту.', { status: 409, code: 'MEDIA_ALREADY_ATTACHED' });
+async function validatePostMedia(userId: string, platform: string, value: unknown, postId?: string): Promise<string[]> {
+  if (value === undefined || value === null) return [];
+  const ids = Array.isArray(value) ? value : [value];
+  const limit = platform === 'vk' ? MAX_VK_PHOTOS : 1;
+  if (ids.length > limit) {
+    throw new DomainError(platform === 'vk' ? 'В карусели ВК может быть не больше 10 фото.' : 'В Telegram можно прикрепить только одно фото.', {
+      status: 422, code: 'CONTENT_PLAN_MEDIA_LIMIT'
+    });
   }
-  return media.id;
+  if (ids.some((id) => typeof id !== 'string' || !/^content-plan\/[a-f0-9-]{36}$/.test(id)) || new Set(ids).size !== ids.length) {
+    throw new DomainError('Список фото указан неверно или содержит повторы.', { status: 400, code: 'CONTENT_PLAN_MEDIA_INVALID' });
+  }
+  if (ids.length && platform === 'vk' && !vkPhotoEnabled()) throw new DomainError('Загрузка фото в ВК не настроена.', { status: 503, code: 'VK_PHOTO_DISABLED' });
+  const confirmed: string[] = [];
+  for (const id of ids) {
+    const media = await confirmMedia(userId, id);
+    if (await ContentPlanPostModel.exists({ $or: [{ mediaId: media.id }, { mediaIds: media.id }], ...(postId ? { _id: { $ne: postId } } : {}) })) {
+      throw new DomainError('Фото уже прикреплено к другому посту.', { status: 409, code: 'MEDIA_ALREADY_ATTACHED' });
+    }
+    confirmed.push(media.id);
+  }
+  return confirmed;
 }
 
 export async function createPost(userId: string, input: PostInput): Promise<ContentPlanPostDto> {
   const channel = await ownedChannel(userId, input.channelId);
-  const mediaId = await validatePostMedia(userId, channel.platform, input.mediaId);
+  const mediaIds = await validatePostMedia(userId, channel.platform, input.mediaIds !== undefined ? input.mediaIds : input.mediaId);
+  const mediaId = mediaIds[0];
   const fields = postFields(input, channel, mediaId);
   const doc = await ContentPlanPostModel.create({
     userId,
     channelId: channel._id,
     platform: channel.platform,
     mediaId,
+    ...(mediaIds.length ? { mediaIds } : {}),
     ...fields
   });
   return toPostDto(doc.toObject());
@@ -369,11 +392,13 @@ export async function updatePost(userId: string, id: string, input: PostInput): 
     throw new DomainError('Опубликованный пост нельзя редактировать.', { status: 409, code: 'CONTENT_PLAN_POST_LOCKED' });
   }
   const channel = await ownedChannel(userId, input.channelId ?? String(post.channelId));
-  const mediaId = await validatePostMedia(userId, channel.platform, input.mediaId === undefined ? post.mediaId : input.mediaId, id);
+  const mediaIds = await validatePostMedia(userId, channel.platform, input.mediaIds !== undefined ? input.mediaIds
+    : input.mediaId !== undefined ? input.mediaId : postMediaIds(post), id);
+  const mediaId = mediaIds[0];
   const fields = postFields(input, channel, mediaId);
   const updated = await ContentPlanPostModel.findOneAndUpdate(
     { _id: id, userId, status: { $nin: ['published', 'publishing'] } },
-    { $set: { ...fields, channelId: channel._id, platform: channel.platform, error: '', nextAttemptAt: null, ...(mediaId ? { mediaId } : {}) }, $unset: { ...(mediaId ? {} : { mediaId: 1 }), ...(fields.telegramHtml === undefined ? { telegramHtml: 1 } : {}) } },
+    { $set: { ...fields, channelId: channel._id, platform: channel.platform, error: '', nextAttemptAt: null, ...(mediaId ? { mediaId, mediaIds } : {}) }, $unset: { ...(mediaId ? {} : { mediaId: 1, mediaIds: 1 }), ...(fields.telegramHtml === undefined ? { telegramHtml: 1 } : {}) } },
     { new: true }
   );
   if (!updated) throw new DomainError('Пост уже отправляется или опубликован.', { status: 409, code: 'CONTENT_PLAN_POST_LOCKED' });
@@ -388,11 +413,63 @@ export async function deletePost(userId: string, id: string): Promise<void> {
   if (!post) {
     throw new DomainError('Пост не найден.', { status: 404, code: 'CONTENT_PLAN_POST_NOT_FOUND' });
   }
-  if (post.status === 'published' || post.status === 'publishing') {
-    throw new DomainError('Опубликованный пост нельзя удалить.', { status: 409, code: 'CONTENT_PLAN_POST_LOCKED' });
+  if (post.status === 'published') {
+    await deletePublishedPost(userId, id);
+    return;
+  }
+  if (post.status === 'publishing') {
+    throw new DomainError('Дождитесь завершения публикации.', { status: 409, code: 'CONTENT_PLAN_POST_LOCKED' });
   }
   const removed = await ContentPlanPostModel.deleteOne({ _id: id, userId, status: { $nin: ['published', 'publishing'] } });
   if (!removed.deletedCount) throw new DomainError('Пост уже отправляется или опубликован.', { status: 409, code: 'CONTENT_PLAN_POST_LOCKED' });
+}
+
+async function deletePublishedPost(userId: string, id: string): Promise<void> {
+  const deletionToken = randomUUID();
+  const now = new Date();
+  const post = await ContentPlanPostModel.findOneAndUpdate(
+    { _id: id, userId, status: 'published', $or: [
+      { deletionStartedAt: { $exists: false } },
+      { deletionStartedAt: { $lte: new Date(now.getTime() - 120_000) } }
+    ] },
+    { $set: { deletionToken, deletionStartedAt: now } },
+    { new: true }
+  );
+  if (!post) {
+    throw new DomainError('Пост уже удаляется или удалён. Обновите список публикаций.', {
+      status: 409, code: 'CONTENT_PLAN_POST_DELETE_LOCKED'
+    });
+  }
+  const lock = { _id: id, userId, status: 'published' as const, deletionToken };
+  try {
+    const channel = await ContentPlanChannelModel.findOne({ _id: post.channelId, userId, platform: post.platform });
+    if (!channel) {
+      throw new DomainError('Канал отключён. Удалите публикацию непосредственно в соцсети. Запись сохранена в контент-плане.', {
+        status: 409, code: 'CONTENT_PLAN_CHANNEL_NOT_FOUND'
+      });
+    }
+    if (post.platform === 'vk') {
+      await deleteVkPost(userId, channel.externalId, post.externalPostId);
+    } else if (post.platform === 'telegram') {
+      const bot = await getBotTokenForChannel(channel);
+      await deleteTelegramMessage(bot.token, channel.externalId, post.externalPostId);
+    } else {
+      throw new DomainError('Площадка публикации не поддерживается.', {
+        status: 409, code: 'CONTENT_PLAN_PLATFORM_INVALID'
+      });
+    }
+    const removed = await ContentPlanPostModel.deleteOne(lock);
+    if (!removed.deletedCount) throw new Error('Published post deletion not confirmed');
+  } catch (error) {
+    const domain = error instanceof DomainError ? error : new DomainError(
+      'Не удалось завершить удаление. Проверьте публикацию в соцсети и повторите попытку.',
+      { status: 502, code: 'CONTENT_PLAN_DELETE_UNKNOWN' }
+    );
+    await ContentPlanPostModel.updateOne(lock, {
+      $unset: { deletionToken: 1, deletionStartedAt: 1 }, $set: { error: domain.message }
+    });
+    throw domain;
+  }
 }
 
 export async function getPlanMeta(userId: string) {

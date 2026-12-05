@@ -228,3 +228,30 @@ export async function sendTelegramMessage(token: string, externalId: string, han
     });
   }
 }
+
+export async function deleteTelegramMessage(token: string, externalId: string, messageId: string): Promise<void> {
+  const id = Number(messageId);
+  if (!/^-\d+$/.test(externalId) || !/^\d+$/.test(messageId) || !Number.isSafeInteger(id) || id <= 0) {
+    throw new DomainError('Не удалось определить публикацию Telegram. Запись сохранена в контент-плане.', {
+      status: 409, code: 'TELEGRAM_DELETE_TARGET_INVALID'
+    });
+  }
+  try {
+    const result = await botCall<boolean>(token, 'deleteMessage', { chat_id: externalId, message_id: id });
+    if (result !== true) throw new Error('Deletion not confirmed');
+  } catch (error) {
+    if (error instanceof DomainError) throw error;
+    if (error instanceof BotApiError) {
+      // Повтор после сетевого сбоя: сообщение уже могло быть удалено первым запросом.
+      if (error.code === 400 && error.message === 'Bad Request: message to delete not found') return;
+      if (error.code === 400 || error.code === 403) {
+        throw new DomainError('Telegram не разрешил удалить публикацию. Боту нужны права в канале; сообщения старше 48 часов через бота удалить нельзя. Запись сохранена в контент-плане.', {
+          status: 422, code: 'TELEGRAM_DELETE_DENIED'
+        });
+      }
+    }
+    throw new DomainError('Telegram не подтвердил удаление. Проверьте канал перед повтором. Запись сохранена в контент-плане.', {
+      status: 502, code: 'TELEGRAM_DELETE_UNKNOWN'
+    });
+  }
+}

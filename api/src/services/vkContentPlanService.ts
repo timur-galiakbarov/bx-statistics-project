@@ -150,6 +150,21 @@ const relayErrorCodes = new Set([
   'RELAY_IMAGE_INVALID', 'RELAY_IMAGE_SIZE_INVALID', 'RELAY_VK_UPLOAD_FAILED', 'RELAY_VK_RESPONSE_INVALID'
 ]);
 
+// Из ответа ВК берём только известное имя параметра, а не исходный текст с его значением.
+function invalidPhotoParameter(message: string): string | undefined {
+  const parameter = '(group_id|user_id|photo|photos_list|server|hash)';
+  const problem = '(?:undefined|missing|invalid|required|empty|not valid)';
+  const patterns = [
+    new RegExp(`(?:^|:\\s*)${parameter}\\s+(?:is\\s+)?${problem}\\b`, 'i'),
+    new RegExp(`(?:^|:\\s*)invalid\\s+${parameter}\\b`, 'i')
+  ];
+  for (const pattern of patterns) {
+    const match = pattern.exec(message);
+    if (match) return match[1].toLowerCase();
+  }
+  return undefined;
+}
+
 export async function uploadVkWallPhoto(userId: string, groupId: string, mediaId: string) {
   const relay = relaySettings();
   if (!relay) throw new DomainError('Загрузка фото в ВК не настроена.', { status: 503, code: 'VK_PHOTO_DISABLED' });
@@ -157,6 +172,7 @@ export async function uploadVkWallPhoto(userId: string, groupId: string, mediaId
   let stage = 'photos.getWallUploadServer';
   let relayStatus: number | undefined;
   let relayCode: string | undefined;
+  let invalidParameter: string | undefined;
   try {
     const { upload_url } = await vkApiRequest<{ upload_url: string }>('photos.getWallUploadServer', token, { group_id: groupId });
     const body = JSON.stringify({ source: mediaReadUrl(mediaId), destination: upload_url, expiresAt: Date.now() + 60_000 });
@@ -172,8 +188,16 @@ export async function uploadVkWallPhoto(userId: string, groupId: string, mediaId
       if (typeof details?.code === 'string' && relayErrorCodes.has(details.code)) relayCode = details.code;
       throw new Error('Photo transfer failed');
     }
-    const { server, photo, hash } = await response.json() as { server?: number; photo?: string; hash?: string };
-    if (typeof server !== 'number' || !Number.isSafeInteger(server) || typeof photo !== 'string' || typeof hash !== 'string') {
+    const data = await response.json() as { server?: unknown; photo?: unknown; hash?: unknown } | null;
+    const { server, photo, hash } = data ?? {};
+    if (typeof server !== 'number' || !Number.isSafeInteger(server) || server <= 0) {
+      invalidParameter = 'server';
+    } else if (typeof photo !== 'string' || !photo.trim() || /^\[\s*\]$/.test(photo.trim())) {
+      invalidParameter = 'photo';
+    } else if (typeof hash !== 'string' || !hash.trim()) {
+      invalidParameter = 'hash';
+    }
+    if (invalidParameter || typeof server !== 'number' || typeof photo !== 'string' || typeof hash !== 'string') {
       throw new Error('Invalid VK upload metadata');
     }
     stage = 'photos.saveWallPhoto';
@@ -184,12 +208,16 @@ export async function uploadVkWallPhoto(userId: string, groupId: string, mediaId
     return `photo${saved.owner_id}_${saved.id}${saved.access_key ? '_' + saved.access_key : ''}`;
   } catch (error) {
     const vkCode = error instanceof VkApiError && Number.isSafeInteger(error.vkCode) ? error.vkCode : undefined;
+    if (error instanceof VkApiError && vkCode === 100) {
+      invalidParameter = invalidPhotoParameter(error.message);
+    }
     const timeout = error instanceof Error && ['TimeoutError', 'AbortError'].includes(error.name);
     // Не логируем error целиком: сообщение и URL могут содержать ключи доступа.
-    console.error('VK photo upload failed', { stage, vkCode, relayStatus, relayCode, timeout });
+    console.error('VK photo upload failed', { stage, vkCode, relayStatus, relayCode, invalidParameter, timeout });
     const details = [
       `Этап: ${stage}`,
       ...(vkCode !== undefined ? [`код ВК: ${vkCode}`] : []),
+      ...(invalidParameter ? [`неверный параметр: ${invalidParameter}`] : []),
       ...(relayStatus !== undefined && stage === 'photoRelay' ? [`HTTP: ${relayStatus}`] : []),
       ...(relayCode ? [relayCode] : []),
       ...(timeout ? ['превышено время ожидания'] : [])

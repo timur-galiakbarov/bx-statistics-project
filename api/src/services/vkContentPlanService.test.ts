@@ -30,12 +30,13 @@ test('VK photo upload identifies failing stages without exposing secrets', async
   const json = (value: unknown, status = 200) => Response.json(value, { status });
   const uploadServer = () => json({ response: { upload_url: 'https://upload.vk.com/photo?private-upload-key' } });
   const metadata = () => json({ server: 123, photo: 'private-photo-data', hash: 'private-photo-hash' });
-  const reject = async (pattern: RegExp, code = 'VK_PHOTO_UPLOAD_FAILED') => {
+  const reject = async (pattern: RegExp, code = 'VK_PHOTO_UPLOAD_FAILED', absent?: RegExp) => {
     await assert.rejects(uploadVkWallPhoto('user', '123', 'content-plan/test'), (error: unknown) => {
       assert.ok(error instanceof DomainError);
       assert.equal(error.code, code);
       assert.match(error.message, pattern);
       assert.doesNotMatch(error.message, /private-/);
+      if (absent) assert.doesNotMatch(error.message, absent);
       return true;
     });
     assert.equal(replies.length, 0);
@@ -60,7 +61,32 @@ test('VK photo upload identifies failing stages without exposing secrets', async
   await reject(/photos.saveWallPhoto; код ВК: 15/, 'VK_PHOTO_PERMISSION_DENIED');
 
   replies = [uploadServer(), json({ server: '123', photo: 'private-photo-data', hash: 'private-photo-hash' })];
-  await reject(/photoRelay; HTTP: 200/);
+  await reject(/photoRelay; неверный параметр: server; HTTP: 200/);
+
+  for (const parameter of ['group_id', 'user_id', 'photo', 'photos_list', 'server', 'hash']) {
+    replies = [uploadServer(), metadata(), json({ error: {
+      error_code: 100,
+      error_msg: `One of the parameters specified was missing or invalid: ${parameter} is invalid: private-value`
+    } })];
+    await reject(new RegExp(`photos.saveWallPhoto; код ВК: 100; неверный параметр: ${parameter}`));
+  }
+  for (const error_msg of ['photo is undefined', 'Invalid photo: private-value', 'Photo is empty']) {
+    replies = [uploadServer(), metadata(), json({ error: { error_code: 100, error_msg } })];
+    await reject(/photos.saveWallPhoto; код ВК: 100; неверный параметр: photo/);
+  }
+  for (const error_msg of ['private-unknown-message', 'One of the parameters specified was missing or invalid', 'private-photo is invalid']) {
+    replies = [uploadServer(), metadata(), json({ error: { error_code: 100, error_msg } })];
+    await reject(/photos.saveWallPhoto; код ВК: 100/, 'VK_PHOTO_UPLOAD_FAILED', /неверный параметр/);
+  }
+  for (const [parameter, value] of [
+    ['photo', ''], ['photo', '   '], ['photo', '[]'], ['photo', ' [  ] '],
+    ['photo', null], ['hash', ''], ['hash', '  '], ['hash', null], ['server', 0], ['server', -1]
+  ] as const) {
+    const before = http.mock.calls.length;
+    replies = [uploadServer(), json({ server: 123, photo: 'private-photo-data', hash: 'private-photo-hash', [parameter]: value })];
+    await reject(new RegExp(`photoRelay; неверный параметр: ${parameter}; HTTP: 200`));
+    assert.equal(http.mock.calls.length - before, 2, 'Invalid upload metadata must not reach photos.saveWallPhoto');
+  }
 
   replies = [uploadServer(), metadata(), json({ response: [] })];
   await reject(/photos.saveWallPhoto/);
@@ -72,6 +98,12 @@ test('VK photo upload identifies failing stages without exposing secrets', async
   assert.match(String(lastCalls[0].arguments[0]), /photos.getWallUploadServer/);
   assert.equal(lastCalls[1].arguments[0], values.CONTENT_PLAN_VK_PHOTO_RELAY_URL);
   assert.match(String(lastCalls[2].arguments[0]), /photos.saveWallPhoto/);
+  const saveBody = (lastCalls[2].arguments as unknown as [unknown, RequestInit])[1].body;
+  assert.ok(saveBody instanceof URLSearchParams);
+  assert.equal(saveBody.get('group_id'), '123');
+  assert.equal(saveBody.get('server'), '123');
+  assert.equal(saveBody.get('photo'), 'private-photo-data');
+  assert.equal(saveBody.get('hash'), 'private-photo-hash');
   assert.doesNotMatch(JSON.stringify(logs.mock.calls), /private-/);
-  assert.equal(logs.mock.calls.length, 8);
+  assert.equal(logs.mock.calls.length, 30);
 });

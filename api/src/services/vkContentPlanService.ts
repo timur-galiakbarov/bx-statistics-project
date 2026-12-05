@@ -144,38 +144,66 @@ function relaySettings() {
 
 export const vkPhotoEnabled = () => Boolean(relaySettings());
 
+const relayErrorCodes = new Set([
+  'RELAY_FORBIDDEN', 'RELAY_EXPIRED', 'RELAY_BUCKET_MISSING', 'RELAY_REQUEST_INVALID',
+  'RELAY_SOURCE_URL_INVALID', 'RELAY_DESTINATION_URL_INVALID', 'RELAY_SOURCE_FETCH_FAILED',
+  'RELAY_IMAGE_INVALID', 'RELAY_IMAGE_SIZE_INVALID', 'RELAY_VK_UPLOAD_FAILED', 'RELAY_VK_RESPONSE_INVALID'
+]);
+
 export async function uploadVkWallPhoto(userId: string, groupId: string, mediaId: string) {
   const relay = relaySettings();
   if (!relay) throw new DomainError('Загрузка фото в ВК не настроена.', { status: 503, code: 'VK_PHOTO_DISABLED' });
   const token = await requireVkToken(userId);
+  let stage = 'photos.getWallUploadServer';
+  let relayStatus: number | undefined;
+  let relayCode: string | undefined;
   try {
     const { upload_url } = await vkApiRequest<{ upload_url: string }>('photos.getWallUploadServer', token, { group_id: groupId });
     const body = JSON.stringify({ source: mediaReadUrl(mediaId), destination: upload_url, expiresAt: Date.now() + 60_000 });
+    stage = 'photoRelay';
     const response = await fetch(relay.url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Socstat-Signature': createHmac('sha256', relay.secret).update(body).digest('hex') },
       body, redirect: 'error', signal: AbortSignal.timeout(25_000)
     });
-    if (!response.ok) throw new Error('Photo transfer failed');
+    relayStatus = response.status;
+    if (!response.ok) {
+      const details = await response.json().catch(() => null) as { code?: unknown } | null;
+      if (typeof details?.code === 'string' && relayErrorCodes.has(details.code)) relayCode = details.code;
+      throw new Error('Photo transfer failed');
+    }
     const { server, photo, hash } = await response.json() as { server?: number; photo?: string; hash?: string };
     if (typeof server !== 'number' || !Number.isSafeInteger(server) || typeof photo !== 'string' || typeof hash !== 'string') {
       throw new Error('Invalid VK upload metadata');
     }
+    stage = 'photos.saveWallPhoto';
     const [saved] = await vkApiRequest<Array<{ id: number; owner_id: number; access_key?: string }>>(
       'photos.saveWallPhoto', token, { group_id: groupId, server, photo, hash }, 'POST'
     );
     if (!saved || !Number.isSafeInteger(saved.id) || !Number.isSafeInteger(saved.owner_id)) throw new Error('Missing VK attachment');
     return `photo${saved.owner_id}_${saved.id}${saved.access_key ? '_' + saved.access_key : ''}`;
   } catch (error) {
+    const vkCode = error instanceof VkApiError && Number.isSafeInteger(error.vkCode) ? error.vkCode : undefined;
+    const timeout = error instanceof Error && ['TimeoutError', 'AbortError'].includes(error.name);
+    // Не логируем error целиком: сообщение и URL могут содержать ключи доступа.
+    console.error('VK photo upload failed', { stage, vkCode, relayStatus, relayCode, timeout });
+    const details = [
+      `Этап: ${stage}`,
+      ...(vkCode !== undefined ? [`код ВК: ${vkCode}`] : []),
+      ...(relayStatus !== undefined && stage === 'photoRelay' ? [`HTTP: ${relayStatus}`] : []),
+      ...(relayCode ? [relayCode] : []),
+      ...(timeout ? ['превышено время ожидания'] : [])
+    ];
+    const diagnostic = ' ' + details.join('; ') + '.';
     if (error instanceof VkApiError && error.vkCode === 6) {
-      throw new DomainError('ВК ограничил частоту запросов. Повторите через минуту.', { status: 429, code: 'VK_RATE_LIMITED' });
+      throw new DomainError('ВК ограничил частоту запросов. Повторите через минуту.' + diagnostic, { status: 429, code: 'VK_RATE_LIMITED' });
     }
     if (error instanceof VkApiError && [3, 5, 7, 15, 27, 28, 1051].includes(error.vkCode ?? -1)) {
-      throw new DomainError('ВК не разрешил загрузить фото с доступом профиля. Проверьте права приложения и переподключите профиль ВК.', {
+      throw new DomainError('ВК не разрешил загрузить фото с доступом профиля. Проверьте права приложения и переподключите профиль ВК.' + diagnostic, {
         status: 422, code: 'VK_PHOTO_PERMISSION_DENIED'
       });
     }
-    throw new DomainError('Не удалось прикрепить фото в ВК. Запись не отправлена.', { status: 502, code: 'VK_PHOTO_UPLOAD_FAILED' });
+    throw new DomainError('Не удалось прикрепить фото в ВК. Запись не отправлена.' + diagnostic, { status: 502, code: 'VK_PHOTO_UPLOAD_FAILED' });
   }
 }
 

@@ -1,8 +1,9 @@
+import { PostPhotoOrder } from '../components/contentPlan/PostPhotoOrder';
 import { uploadPostMedia } from '../utils/uploadPostMedia';
 import { publishingProgressView, type PublishingProgressResult } from '../utils/contentPlanProgress';
 import { PostUploadProgress } from '../components/contentPlan/PostUploadProgress';
 import { PostPhotoCarousel } from '../components/contentPlan/PostPhotoCarousel';
-import { movePostPhoto, postPhotos, withPostPhotos } from '../utils/contentPlanPhotos';
+import { postPhotos, withPostPhotos } from '../utils/contentPlanPhotos';
 import { TelegramPostEditor } from '../components/TelegramPostEditor';
 import { normalizeTelegramRichText } from '../../api/src/services/telegramRichText';
 import {
@@ -2127,18 +2128,8 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
                     <h4>{isVkEditor && editorPhotos.length > 1 ? 'Карусель' : 'Фото'} <small>{isVkEditor ? `${editorPhotos.length} / 10` : 'необязательно'}</small></h4>
                     {editorPhotos.length ? <>
                       <PostPhotoCarousel photos={editorPhotos} />
-                      {isVkEditor && <ol className="cp-photo-order" aria-label="Порядок фото">
-                        {editorPhotos.map((photo, index) => <li key={photo.id}>
-                          {photo.url && <img src={photo.url} alt={`Кадр ${index + 1}`} referrerPolicy="no-referrer" />}
-                          <span>{index + 1}</span>
-                          <button className="cp-icon-button" type="button" disabled={saving || index === 0} aria-label={`Переместить фото ${index + 1} раньше`}
-                            onClick={() => setEditor(current => current ? withPostPhotos(current, movePostPhoto(postPhotos(current), index, -1)) : current)}><ChevronLeft size={16} /></button>
-                          <button className="cp-icon-button" type="button" disabled={saving || index === editorPhotos.length - 1} aria-label={`Переместить фото ${index + 1} позже`}
-                            onClick={() => setEditor(current => current ? withPostPhotos(current, movePostPhoto(postPhotos(current), index, 1)) : current)}><ChevronRight size={16} /></button>
-                          <button className="cp-icon-button" type="button" disabled={saving} aria-label={`Удалить фото ${index + 1}`}
-                            onClick={() => setEditor(current => current ? withPostPhotos(current, postPhotos(current).filter((item) => item.id !== photo.id)) : current)}><Trash2 size={16} /></button>
-                        </li>)}
-                      </ol>}
+                      {isVkEditor && <PostPhotoOrder photos={editorPhotos} disabled={saving}
+                        onChange={photos => setEditor(current => current ? withPostPhotos(current, photos) : current)} />}
                     </> : <div className="cp-wizard-photo-empty"><ImagePlus size={24} aria-hidden="true" />
                       <small>{canAttachPhoto ? (isVkEditor ? 'До 10 фото JPEG или PNG, каждое до 5 МБ' : 'JPEG или PNG до 5 МБ') : 'Фото доступно для подключённого канала с загрузкой изображений.'}</small>
                     </div>}

@@ -1,3 +1,6 @@
+import { uploadPostMedia } from '../utils/uploadPostMedia';
+import { publishingProgressView, type PublishingProgressResult } from '../utils/contentPlanProgress';
+import { PostUploadProgress } from '../components/contentPlan/PostUploadProgress';
 import { PostPhotoCarousel } from '../components/contentPlan/PostPhotoCarousel';
 import { movePostPhoto, postPhotos, withPostPhotos } from '../utils/contentPlanPhotos';
 import { TelegramPostEditor } from '../components/TelegramPostEditor';
@@ -571,6 +574,11 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
   const [wizardFooterActions, setWizardFooterActions] = useState<HTMLDivElement | null>(null);
   const [editorError, setEditorError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{ label: string; percent?: number; failed?: boolean } | null>(null);
+  const [activePublishPostId, setActivePublishPostId] = useState<string | null>(null);
+  const [publishProgress, setPublishProgress] = useState<PublishingProgressResult | null>(null);
+  const [progressUnavailable, setProgressUnavailable] = useState(false);
+  const trackedPostId = activePublishPostId ?? (viewedPost?.status === 'publishing' ? viewedPost.id : null);
   const [toast, setToast] = useState('');
   const toastTimer = useRef<number | undefined>(undefined);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -674,6 +682,9 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
     editorBaseline.current = JSON.stringify(value);
     setEditor(value);
     setEditorStep(value.postId || value.text.trim() || value.mediaId ? 2 : 1);
+    setUploadProgress(null);
+    setPublishProgress(null);
+    setProgressUnavailable(false);
     setPublishMode('scheduled');
     setEditorError('');
     setSelectedDay(null);
@@ -702,6 +713,28 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
       .then(setMeta)
       .catch(() => undefined);
   };
+
+  useEffect(() => {
+    if (!trackedPostId) return;
+    let stopped = false;
+    let timer: number | undefined;
+    const poll = async () => {
+      let terminal = false;
+      try {
+        const result = await apiGet<PublishingProgressResult>(`/api/content-plan/posts/${trackedPostId}/progress`);
+        if (stopped) return;
+        setPublishProgress(current => current && ['failed', 'published'].includes(current.status) && result.status === 'publishing' ? current : result);
+        setProgressUnavailable(false);
+        terminal = result.status === 'published' || result.status === 'failed';
+        if (terminal) refreshMeta();
+      } catch {
+        if (!stopped) setProgressUnavailable(true);
+      }
+      if (!stopped && !terminal) timer = window.setTimeout(() => void poll(), 1_000);
+    };
+    timer = window.setTimeout(() => void poll(), 300);
+    return () => { stopped = true; window.clearTimeout(timer); };
+  }, [trackedPostId]);
 
   useEffect(() => {
     const timer = window.setInterval(refreshMeta, 30_000);
@@ -839,7 +872,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
   const platformLabel = isVkEditor ? 'ВКонтакте' : 'Telegram';
   const textLength = editor?.text.length ?? 0;
 
-  async function stagePhoto(file: File) {
+  async function stagePhoto(file: File, report?: (fraction: number | null, confirming: boolean) => void) {
     if (!['image/jpeg', 'image/png'].includes(file.type) || file.size < 1 || file.size > 5 * 1024 * 1024) {
       throw new Error('Выберите JPEG или PNG размером до 5 МБ.');
     }
@@ -849,8 +882,8 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
     const form = new FormData();
     for (const [name, value] of Object.entries(upload.fields)) form.append(name, value);
     form.append('file', file);
-    const result = await fetch(upload.url, { method: 'POST', body: form, signal: AbortSignal.timeout(60_000) });
-    if (!result.ok) throw new Error('Облако не приняло изображение.');
+    await uploadPostMedia(upload.url, form, (fraction) => report?.(fraction, false));
+    report?.(1, true);
     return apiPost<{ id: string; previewUrl: string }>('/api/content-plan/media/confirm', { id: upload.id });
   }
 
@@ -878,12 +911,24 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
     setSaving(true);
     setEditorError('');
     let completed = 0;
+    let completedBytes = 0;
+    const totalBytes = files.reduce((total, file) => total + file.size, 0);
+    setUploadProgress({ label: `Подготавливаем фото 1 из ${files.length}…`, percent: 0 });
     try {
       for (const file of files) {
-        attachPhoto(await stagePhoto(file));
+        setUploadProgress({ label: `Загружаем фото ${completed + 1} из ${files.length}`, percent: Math.floor(completedBytes / totalBytes * 100) });
+        attachPhoto(await stagePhoto(file, (fraction, confirming) => {
+          setUploadProgress({
+            label: `${confirming ? 'Проверяем' : 'Загружаем'} фото ${completed + 1} из ${files.length}`,
+            percent: fraction === null ? undefined : Math.min(99, Math.floor((completedBytes + file.size * fraction) / totalBytes * 100))
+          });
+        }));
         completed++;
+        completedBytes += file.size;
       }
+      setUploadProgress({ label: `Загружено фото: ${completed} из ${files.length}`, percent: 100 });
     } catch (error) {
+      setUploadProgress(current => current ? { ...current, label: `Не удалось загрузить фото ${completed + 1} из ${files.length}`, failed: true } : null);
       setEditorError(`Не удалось загрузить фото ${completed + 1} из ${files.length}. ` +
         (error instanceof Error ? error.message : 'Повторите загрузку.') + (completed ? ' Уже загруженные фото сохранены в редакторе.' : ''));
     } finally {
@@ -920,6 +965,8 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
     if (post.status === 'published' || post.status === 'publishing') {
       setSelectedDay(null);
       setViewedPostError('');
+      setPublishProgress(null);
+      setProgressUnavailable(false);
       setViewedPostId(post.id);
       return;
     }
@@ -1075,6 +1122,10 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
             : current,
         );
       }
+      setPublishProgress({ status: 'publishing', error: '', progress: { phase: 'preparing', total: editorPhotos.length,
+        completed: 0, current: 0, attempt: 0, maxAttempts: channel.platform === 'vk' ? 3 : 1 } });
+      setProgressUnavailable(false);
+      setActivePublishPostId(postId);
       const post = await apiPost<PlanPost>(`/api/content-plan/posts/${postId}/publish`);
       setMeta((current) =>
         current
@@ -1089,8 +1140,10 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
       setPublishConfirm(false);
       showToast('Опубликовано в ' + (channel.platform === 'vk' ? 'ВКонтакте' : 'Telegram'));
     } catch (reason) {
+      setPublishProgress(current => current?.progress ? { ...current, status: 'failed', progress: { ...current.progress, phase: 'failed' } } : current);
       setEditorError(reason instanceof Error ? reason.message : 'Не удалось опубликовать пост.');
     } finally {
+      setActivePublishPostId(null);
       setSaving(false);
     }
   };
@@ -1950,6 +2003,9 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
                 Открыть в {viewedPost.platform === 'vk' ? 'ВКонтакте' : 'Telegram'} <ChevronRight size={16} />
               </a>
             )}
+            {viewedPost.status === 'publishing' && publishProgress?.progress && <PostUploadProgress
+              {...publishingProgressView(publishProgress.progress, viewedPost.platform === 'vk' ? 'ВКонтакте' : 'Telegram')}
+              note={progressUnavailable ? 'Не удалось обновить прогресс. Ожидаем результат публикации.' : undefined} />}
             {(viewedPostError || viewedPost.error) && (
               <div className="cp-error" role="alert">
                 {viewedPostError || viewedPost.error}
@@ -2086,6 +2142,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
                     </> : <div className="cp-wizard-photo-empty"><ImagePlus size={24} aria-hidden="true" />
                       <small>{canAttachPhoto ? (isVkEditor ? 'До 10 фото JPEG или PNG, каждое до 5 МБ' : 'JPEG или PNG до 5 МБ') : 'Фото доступно для подключённого канала с загрузкой изображений.'}</small>
                     </div>}
+                    {uploadProgress && <PostUploadProgress {...uploadProgress} />}
                     <div className="cp-wizard-photo-actions">
                     {canAttachPhoto && (
                       <label className="secondary-button cp-photo-picker">
@@ -2249,6 +2306,8 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
                 <div className="cp-preview-text" dangerouslySetInnerHTML={{ __html: previewHtml }} />
               </article>
             </div>
+            {publishProgress?.progress && <PostUploadProgress {...publishingProgressView(publishProgress.progress, platformLabel)}
+              note={progressUnavailable ? 'Не удалось обновить прогресс. Ожидаем результат публикации.' : undefined} />}
             {editorError && (
               <div className="cp-error" role="alert">
                 {editorError}

@@ -1,3 +1,4 @@
+import { getPostPublishProgress } from '../services/contentPlanProgress.js';
 import { generateContentPlanImage } from '../services/contentPlanImageGeneration.js';
 import { generateContentPlanText, getContentPlanTextAvailability, suggestContentPlanWritingRule } from '../services/contentPlanTextGeneration.js';
 import { confirmMedia, createMediaUpload } from '../services/contentPlanMedia.js';
@@ -197,6 +198,13 @@ contentPlanRouter.delete('/posts/:id', async (req, res, next) => {
   } catch (error) {
     next(error);
   }
+});
+
+contentPlanRouter.get('/posts/:id/progress', async (req, res, next) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    res.json({ success: true, data: await getPostPublishProgress(req.user!.id, req.params.id) });
+  } catch (error) { next(error); }
 });
 
 contentPlanRouter.post('/posts/:id/publish', async (req, res, next) => {

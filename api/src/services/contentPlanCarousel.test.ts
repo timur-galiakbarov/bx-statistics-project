@@ -83,10 +83,10 @@ test('editing can reorder and remove all photos without leaving a stale legacy a
   assert.deepEqual((update.mock.calls[0].arguments[1] as any).$set.mediaIds, [ids[2], ids[0]]);
   assert.equal((update.mock.calls[0].arguments[1] as any).$set.mediaId, ids[2]);
   await updatePost(userId, postId, { text: 'Без фото', mediaIds: [] });
-  assert.deepEqual((update.mock.calls[1].arguments[1] as any).$unset, { mediaId: 1, mediaIds: 1, telegramHtml: 1 });
+  assert.deepEqual((update.mock.calls[1].arguments[1] as any).$unset, { publishProgress: 1, mediaId: 1, mediaIds: 1, telegramHtml: 1 });
 });
 
-function publishing(t: TestContext, failPhoto = 0, legacy = false) {
+function publishing(t: TestContext, failPhoto = 0, legacy = false, transientFailures = 0) {
   settings(t);
   const post: any = { _id: postId, channelId, userId, platform: 'vk', status: 'publishing', text: 'Порядок',
     ...(legacy ? { mediaId: ids[0] } : { mediaId: ids[2], mediaIds: [ids[2], ids[0], ids[1]] }) };
@@ -106,6 +106,7 @@ function publishing(t: TestContext, failPhoto = 0, legacy = false) {
   let current = '';
   const uploaded: string[] = [];
   let wall: URLSearchParams | undefined;
+  let wallCalls = 0;
   t.mock.method(globalThis, 'fetch', async (target: any, init: any) => {
     const url = String(target);
     if (url.endsWith('photos.getWallUploadServer')) return Response.json({ response: { upload_url: 'https://upload.vk.com/photo' } });
@@ -113,11 +114,16 @@ function publishing(t: TestContext, failPhoto = 0, legacy = false) {
     if (url === process.env.CONTENT_PLAN_VK_PHOTO_RELAY_URL) {
       current = new URL(JSON.parse(init.body).source).pathname.split('/').slice(2).join('/');
       uploaded.push(current);
+      if (current === ids[0] && transientFailures > 0) {
+        transientFailures--;
+        return Response.json({ server: 123, photo: '', hash: 'hash' });
+      }
       if (uploaded.length === failPhoto) return Response.json({ code: 'RELAY_IMAGE_INVALID' }, { status: 422 });
       return Response.json({ server: 123, photo: 'metadata', hash: 'hash' });
     }
     if (url.endsWith('photos.saveWallPhoto')) return Response.json({ response: [{ id: ids.indexOf(current) + 1, owner_id: -123 }] });
     if (url.endsWith('wall.post')) {
+      wallCalls++;
       wall = init.body;
       return Response.json({ response: { post_id: 456 } });
     }
@@ -128,7 +134,7 @@ function publishing(t: TestContext, failPhoto = 0, legacy = false) {
     }
     throw new Error('Unexpected request');
   });
-  return { uploaded, erased, fail, published, get wall() { return wall; } };
+  return { uploaded, erased, fail, published, get wall() { return wall; }, get wallCalls() { return wallCalls; } };
 }
 
 test('manual VK publication uploads every image in order, requests carousel mode and cleans all images', async (t) => {
@@ -146,7 +152,7 @@ test('a failed image prevents wall.post and preserves every image for a retry', 
   await assert.rejects(publishNow(userId, postId), /Фото 2 из 3/);
   assert.equal(f.wall, undefined);
   assert.equal(f.published.mock.calls.length, 0);
-  assert.equal((f.fail.mock.calls[0].arguments[1] as any).$set.status, 'failed');
+  assert.ok(f.fail.mock.calls.some(call => (call.arguments[1] as any).$set.status === 'failed'));
   assert.deepEqual(f.erased, []);
 });
 
@@ -168,4 +174,32 @@ test('cleanup retains all carousel images while a post is scheduled', async (t) 
   assert.equal(update.mock.calls.length, 3);
   assert.equal(http.mock.calls.length, 0);
   assert.deepEqual(post.mock.calls.map((call) => call.arguments[0]), expired.map(({ _id }) => ({ $or: [{ mediaId: _id }, { mediaIds: _id }] })));
+});
+
+test('temporary failure retries only the current frame and publishes once after all frames are ready', async (t) => {
+  const waits: number[] = [];
+  t.mock.method(globalThis, 'setTimeout', ((callback: () => void, delay: number) => {
+    waits.push(delay); queueMicrotask(callback); return 0 as any;
+  }) as typeof setTimeout);
+  const f = publishing(t, 0, false, 2);
+  await publishNow(userId, postId);
+  assert.deepEqual(waits, [2000, 5000]);
+  assert.deepEqual(f.uploaded, [ids[2], ids[0], ids[0], ids[0], ids[1]]);
+  assert.equal(f.wallCalls, 1);
+  assert.equal(f.wall?.get('attachments'), 'photo-123_3,photo-123_1,photo-123_2');
+  const snapshots = f.fail.mock.calls.map(call => (call.arguments[1] as any).$set.publishProgress).filter(Boolean);
+  assert.ok(snapshots.some(p => p.phase === 'retrying' && p.current === 2 && p.completed === 1 && p.attempt === 2));
+  assert.ok(snapshots.some(p => p.phase === 'retrying' && p.current === 2 && p.completed === 1 && p.attempt === 3));
+  assert.ok(snapshots.some(p => p.phase === 'publishing' && p.completed === 3));
+  assert.equal((f.published.mock.calls[0].arguments[1] as any).$set.publishProgress.phase, 'done');
+});
+
+test('retry limit preserves all files and never creates an incomplete post', async (t) => {
+  t.mock.method(globalThis, 'setTimeout', ((callback: () => void) => { queueMicrotask(callback); return 0 as any; }) as typeof setTimeout);
+  const f = publishing(t, 0, false, 3);
+  await assert.rejects(publishNow(userId, postId), /Фото 2 из 3/);
+  assert.deepEqual(f.uploaded, [ids[2], ids[0], ids[0], ids[0]]);
+  assert.equal(f.wallCalls, 0);
+  assert.deepEqual(f.erased, []);
+  assert.ok(f.fail.mock.calls.some(call => (call.arguments[1] as any).$set['publishProgress.phase'] === 'failed'));
 });

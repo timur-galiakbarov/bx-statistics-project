@@ -22,6 +22,15 @@ const schema = new Schema(
     timeZone: { type: String, default: 'UTC' },
     autoPublish: { type: Boolean, default: true },
     publishedAt: { type: Date, default: null },
+    publishProgress: { type: new Schema({
+      phase: { type: String, enum: ['preparing', 'uploading', 'retrying', 'publishing', 'done', 'failed'], required: true },
+      total: { type: Number, required: true },
+      completed: { type: Number, required: true },
+      current: { type: Number, required: true },
+      attempt: { type: Number, required: true },
+      maxAttempts: { type: Number, required: true },
+      updatedAt: { type: Date, required: true }
+    }, { _id: false }), default: undefined },
     externalPostId: { type: String, default: '' },
     externalUrl: { type: String, default: '' },
     error: { type: String, default: '' },

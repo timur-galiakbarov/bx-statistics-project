@@ -20,8 +20,15 @@ test('VK photo upload identifies failing stages without exposing secrets', async
   }));
   t.mock.method(VkTokenModel, 'findOne', () => ({ sort: () => ({ lean: async () => ({ accessToken: 'private-user-token' }) }) }));
   const logs = t.mock.method(console, 'error', () => undefined);
+  t.mock.method(globalThis, 'setTimeout', ((callback: () => void) => { queueMicrotask(callback); return 0 as any; }) as typeof setTimeout);
+  let fallbackReplies: Array<Response | Error> | undefined;
+  let fallbacksLeft = 0;
   let replies: Array<Response | Error> = [];
   const http = t.mock.method(globalThis, 'fetch', async () => {
+    if (!replies.length && fallbackReplies && fallbacksLeft > 0) {
+      fallbacksLeft--;
+      replies = fallbackReplies.map(value => value instanceof Response ? value.clone() : value);
+    }
     const next = replies.shift();
     assert.ok(next, 'Unexpected HTTP request');
     if (next instanceof Error) throw next;
@@ -31,6 +38,8 @@ test('VK photo upload identifies failing stages without exposing secrets', async
   const uploadServer = () => json({ response: { upload_url: 'https://upload.vk.com/photo?private-upload-key' } });
   const metadata = () => json({ server: 123, photo: 'private-photo-data', hash: 'private-photo-hash' });
   const reject = async (pattern: RegExp, code = 'VK_PHOTO_UPLOAD_FAILED', absent?: RegExp) => {
+    fallbackReplies = replies.map(value => value instanceof Response ? value.clone() : value);
+    fallbacksLeft = 2;
     await assert.rejects(uploadVkWallPhoto('user', '123', 'content-plan/test'), (error: unknown) => {
       assert.ok(error instanceof DomainError);
       assert.equal(error.code, code);
@@ -45,6 +54,7 @@ test('VK photo upload identifies failing stages without exposing secrets', async
       return true;
     });
     assert.equal(replies.length, 0);
+    fallbackReplies = undefined;
   };
 
   replies = [json({ error: { error_code: 100, error_msg: 'private-user-token' } })];
@@ -56,6 +66,11 @@ test('VK photo upload identifies failing stages without exposing secrets', async
   } }, 502)];
   await reject(/photoRelay; HTTP: 502; RELAY_DESTINATION_URL_INVALID/);
   assert.deepEqual(JSON.parse(String(logs.mock.calls.at(-1)?.arguments[0])).relay, { relayVersion: 'photo-diagnostics-v1', photoState: 'empty-array', sourceStatus: 200, vkStatus: 200 });
+
+  const beforeLegacy = logs.mock.calls.length;
+  replies = [uploadServer(), json({ error: 'VK upload failed' }, 502)];
+  await reject(/photoRelay; HTTP: 502; RELAY_VK_UPLOAD_FAILED/);
+  assert.equal(logs.mock.calls.length - beforeLegacy, 3);
 
   replies = [uploadServer(), json({ code: 'private-untrusted-code' }, 403)];
   await reject(/photoRelay; HTTP: 403/);
@@ -94,7 +109,8 @@ test('VK photo upload identifies failing stages without exposing secrets', async
     const before = http.mock.calls.length;
     replies = [uploadServer(), json({ server: 123, photo: 'private-photo-data', hash: 'private-photo-hash', [parameter]: value })];
     await reject(new RegExp(`photoRelay; неверный параметр: ${parameter}; HTTP: 200`));
-    assert.equal(http.mock.calls.length - before, 2, 'Invalid upload metadata must not reach photos.saveWallPhoto');
+    const calls = http.mock.calls.slice(before);
+    assert.ok(calls.every(call => !String(call.arguments[0]).includes('photos.saveWallPhoto')), 'Invalid upload metadata must not reach photos.saveWallPhoto');
     const metadata = JSON.parse(String(logs.mock.calls.at(-1)?.arguments[0])).metadata;
     if (value === '[]' || value === ' [  ] ') assert.equal(metadata.photoState, 'empty-array');
     if (value === '') assert.equal(parameter === 'photo' ? metadata.photoState : metadata.hashPresent, parameter === 'photo' ? 'empty' : false);
@@ -119,7 +135,7 @@ test('VK photo upload identifies failing stages without exposing secrets', async
   assert.equal(saveBody.get('photo'), 'private-photo-data');
   assert.equal(saveBody.get('hash'), 'private-photo-hash');
   assert.doesNotMatch(JSON.stringify(logs.mock.calls), /private-/);
-  assert.equal(logs.mock.calls.length, 30);
+  assert.equal(logs.mock.calls.length, 45);
 });
 
 test('photo relay accepts the API request when clocks differ and still rejects expired or unsigned requests', async (t) => {

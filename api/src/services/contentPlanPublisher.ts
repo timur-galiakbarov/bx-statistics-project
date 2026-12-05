@@ -1,3 +1,4 @@
+import type { PublishProgress } from './contentPlanProgress.js';
 import { MAX_VK_PHOTOS, postMediaIds } from './contentPlanAttachments.js';
 import { discardMedia, mediaReadUrl } from './contentPlanMedia.js';
 import mongoose from 'mongoose';
@@ -8,7 +9,7 @@ import { ContentPlanPostModel } from '../models/ContentPlanPost.js';
 import { getBotTokenForChannel, toPostDto, type ContentPlanPostDto } from './contentPlanService.js';
 import { markdownToTelegramHtml, markdownToVkText } from './contentPlanUtils.js';
 import { sendTelegramMessage } from './telegramBotClient.js';
-import { getVkTokenForChannel, sendVkPost, uploadVkWallPhoto } from './vkContentPlanService.js';
+import { getVkTokenForChannel, sendVkPost, uploadVkWallPhoto, VK_PHOTO_MAX_ATTEMPTS } from './vkContentPlanService.js';
 
 const MAX_AUTO_ATTEMPTS = 3;
 
@@ -17,7 +18,7 @@ async function failPost(post: any, error: DomainError) {
   const retryAt = retryable ? new Date(Date.now() + 60_000) : null;
   await ContentPlanPostModel.updateOne(
     { _id: post._id },
-    { $set: { status: 'failed', error: error.message, nextAttemptAt: retryAt } }
+    { $set: { status: 'failed', error: error.message, nextAttemptAt: retryAt, 'publishProgress.phase': 'failed', 'publishProgress.updatedAt': new Date() } }
   );
 }
 
@@ -54,6 +55,14 @@ async function markVkChannelError(channelId: any, error: DomainError) {
 }
 
 async function sendAndUpdate(post: any): Promise<ContentPlanPostDto> {
+  const mediaIds = postMediaIds(post);
+  const progress: PublishProgress = { phase: 'preparing', total: mediaIds.length, completed: 0, current: 0,
+    attempt: 0, maxAttempts: post.platform === 'vk' ? VK_PHOTO_MAX_ATTEMPTS : 1, updatedAt: new Date() };
+  const report = async (changes: Partial<PublishProgress>) => {
+    Object.assign(progress, changes, { updatedAt: new Date() });
+    await ContentPlanPostModel.updateOne({ _id: post._id, status: 'publishing' }, { $set: { publishProgress: { ...progress } } });
+  };
+  await report({});
   const channel = await ContentPlanChannelModel.findOne({ _id: post.channelId });
   if (!channel) {
     const error = new DomainError('Канал не найден. Подключите его снова.', { status: 404, code: 'CONTENT_PLAN_CHANNEL_NOT_FOUND' });
@@ -71,7 +80,6 @@ async function sendAndUpdate(post: any): Promise<ContentPlanPostDto> {
     let externalPostId = '';
     let externalUrl = '';
 
-    const mediaIds = postMediaIds(post);
     if (mediaIds.length > (post.platform === 'vk' ? MAX_VK_PHOTOS : 1) || new Set(mediaIds).size !== mediaIds.length) {
       throw new DomainError('Проверьте количество и порядок фото в посте.', { status: 422, code: 'CONTENT_PLAN_MEDIA_INVALID' });
     }
@@ -80,18 +88,22 @@ async function sendAndUpdate(post: any): Promise<ContentPlanPostDto> {
       const attachment: string[] = [];
       for (let index = 0; index < mediaIds.length; index++) {
         try {
-          attachment.push(await uploadVkWallPhoto(String(post.userId), channel.externalId, mediaIds[index]));
+          attachment.push(await uploadVkWallPhoto(String(post.userId), channel.externalId, mediaIds[index],
+            (attempt, waiting) => report({ phase: waiting ? 'retrying' : 'uploading', completed: index, current: index + 1, attempt })));
+          await report({ completed: index + 1 });
         } catch (error) {
           if (error instanceof DomainError) throw new DomainError(`Фото ${index + 1} из ${mediaIds.length}: ${error.message}`, { status: error.status, code: error.code });
           throw error;
         }
       }
+      await report({ phase: 'publishing' });
       const sent = await sendVkPost(token, channel.externalId, markdownToVkText(post.text), attachment);
       externalPostId = String(sent.postId);
       externalUrl = sent.url;
     } else {
       const bot = await getBotTokenForChannel(channel);
       botId = bot.botId;
+      await report({ phase: 'publishing', current: mediaIds.length, attempt: 1 });
       const sent = await sendTelegramMessage(bot.token, channel.externalId, channel.handle, (post.telegramHtml ?? markdownToTelegramHtml(post.text)), mediaIds[0] ? mediaReadUrl(mediaIds[0]) : undefined);
       externalPostId = String(sent.messageId);
       externalUrl = sent.url;
@@ -102,6 +114,7 @@ async function sendAndUpdate(post: any): Promise<ContentPlanPostDto> {
       {
         $set: {
           status: 'published',
+          publishProgress: { ...progress, phase: 'done', completed: progress.total, updatedAt: new Date() },
           publishedAt: new Date(),
           externalPostId,
           externalUrl,
@@ -149,7 +162,7 @@ export async function publishNow(userId: string, postId: string): Promise<Conten
   }
   const post = await ContentPlanPostModel.findOneAndUpdate(
     { _id: postId, userId, status: { $in: ['draft', 'scheduled', 'failed'] } },
-    { $set: { status: 'publishing', error: '' }, $inc: { attempts: 1 } },
+    { $set: { status: 'publishing', error: '' }, $unset: { publishProgress: 1 }, $inc: { attempts: 1 } },
     { new: true }
   );
   if (!post) {
@@ -173,7 +186,7 @@ export async function publishDuePost(postId: string): Promise<ContentPlanPostDto
         { status: 'failed', nextAttemptAt: { $lte: now }, attempts: { $lt: MAX_AUTO_ATTEMPTS } }
       ]
     },
-    { $set: { status: 'publishing', error: '' }, $inc: { attempts: 1 } },
+    { $set: { status: 'publishing', error: '' }, $unset: { publishProgress: 1 }, $inc: { attempts: 1 } },
     { new: true }
   );
   if (!post) return null;

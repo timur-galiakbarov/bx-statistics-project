@@ -398,7 +398,7 @@ export async function updatePost(userId: string, id: string, input: PostInput): 
   const fields = postFields(input, channel, mediaId);
   const updated = await ContentPlanPostModel.findOneAndUpdate(
     { _id: id, userId, status: { $nin: ['published', 'publishing'] } },
-    { $set: { ...fields, channelId: channel._id, platform: channel.platform, error: '', nextAttemptAt: null, ...(mediaId ? { mediaId, mediaIds } : {}) }, $unset: { ...(mediaId ? {} : { mediaId: 1, mediaIds: 1 }), ...(fields.telegramHtml === undefined ? { telegramHtml: 1 } : {}) } },
+    { $set: { ...fields, channelId: channel._id, platform: channel.platform, error: '', nextAttemptAt: null, ...(mediaId ? { mediaId, mediaIds } : {}) }, $unset: { publishProgress: 1, ...(mediaId ? {} : { mediaId: 1, mediaIds: 1 }), ...(fields.telegramHtml === undefined ? { telegramHtml: 1 } : {}) } },
     { new: true }
   );
   if (!updated) throw new DomainError('Пост уже отправляется или опубликован.', { status: 409, code: 'CONTENT_PLAN_POST_LOCKED' });

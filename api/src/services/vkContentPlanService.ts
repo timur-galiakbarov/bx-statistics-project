@@ -166,7 +166,32 @@ function invalidPhotoParameter(message: string): string | undefined {
   return undefined;
 }
 
-export async function uploadVkWallPhoto(userId: string, groupId: string, mediaId: string) {
+class VkPhotoTransferError extends DomainError {
+  constructor(message: string, readonly retryable: boolean) {
+    super(message, { status: 502, code: 'VK_PHOTO_UPLOAD_FAILED' });
+  }
+}
+
+export const VK_PHOTO_MAX_ATTEMPTS = 3;
+const photoRetryDelays = [2_000, 5_000];
+
+export async function uploadVkWallPhoto(userId: string, groupId: string, mediaId: string,
+  onAttempt?: (attempt: number, waiting: boolean) => Promise<void>) {
+  for (let attempt = 1; attempt <= VK_PHOTO_MAX_ATTEMPTS; attempt++) {
+    await onAttempt?.(attempt, attempt > 1);
+    if (attempt > 1) {
+      await new Promise<void>((resolve) => setTimeout(resolve, photoRetryDelays[attempt - 2]));
+      await onAttempt?.(attempt, false);
+    }
+    try { return await uploadVkWallPhotoAttempt(userId, groupId, mediaId, attempt); }
+    catch (error) {
+      if (!(error instanceof VkPhotoTransferError) || !error.retryable || attempt === VK_PHOTO_MAX_ATTEMPTS) throw error;
+    }
+  }
+  throw new Error('Photo retry limit reached');
+}
+
+async function uploadVkWallPhotoAttempt(userId: string, groupId: string, mediaId: string, attempt: number) {
   const relay = relaySettings();
   if (!relay) throw new DomainError('Загрузка фото в ВК не настроена.', { status: 503, code: 'VK_PHOTO_DISABLED' });
   const token = await requireVkToken(userId);
@@ -198,6 +223,8 @@ export async function uploadVkWallPhoto(userId: string, groupId: string, mediaId
     relayDiagnostics = safeRelayDiagnostics(payload.diagnostics);
     if (!response.ok) {
       if (typeof payload.code === 'string' && relayErrorCodes.has(payload.code)) relayCode = payload.code;
+      // Старый обработчик ещё не возвращает code, но его ответ имеет известный текст.
+      if (!relayCode && response.status === 502 && payload.error === 'VK upload failed') relayCode = 'RELAY_VK_UPLOAD_FAILED';
       throw new Error('Photo transfer failed');
     }
     metadata = uploadMetadataSummary(data);
@@ -225,7 +252,7 @@ export async function uploadVkWallPhoto(userId: string, groupId: string, mediaId
     }
     const timeout = error instanceof Error && ['TimeoutError', 'AbortError'].includes(error.name);
     // Не логируем error целиком: сообщение и URL могут содержать ключи доступа.
-    console.error(JSON.stringify({ event: 'vk_photo_upload_failed', requestId, stage, durationMs: Date.now() - startedAt,
+    console.error(JSON.stringify({ event: 'vk_photo_upload_failed', requestId, attempt, stage, durationMs: Date.now() - startedAt,
       vkCode, relayStatus, relayCode, invalidParameter, timeout, relayBodyFormat,
       metadata, relay: relayDiagnostics, ...safeTransportError(error) }));
     const details = [
@@ -245,7 +272,13 @@ export async function uploadVkWallPhoto(userId: string, groupId: string, mediaId
         status: 422, code: 'VK_PHOTO_PERMISSION_DENIED'
       });
     }
-    throw new DomainError('Не удалось прикрепить фото в ВК. Запись не отправлена.' + diagnostic, { status: 502, code: 'VK_PHOTO_UPLOAD_FAILED' });
+    const permanentRelayError = relayCode && !['RELAY_VK_UPLOAD_FAILED', 'RELAY_VK_RESPONSE_INVALID'].includes(relayCode);
+    const retryable = stage === 'photoRelay' && !permanentRelayError && (
+      (invalidParameter === 'photo' && ['empty', 'empty-array'].includes(metadata?.photoState ?? '')) ||
+      (relayStatus !== undefined && relayStatus >= 500) ||
+      (relayStatus === undefined && (timeout || error instanceof TypeError))
+    );
+    throw new VkPhotoTransferError('Не удалось прикрепить фото в ВК. Запись не отправлена.' + diagnostic, Boolean(retryable));
   }
 }
 

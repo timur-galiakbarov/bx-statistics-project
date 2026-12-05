@@ -1,4 +1,5 @@
-import { createHmac } from 'node:crypto';
+import { safeRelayDiagnostics, safeTransportError, uploadMetadataSummary } from './vkPhotoDiagnostics.js';
+import { createHmac, randomUUID } from 'node:crypto';
 import { mediaReadUrl } from './contentPlanMedia.js';
 import { DomainError } from '../errors/domainError.js';
 import { getVkAccessToken } from '../repositories/accountRepository.js';
@@ -169,27 +170,37 @@ export async function uploadVkWallPhoto(userId: string, groupId: string, mediaId
   const relay = relaySettings();
   if (!relay) throw new DomainError('Загрузка фото в ВК не настроена.', { status: 503, code: 'VK_PHOTO_DISABLED' });
   const token = await requireVkToken(userId);
+  const requestId = randomUUID();
+  const startedAt = Date.now();
+  let relayDiagnostics: Record<string, unknown> = {};
+  let metadata: ReturnType<typeof uploadMetadataSummary> | undefined;
+  let relayBodyFormat: 'json' | 'invalid-json' | undefined;
   let stage = 'photos.getWallUploadServer';
   let relayStatus: number | undefined;
   let relayCode: string | undefined;
   let invalidParameter: string | undefined;
   try {
     const { upload_url } = await vkApiRequest<{ upload_url: string }>('photos.getWallUploadServer', token, { group_id: groupId });
-    const body = JSON.stringify({ source: mediaReadUrl(mediaId), destination: upload_url, expiresAt: Date.now() + 60_000 });
+    const body = JSON.stringify({ requestId, source: mediaReadUrl(mediaId), destination: upload_url, expiresAt: Date.now() + 60_000 });
     stage = 'photoRelay';
     const response = await fetch(relay.url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Socstat-Signature': createHmac('sha256', relay.secret).update(body).digest('hex') },
+      headers: { 'Content-Type': 'application/json', 'X-Socstat-Request-Id': requestId, 'X-Socstat-Signature': createHmac('sha256', relay.secret).update(body).digest('hex') },
       body, redirect: 'error', signal: AbortSignal.timeout(25_000)
     });
     relayStatus = response.status;
+    const raw = await response.text();
+    let data: unknown;
+    try { data = JSON.parse(raw); relayBodyFormat = 'json'; }
+    catch { relayBodyFormat = 'invalid-json'; throw new Error('Invalid relay JSON'); }
+    const payload = data && typeof data === 'object' ? data as Record<string, unknown> : {};
+    relayDiagnostics = safeRelayDiagnostics(payload.diagnostics);
     if (!response.ok) {
-      const details = await response.json().catch(() => null) as { code?: unknown } | null;
-      if (typeof details?.code === 'string' && relayErrorCodes.has(details.code)) relayCode = details.code;
+      if (typeof payload.code === 'string' && relayErrorCodes.has(payload.code)) relayCode = payload.code;
       throw new Error('Photo transfer failed');
     }
-    const data = await response.json() as { server?: unknown; photo?: unknown; hash?: unknown } | null;
-    const { server, photo, hash } = data ?? {};
+    metadata = uploadMetadataSummary(data);
+    const { server, photo, hash } = payload;
     if (typeof server !== 'number' || !Number.isSafeInteger(server) || server <= 0) {
       invalidParameter = 'server';
     } else if (typeof photo !== 'string' || !photo.trim() || /^\[\s*\]$/.test(photo.trim())) {
@@ -213,7 +224,9 @@ export async function uploadVkWallPhoto(userId: string, groupId: string, mediaId
     }
     const timeout = error instanceof Error && ['TimeoutError', 'AbortError'].includes(error.name);
     // Не логируем error целиком: сообщение и URL могут содержать ключи доступа.
-    console.error('VK photo upload failed', { stage, vkCode, relayStatus, relayCode, invalidParameter, timeout });
+    console.error(JSON.stringify({ event: 'vk_photo_upload_failed', requestId, stage, durationMs: Date.now() - startedAt,
+      vkCode, relayStatus, relayCode, invalidParameter, timeout, relayBodyFormat,
+      metadata, relay: relayDiagnostics, ...safeTransportError(error) }));
     const details = [
       `Этап: ${stage}`,
       ...(vkCode !== undefined ? [`код ВК: ${vkCode}`] : []),
@@ -222,7 +235,7 @@ export async function uploadVkWallPhoto(userId: string, groupId: string, mediaId
       ...(relayCode ? [relayCode] : []),
       ...(timeout ? ['превышено время ожидания'] : [])
     ];
-    const diagnostic = ' ' + details.join('; ') + '.';
+    const diagnostic = ' ' + details.join('; ') + `. Номер запроса: ${requestId}.`;
     if (error instanceof VkApiError && error.vkCode === 6) {
       throw new DomainError('ВК ограничил частоту запросов. Повторите через минуту.' + diagnostic, { status: 429, code: 'VK_RATE_LIMITED' });
     }

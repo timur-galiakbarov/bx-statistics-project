@@ -37,6 +37,11 @@ test('VK photo upload identifies failing stages without exposing secrets', async
       assert.match(error.message, pattern);
       assert.doesNotMatch(error.message, /private-/);
       if (absent) assert.doesNotMatch(error.message, absent);
+      const record = JSON.parse(String(logs.mock.calls.at(-1)?.arguments[0]));
+      assert.equal(record.event, 'vk_photo_upload_failed');
+      assert.match(record.requestId, /^[a-f0-9-]{36}$/);
+      assert.ok(error.message.includes(record.requestId));
+      assert.equal(typeof record.durationMs, 'number');
       return true;
     });
     assert.equal(replies.length, 0);
@@ -45,8 +50,12 @@ test('VK photo upload identifies failing stages without exposing secrets', async
   replies = [json({ error: { error_code: 100, error_msg: 'private-user-token' } })];
   await reject(/photos.getWallUploadServer; код ВК: 100/);
 
-  replies = [uploadServer(), json({ code: 'RELAY_DESTINATION_URL_INVALID', error: 'private-upload-key' }, 502)];
+  replies = [uploadServer(), json({ code: 'RELAY_DESTINATION_URL_INVALID', error: 'private-upload-key', diagnostics: {
+    relayVersion: 'photo-diagnostics-v1', sourceStatus: 200, vkStatus: 200, photoState: 'empty-array',
+    sourceType: 'private-content-type', sourceBytes: -5, rawBody: 'private-response'
+  } }, 502)];
   await reject(/photoRelay; HTTP: 502; RELAY_DESTINATION_URL_INVALID/);
+  assert.deepEqual(JSON.parse(String(logs.mock.calls.at(-1)?.arguments[0])).relay, { relayVersion: 'photo-diagnostics-v1', photoState: 'empty-array', sourceStatus: 200, vkStatus: 200 });
 
   replies = [uploadServer(), json({ code: 'private-untrusted-code' }, 403)];
   await reject(/photoRelay; HTTP: 403/);
@@ -86,6 +95,9 @@ test('VK photo upload identifies failing stages without exposing secrets', async
     replies = [uploadServer(), json({ server: 123, photo: 'private-photo-data', hash: 'private-photo-hash', [parameter]: value })];
     await reject(new RegExp(`photoRelay; неверный параметр: ${parameter}; HTTP: 200`));
     assert.equal(http.mock.calls.length - before, 2, 'Invalid upload metadata must not reach photos.saveWallPhoto');
+    const metadata = JSON.parse(String(logs.mock.calls.at(-1)?.arguments[0])).metadata;
+    if (value === '[]' || value === ' [  ] ') assert.equal(metadata.photoState, 'empty-array');
+    if (value === '') assert.equal(parameter === 'photo' ? metadata.photoState : metadata.hashPresent, parameter === 'photo' ? 'empty' : false);
   }
 
   replies = [uploadServer(), metadata(), json({ response: [] })];
@@ -97,6 +109,8 @@ test('VK photo upload identifies failing stages without exposing secrets', async
   const lastCalls = http.mock.calls.slice(-3);
   assert.match(String(lastCalls[0].arguments[0]), /photos.getWallUploadServer/);
   assert.equal(lastCalls[1].arguments[0], values.CONTENT_PLAN_VK_PHOTO_RELAY_URL);
+  const relayRequest = (lastCalls[1].arguments as unknown as [unknown, RequestInit])[1];
+  assert.equal((relayRequest.headers as Record<string, string>)['X-Socstat-Request-Id'], JSON.parse(String(relayRequest.body)).requestId);
   assert.match(String(lastCalls[2].arguments[0]), /photos.saveWallPhoto/);
   const saveBody = (lastCalls[2].arguments as unknown as [unknown, RequestInit])[1].body;
   assert.ok(saveBody instanceof URLSearchParams);

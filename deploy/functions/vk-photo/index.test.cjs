@@ -4,6 +4,8 @@ const { test } = require('node:test');
 const { handler } = require('./index.js');
 
 test('relay rejects unsigned requests and destinations outside VK', async (t) => {
+  t.mock.method(console, 'info', () => undefined);
+  t.mock.method(console, 'error', () => undefined);
   const secret = 'local-test-secret';
   const oldSecret = process.env.VK_PHOTO_RELAY_SECRET;
   const oldBucket = process.env.CONTENT_PLAN_MEDIA_BUCKET;
@@ -30,6 +32,8 @@ test('relay rejects unsigned requests and destinations outside VK', async (t) =>
 });
 
 test('relay reports each transfer failure safely and preserves successful uploads', async (t) => {
+  t.mock.method(console, 'info', () => undefined);
+  t.mock.method(console, 'error', () => undefined);
   const previous = { secret: process.env.VK_PHOTO_RELAY_SECRET, bucket: process.env.CONTENT_PLAN_MEDIA_BUCKET };
   const secret = 'private-relay-secret';
   process.env.VK_PHOTO_RELAY_SECRET = secret;
@@ -87,8 +91,91 @@ test('relay reports each transfer failure safely and preserves successful upload
   replies = [image(), Response.json({ server: 123, photo: 'uploaded', hash: 'hash' })];
   const result = await handler(event());
   assert.equal(result.statusCode, 200);
-  assert.deepEqual(JSON.parse(result.body), { server: 123, photo: 'uploaded', hash: 'hash' });
+  const saved = JSON.parse(result.body);
+  assert.deepEqual({ server: saved.server, photo: saved.photo, hash: saved.hash }, { server: 123, photo: 'uploaded', hash: 'hash' });
+  assert.equal(saved.diagnostics.relayVersion, 'photo-diagnostics-v1');
   const upload = http.mock.calls.at(-1).arguments;
   assert.equal(upload[1].body.get('photo').name, 'photo.png');
   assert.equal(upload[1].body.get('photo').type, 'image/png');
+});
+
+test('relay logs correlated upstream details and never logs raw requests, images or errors', async (t) => {
+  const errors = t.mock.method(console, 'error', () => undefined);
+  const info = t.mock.method(console, 'info', () => undefined);
+  const previous = { secret: process.env.VK_PHOTO_RELAY_SECRET, bucket: process.env.CONTENT_PLAN_MEDIA_BUCKET };
+  process.env.VK_PHOTO_RELAY_SECRET = 'private-secret';
+  process.env.CONTENT_PLAN_MEDIA_BUCKET = 'test-bucket';
+  t.after(() => {
+    for (const [key, value] of [['VK_PHOTO_RELAY_SECRET', previous.secret], ['CONTENT_PLAN_MEDIA_BUCKET', previous.bucket]]) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  });
+  const requestId = 'c148504a-8d28-4a43-8273-c0098bb49638';
+  const body = JSON.stringify({ requestId, expiresAt: Date.now() + 30_000,
+    source: 'https://storage.yandexcloud.net/test-bucket/content-plan/test?private-signature',
+    destination: 'https://upload.vk.com/photo?private-upload-key' });
+  const event = { body, headers: { 'X-Socstat-Signature': createHmac('sha256', 'private-secret').update(body).digest('hex') } };
+  // Достаточно заголовка PNG: обработчик только читает его для диагностики, не меняя файл.
+  const bytes = Buffer.alloc(32);
+  Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).copy(bytes);
+  bytes.writeUInt32BE(1254, 16); bytes.writeUInt32BE(1254, 20);
+  const image = () => new Response(bytes, { headers: { 'Content-Type': 'image/png', 'Content-Length': String(bytes.length) } });
+  let replies = [];
+  t.mock.method(globalThis, 'fetch', async () => {
+    const result = replies.shift();
+    if (result instanceof Error) throw result;
+    assert.ok(result);
+    return result;
+  });
+  const run = async () => {
+    const result = await handler(event);
+    const response = JSON.parse(result.body);
+    assert.equal(result.statusCode, 502);
+    assert.equal(response.requestId, requestId);
+    const log = JSON.parse(errors.mock.calls.at(-1).arguments[0]);
+    assert.equal(log.requestId, requestId);
+    assert.equal(typeof log.durationMs, 'number');
+    assert.doesNotMatch(JSON.stringify(errors.mock.calls), /private-/);
+    assert.doesNotMatch(JSON.stringify(info.mock.calls), /private-/);
+    assert.equal(replies.length, 0);
+    return log;
+  };
+  replies = [image(), Response.json({ server: 123, photo: '[]', hash: '', extra: 'private-payload' })];
+  const empty = await run();
+  assert.equal(empty.stage, 'RELAY_VK_RESPONSE_INVALID');
+  assert.equal(empty.sourceStatus, 200);
+  assert.equal(empty.sourceType, 'png');
+  assert.equal(empty.detectedFormat, 'png');
+  assert.equal(empty.actualBytes, 32);
+  assert.equal(empty.width, 1254);
+  assert.equal(empty.height, 1254);
+  assert.equal(empty.vkStatus, 200);
+  assert.equal(empty.photoState, 'empty-array');
+  assert.equal(empty.photoLength, 2);
+  assert.equal(empty.hashPresent, false);
+
+  replies = [image(), new Response('private-error-page', { status: 503, headers: { 'Content-Type': 'text/html' } })];
+  const html = await run();
+  assert.equal(html.vkStatus, 503);
+  assert.equal(html.vkBodyFormat, 'invalid-json');
+  assert.equal(html.vkResponseType, 'html');
+
+  replies = [image(), Response.json({ error: { error_code: 100, error_msg: 'private-token' } })];
+  assert.equal((await run()).vkUploadErrorCode, 100);
+
+  replies = [image(), new TypeError('private-request-url', { cause: Object.assign(new Error('private-cause'), { code: 'ECONNRESET' }) })];
+  const network = await run();
+  assert.equal(network.networkCode, 'ECONNRESET');
+  assert.equal(network.exceptionType, 'TypeError');
+
+  replies = [image(), new DOMException('private-upload-url', 'TimeoutError')];
+  assert.equal((await run()).exceptionType, 'TimeoutError');
+
+  for (const photo of ['', ' ', '[ ]']) {
+    replies = [image(), Response.json({ server: 123, photo, hash: 'private-hash' })];
+    assert.ok(['empty', 'empty-array'].includes((await run()).photoState));
+  }
+  const unsigned = await handler({ headers: { 'X-Socstat-Request-Id': requestId } });
+  assert.equal(unsigned.statusCode, 403);
+  assert.equal(JSON.parse(errors.mock.calls.at(-1).arguments[0]).requestId, requestId);
 });

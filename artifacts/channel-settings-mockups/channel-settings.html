@@ -1,0 +1,361 @@
+<style>
+  #channel-designs .stage { min-height: 540px; padding: 24px 16px; }
+  #channel-designs .mock {
+    --paper: light-dark(#fff, #192522);
+    --ink: light-dark(#17342a, #eef8f3);
+    --quiet: light-dark(#52685f, #b2c8be);
+    --line: light-dark(#dbe6df, #374942);
+    --soft: light-dark(#f4f8f5, #22322c);
+    --accent: light-dark(#126744, #8fe1b4);
+    --on-accent: light-dark(#fff, #123221);
+    --mint: light-dark(#e9f5ed, #264635);
+    --blue: light-dark(#185a9b, #9bcaff);
+    --blue-bg: light-dark(#e9f2fe, #213752);
+    --danger: light-dark(#a02a38, #ffafb6);
+    box-sizing: border-box; max-width: 690px; margin: 0 auto;
+    background: var(--paper); color: var(--ink); border: 1px solid var(--line);
+    border-radius: var(--corner, 20px); overflow: hidden;
+    box-shadow: 0 16px 40px light-dark(#18352719, #0005);
+    font: 14px/1.45 "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    text-align: left;
+  }
+  #channel-designs .mock *, #channel-designs .mock *::before { box-sizing: border-box; }
+  #channel-designs .mock [hidden] { display: none !important; }
+  #channel-designs .mock h2, #channel-designs .mock h3, #channel-designs .mock p { margin: 0; }
+  #channel-designs .mock h2 { font-size: 25px; line-height: 1.18; letter-spacing: -.045em; }
+  #channel-designs .mock h3 { font-size: 17px; line-height: 1.24; letter-spacing: -.025em; }
+  #channel-designs .mock p, #channel-designs .meta { color: var(--quiet); }
+  #channel-designs .head { display: flex; gap: 12px; align-items: center; padding: 23px 24px 20px; }
+  #channel-designs .head p { margin-top: 4px; font-size: 13px; }
+  #channel-designs .head .close { margin-left: auto; align-self: flex-start; }
+  #channel-designs .reopen { margin: 24px; }
+  #channel-designs .mark, #channel-designs .avatar { display: grid; place-items: center; flex: 0 0 auto; background: var(--mint); color: var(--accent); border-radius: 12px; font-weight: 750; }
+  #channel-designs .mark { width: 44px; height: 44px; }
+  #channel-designs .avatar { width: 36px; height: 36px; }
+  #channel-designs .avatar.vk { background: var(--blue-bg); color: var(--blue); font-size: 11px; }
+  #channel-designs .avatar.tg { background: var(--blue-bg); color: var(--blue); }
+  #channel-designs .mark svg { width: 21px; height: 21px; }
+  #channel-designs .mock button, #channel-designs .mock select, #channel-designs .mock textarea, #channel-designs .mock input { font: inherit; }
+  #channel-designs .mock button { color: inherit; cursor: pointer; }
+  #channel-designs .action { min-height: 38px; border: 1px solid var(--line); border-radius: 9px; padding: 7px 12px; background: var(--paper); font-weight: 650 !important; }
+  #channel-designs .action:hover { background: var(--soft); }
+  #channel-designs .action.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  #channel-designs .action.main:hover { filter: brightness(1.1); }
+  #channel-designs .action:disabled { opacity: .48; cursor: default; }
+  #channel-designs .action.danger { color: var(--danger); }
+  #channel-designs .action.icon { min-width: 36px; padding: 5px; font-size: 16px; }
+  #channel-designs .action-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  #channel-designs .section { padding: 20px 24px; }
+  #channel-designs .section-head { display: flex; align-items: center; justify-content: space-between; gap: 9px; flex-wrap: wrap; margin-bottom: 12px; }
+  #channel-designs .section-head p { margin-top: 4px; font-size: 13px; }
+  #channel-designs .navline { display: flex; padding: 0 24px; gap: 22px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  #channel-designs .navline button { border: 0; background: transparent; min-height: 42px; padding: 7px 0; border-bottom: 2px solid transparent; color: var(--quiet); font-weight: 650; }
+  #channel-designs .navline button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+  #channel-designs .entries { list-style: none; margin: 0; padding: 0; }
+  #channel-designs .entry { display: flex; gap: 10px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line); }
+  #channel-designs .entry .name, #channel-designs .rail .name { min-width: 0; flex: 1; }
+  #channel-designs .name strong, #channel-designs .meta { display: block; overflow-wrap: anywhere; }
+  #channel-designs .meta { font-size: 12px; font-weight: 400; }
+  #channel-designs .status { color: var(--accent); font-size: 12px; font-weight: 650; white-space: nowrap; }
+  #channel-designs .connected { padding: 12px; background: var(--soft); border-radius: 12px; border: 0; }
+  #channel-designs .rules { display: grid; gap: 9px; min-width: 0; }
+  #channel-designs .rules label, #channel-designs .flow label { display: grid; gap: 5px; font-weight: 650; }
+  #channel-designs .rules textarea, #channel-designs .mock select, #channel-designs .flow input {
+    width: 100%; min-width: 0; min-height: 39px; border: 1px solid var(--line); padding: 8px 10px; border-radius: 9px; background: var(--paper); color: var(--ink); font-weight: 400;
+  }
+  #channel-designs .rules textarea { min-height: 98px; resize: vertical; }
+  #channel-designs .rule-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; align-items: start; }
+  #channel-designs .counter { white-space: nowrap; color: var(--quiet); font-variant-numeric: tabular-nums; }
+  #channel-designs .feedback { color: var(--accent); font-size: 12px; }
+  #channel-designs .split .head { background: var(--soft); border-bottom: 1px solid var(--line); }
+  #channel-designs .columns { display: grid; grid-template-columns: minmax(185px, .82fr) minmax(0, 1.5fr); }
+  #channel-designs .rail { padding: 14px 10px; border-right: 1px solid var(--line); }
+  #channel-designs .rail .pick { width: 100%; padding: 7px 8px; min-height: 44px; border: 0; border-radius: 9px; background: transparent; display: flex; align-items: center; gap: 8px; text-align: left; }
+  #channel-designs .rail .pick:hover { background: var(--soft); }
+  #channel-designs .rail .pick[aria-pressed="true"] { background: var(--mint); color: var(--accent); }
+  #channel-designs .rail .avatar { width: 30px; height: 30px; border-radius: 8px; }
+  #channel-designs .rail .action { margin: 10px 8px 0; }
+  #channel-designs .rail hr { border: 0; border-top: 1px solid var(--line); margin: 9px 8px; }
+  #channel-designs .detail { padding: 20px; min-width: 0; }
+  #channel-designs .detail .identity { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+  #channel-designs .detail .identity > div { min-width: 0; }
+  #channel-designs .detail .identity h3 { overflow-wrap: anywhere; }
+  #channel-designs .detail .bottom-action { margin-top: 14px; }
+  #channel-designs .stack { max-width: 580px; }
+  #channel-designs .stack .head { border-bottom: 1px solid var(--line); }
+  #channel-designs .stack details + details { border-top: 1px solid var(--line); }
+  #channel-designs .stack summary { display: flex; align-items: center; gap: 10px; padding: 13px 24px; min-height: 54px; cursor: pointer; list-style: none; }
+  #channel-designs .stack summary::-webkit-details-marker { display: none; }
+  #channel-designs .stack summary::after { content: "⌄"; font-size: 19px; color: var(--quiet); }
+  #channel-designs .stack details[open] summary::after { transform: rotate(180deg); }
+  #channel-designs .stack details[open] summary { background: var(--soft); }
+  #channel-designs .stack summary .summary-text { flex: 1; }
+  #channel-designs .stack .section { padding-top: 13px; }
+  #channel-designs .flow { border-top: 1px solid var(--line); padding: 16px 24px; background: var(--soft); display: grid; gap: 9px; }
+  #channel-designs .flow p { font-size: 13px; }
+  #channel-designs .flow h3 { margin: 0; }
+  #channel-designs .mock :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (max-width: 540px) {
+    #channel-designs .stage { min-height: 675px; padding: 12px 6px; }
+    #channel-designs .head, #channel-designs .section, #channel-designs .flow, #channel-designs .stack summary { padding-left: 15px; padding-right: 15px; }
+    #channel-designs .navline { padding: 0 15px; gap: 13px; }
+    #channel-designs .columns { grid-template-columns: minmax(0, 1fr); }
+    #channel-designs .rail { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--line); }
+    #channel-designs .rail .pick { width: auto; flex: 1 1 130px; }
+    #channel-designs .rail .action { margin: 0; }
+    #channel-designs .rail hr { display: none; }
+    #channel-designs .detail { padding: 16px 15px; }
+    #channel-designs .entry { flex-wrap: wrap; }
+    #channel-designs .entry .name { min-width: 110px; }
+    #channel-designs .entry .status { margin-left: auto; }
+  }
+  @media (pointer: coarse) {
+    #channel-designs .action, #channel-designs .navline button, #channel-designs .mock select, #channel-designs .flow input { min-height: 44px; }
+    #channel-designs .mock textarea, #channel-designs .mock input, #channel-designs .mock select { font-size: 16px; }
+  }
+</style>
+
+<div class="viz-carousel viz-dotted-background" id="channel-designs" aria-label="Три макета настроек публикации" data-previous-label="Предыдущий макет" data-next-label="Следующий макет">
+  <section class="stage" data-variant="Вкладки"><article class="mock tabs" aria-label="Настройки публикации — вкладки"></article></section>
+  <section class="stage" data-variant="Каталог каналов" hidden><article class="mock split" aria-label="Настройки публикации — каталог каналов"></article></section>
+  <section class="stage" data-variant="Раскрывающиеся разделы" hidden><article class="mock stack" aria-label="Настройки публикации — раскрывающиеся разделы"></article></section>
+</div>
+
+<script>
+(() => {
+  const root = document.getElementById("channel-designs");
+  const icon = (name) => '<i data-lucide="' + name + '" aria-hidden="true"></i>';
+  const escape = (value) => String(value).replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[char]);
+  const action = (label, key, style = "") =>
+    '<button type="button" class="action ' + style + '" data-action="' + key + '">' + label + '</button>';
+  const items = [
+    { id: "mp", title: "Money Planner", address: "@money_planner_app", platform: "Telegram" },
+    { id: "test", title: "socstat тестовый канал", address: "@socstat_test", platform: "Telegram" },
+    { id: "vk", title: "Money Planner", address: "vk.com/moneyplanner", platform: "ВК" }
+  ];
+  const avatar = (platform) => platform === "Telegram"
+    ? '<span class="avatar tg">' + icon("send") + '</span>'
+    : '<span class="avatar vk" aria-hidden="true">ВК</span>';
+  const head = (iconName, text) => '<header class="head"><div class="mark">' + icon(iconName) + '</div><div><h2>Настройки публикации</h2><p>' + text +
+    '</p></div><button type="button" class="action icon close" data-action="close" aria-label="Закрыть настройки">×</button></header>';
+  const status = '<span class="status">✓ Подключён</span>';
+
+  root.querySelectorAll(".mock").forEach((mock) => {
+    const mode = mock.classList[1];
+    let channels = items.map((item) => ({ ...item }));
+    const saved = Object.create(null);
+    const drafts = Object.create(null);
+    let current = mode === "split" ? "mp" : "channels";
+    let scope = "all";
+    let open = "channels";
+    let flow = "";
+    let platform = "Telegram";
+    let bot = "@moneyplanner_media_bot";
+    let closed = false;
+    let nextId = 1;
+    const title = (item) => escape(item.title) + ' <span class="meta">' + escape(item.address) + '</span>';
+
+    function channelList() {
+      const rows = channels.map((item) => '<li class="entry">' + avatar(item.platform) + '<div class="name"><strong>' +
+        escape(item.title) + '</strong><span class="meta">' + item.platform + ' · ' + escape(item.address) + '</span></div>' +
+        status + '<button type="button" class="action" data-action="remove:' + item.id + '" aria-label="Отключить ' +
+        escape(item.title) + ' в ' + item.platform + '">Отключить</button></li>').join("");
+      return rows ? '<ul class="entries">' + rows + '</ul>' : '<p>Подключите канал, чтобы публиковать посты.</p>';
+    }
+
+    function botPanel() {
+      return '<div class="entry connected"><span class="avatar">' + icon("bot") +
+        '</span><div class="name"><strong>' + escape(bot) + '</strong><span class="status">✓ Доступ подтверждён</span></div>' +
+        action("Заменить", "bot") + '</div>';
+    }
+
+    function rulePanel(id, picker) {
+      const channel = channels.find((item) => item.id === id);
+      const value = drafts[id] ?? saved[id] ?? "";
+      const options = channels.map((item) => '<option value="' + item.id + '"' +
+        (item.id === id ? " selected" : "") + '>' + escape(item.title) + ' · ' + item.platform + '</option>').join("");
+      const copyOptions = channels.filter((item) => item.id !== id && saved[item.id]).map((item) =>
+        '<option value="' + item.id + '">' + escape(item.title) + ' · ' + item.platform + '</option>').join("");
+      return '<div class="rules">' +
+        (picker ? '<label>Для кого действуют правила<select data-scope><option value="all">Все каналы</option>' + options + '</select></label>' : "") +
+        '<label>' + (channel ? "Правила канала" : "Общие правила") +
+        '<textarea maxlength="3000" data-rule placeholder="Например, пишите простыми словами и обращайтесь к читателю на «вы».">' + escape(value) + '</textarea></label>' +
+        '<div class="rule-meta"><p>' + (channel ? "Эти правила уточняют общие при генерации текста." : "Действуют для всех каналов при генерации текста.") +
+        '</p><span class="counter">' + value.length + ' / 3000</span></div>' +
+        (channel && !value && copyOptions ? '<label>Скопировать правила из другого канала<select data-copy><option value="">Выберите канал</option>' + copyOptions + '</select></label>' : "") +
+        '<div class="action-row"><button type="button" class="action main" data-action="save"' +
+        (value === (saved[id] ?? "") ? " disabled" : "") + '>Сохранить правила</button><span class="feedback" role="status" aria-live="polite"></span></div></div>';
+    }
+
+    function tabs() {
+      const nav = [["channels", "Каналы"], ["rules", "Правила текста"], ["access", "Telegram-бот"]];
+      const labels = {
+        channels: '<h3>Каналы для публикации</h3><p>Подключено: ' + channels.length + '</p>',
+        rules: '<h3>Как писать посты</h3>',
+        access: '<h3>Свой Telegram-бот</h3><p>Бот публикует посты в Telegram.</p>'
+      };
+      return head("panels-top-left", "Каналы, правила текста и доступ бота") +
+        '<nav class="navline" aria-label="Разделы настроек">' + nav.map(([id, label]) =>
+          '<button type="button" data-action="view:' + id + '" aria-pressed="' + (id === current) + '">' + label + '</button>').join("") +
+        '</nav><div class="section"><div class="section-head"><div>' + labels[current] + '</div>' +
+        (current === "channels" ? action("+ Подключить канал", "add", "main") : "") + '</div>' +
+        ({ channels: channelList, rules: () => rulePanel(scope, true), access: botPanel })[current]() + '</div>';
+    }
+
+    function split() {
+      const item = channels.find((channel) => channel.id === current);
+      const pick = (id, mark, content) => '<button type="button" class="pick" data-action="view:' + id + '" aria-pressed="' + (current === id) +
+        '">' + mark + '<span class="name">' + content + '</span></button>';
+      const identity = item ? avatar(item.platform) + '<div><h3>' + escape(item.title) + '</h3><span class="meta">' +
+        item.platform + ' · ' + escape(item.address) + '</span><span class="status">✓ Подключён</span></div>'
+        : '<span class="avatar">' + icon(current === "access" ? "bot" : "notebook-pen") + '</span><div><h3>' +
+        (current === "access" ? "Свой Telegram-бот" : "Общие правила") + '</h3><p>' +
+        (current === "access" ? "Доступ к публикации в Telegram" : "Настройки текста для всех каналов") + '</p></div>';
+      return head("panels-left-bottom", "Выберите канал или общие настройки") +
+        '<div class="columns"><nav class="rail" aria-label="Каналы и общие настройки">' +
+        pick("all", '<span class="avatar">' + icon("notebook-pen") + '</span>', "<strong>Общие правила</strong>") +
+        channels.map((channel) => pick(channel.id, avatar(channel.platform), '<strong>' + title(channel) + '</strong>')).join("") +
+        '<hr>' + pick("access", '<span class="avatar">' + icon("bot") + '</span>', "<strong>Telegram-бот</strong>") +
+        action("+ Подключить канал", "add") + '</nav><section class="detail"><div class="identity">' + identity + '</div>' +
+        (current === "access" ? botPanel() : rulePanel(current, false)) +
+        (item ? '<div class="bottom-action">' + action("Отключить канал", "remove:" + item.id, "danger") + '</div>' : "") + '</section></div>';
+    }
+
+    function stack() {
+      const section = (id, glyph, label, description, body) =>
+        '<details name="publication-settings" data-section="' + id + '"' + (id === open ? " open" : "") +
+        '><summary><span class="avatar">' + icon(glyph) + '</span><span class="summary-text"><strong>' +
+        label + '</strong><span class="meta">' + description + '</span></span></summary><div class="section">' + body + '</div></details>';
+      return head("settings-2", "Подключите площадки и настройте тексты") +
+        section("channels", "send", "Каналы для публикации", "Подключено: " + channels.length,
+          channelList() + '<div class="action-row" style="margin-top: 10px">' +
+          action("+ Telegram", "add:Telegram", "main") + action("+ ВК", "add:ВК") + '</div>') +
+        section("rules", "notebook-pen", "Правила текста", "Общие и для отдельных каналов", rulePanel(scope, true)) +
+        section("access", "bot", "Свой Telegram-бот", "✓ Доступ подтверждён", botPanel());
+    }
+
+    function flowPanel() {
+      if (!flow) return "";
+      const buttons = (label, danger = false) => '<div class="action-row"><button class="action ' +
+        (danger ? "danger" : "main") + '" type="submit">' + label + '</button>' + action("Отмена", "cancel") + '</div>';
+      if (flow === "add") return '<form class="flow" data-form><h3>Подключить канал</h3>' +
+        '<label>Площадка<select data-platform><option>Telegram</option><option' + (platform === "ВК" ? " selected" : "") +
+        '>ВК</option></select></label><label><span data-address-label>' + (platform === "ВК" ? "Ссылка на сообщество ВК" : "Имя или ссылка на канал Telegram") +
+        '</span><input name="address" required maxlength="120" autocomplete="off" placeholder="' + (platform === "ВК" ? "vk.com/example" : "@example") +
+        '"></label>' + buttons("Подключить в макете") + '</form>';
+      if (flow === "bot") return '<form class="flow" data-form><h3>Заменить Telegram-бота</h3><label>Имя нового бота<input name="address" required maxlength="80" placeholder="@example_bot" autocomplete="off"></label>' +
+        buttons("Заменить в макете") + '</form>';
+      const item = channels.find((channel) => channel.id === flow);
+      return '<form class="flow" data-form><h3>Отключить канал?</h3><p>Посты в «' + escape(item.title) +
+        '» (' + item.platform + ') больше не будут публиковаться через Socstat.</p>' + buttons("Отключить", true) + '</form>';
+    }
+
+    function draw(focus) {
+      const content = { tabs, split, stack }[mode]();
+      mock.innerHTML = closed ? '<div class="reopen">' + action("Открыть настройки", "open", "main") + '</div>' : content + flowPanel();
+      if (globalThis.lucide) globalThis.lucide.createIcons({ attrs: { width: 16, height: 16 } });
+      if (focus) mock.querySelector(focus)?.focus();
+    }
+
+    function ruleId() {
+      return mode === "split" ? current : scope;
+    }
+
+    mock.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-action]");
+      if (!button || button.disabled) return;
+      const [command, value] = button.dataset.action.split(":");
+      if (command === "close" || command === "open") {
+        closed = command === "close";
+        flow = "";
+        draw(closed ? '[data-action="open"]' : '[data-action="close"]');
+      } else if (command === "view") {
+        current = value;
+        flow = "";
+        draw('[data-action="view:' + value + '"]');
+      } else if (command === "save") {
+        const id = ruleId();
+        saved[id] = drafts[id] ?? "";
+        button.disabled = true;
+        button.parentElement.querySelector(".feedback").textContent = "Правила сохранены в макете";
+      } else if (command === "cancel") {
+        const trigger = flow === "add" ? '[data-action^="add"]' : flow === "bot" ? '[data-action="bot"]' : '[data-action="remove:' + flow + '"]';
+        flow = "";
+        draw(trigger);
+      } else {
+        flow = command === "remove" ? value : command;
+        if (command === "add") platform = value || "Telegram";
+        draw("[data-form] input, [data-form] button");
+      }
+    });
+
+    mock.addEventListener("input", (event) => {
+      if (!event.target.matches("[data-rule]")) return;
+      const id = ruleId();
+      drafts[id] = event.target.value;
+      const panel = event.target.closest(".rules");
+      panel.querySelector(".counter").textContent = drafts[id].length + " / 3000";
+      panel.querySelector('[data-action="save"]').disabled = drafts[id] === (saved[id] ?? "");
+      panel.querySelector(".feedback").textContent = "";
+    });
+
+    mock.addEventListener("change", (event) => {
+      if (event.target.matches("[data-scope]")) {
+        scope = event.target.value;
+        draw("[data-scope]");
+      } else if (event.target.matches("[data-copy]") && event.target.value) {
+        drafts[ruleId()] = saved[event.target.value];
+        draw("[data-rule]");
+      } else if (event.target.matches("[data-platform]")) {
+        platform = event.target.value;
+        const form = event.target.closest("form");
+        form.querySelector("[data-address-label]").textContent = platform === "ВК" ? "Ссылка на сообщество ВК" : "Имя или ссылка на канал Telegram";
+        form.elements.address.placeholder = platform === "ВК" ? "vk.com/example" : "@example";
+      }
+    });
+
+    mock.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const address = event.target.elements.address?.value.trim();
+      if (flow === "add" || flow === "bot") {
+        if (!address) {
+          event.target.elements.address.focus();
+          return;
+        }
+        if (flow === "add") {
+          const id = "new-" + nextId++;
+          channels.push({ id, platform, title: address.split("/").filter(Boolean).pop().replace(/^@/, "") || address, address });
+          if (mode === "split") current = id;
+        } else {
+          bot = address;
+        }
+      } else {
+        channels = channels.filter((item) => item.id !== flow);
+        if (current === flow) current = "all";
+        if (scope === flow) scope = "all";
+      }
+      flow = "";
+      draw(mode === "split" ? '[aria-pressed="true"]' : '[data-action^="add"], [data-action="bot"]');
+    });
+
+    mock.addEventListener("toggle", (event) => {
+      if (event.target.matches("details[open]")) open = event.target.dataset.section;
+    }, true);
+
+    mock.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || closed) return;
+      event.stopPropagation();
+      mock.querySelector(flow ? '[data-action="cancel"]' : '[data-action="close"]').click();
+    });
+
+    draw();
+    if (globalThis.Tweak) {
+      const design = { radius: 20 };
+      const tweak = new globalThis.Tweak({ container: mock, onChange: () => mock.style.setProperty("--corner", design.radius + "px") });
+      tweak.addSlider(design, "radius", { min: 8, max: 28, label: "Скругление окна", unit: "px" });
+    }
+  });
+})();
+</script>

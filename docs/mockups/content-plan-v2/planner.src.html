@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Контент-план · Socstat</title>
+<style>
+@font-face{font-family:'Golos Text';src:url(data:font/woff2;base64,__GOLOS_CYR__) format('woff2');font-weight:400 900;font-display:block;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Golos Text';src:url(data:font/woff2;base64,__GOLOS_LAT__) format('woff2');font-weight:400 900;font-display:block;unicode-range:U+0000-00FF,U+2000-206F,U+2190-21FF}
+:root{
+  --paper:#fff;--canvas:#F4F1E9;
+  --ink:#121814;--ink2:#3B433C;--muted:#6F786F;--faint:#9AA197;
+  --line:#E2DED2;--line2:#EFECE3;--soft:#F7F4EC;
+  --accent:#0F6B45;--accent2:#0B5335;--accent-soft:#EAF1EA;
+  --vk:#0077FF;--tg:#229ED9;
+  --amber:#A45E16;--red:#B3392B;
+}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--canvas);color:var(--ink);font-family:'Golos Text',ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-size:13.5px;line-height:1.45;-webkit-font-smoothing:antialiased;font-synthesis:none}
+h1,h2,h3,p{margin:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+a{color:inherit;text-decoration:none}
+b,strong{font-weight:600}
+::selection{background:#DCE8DE}
+:focus-visible{outline:2px solid #7FA98C;outline-offset:2px}
+.sprite{position:absolute;width:0;height:0;overflow:hidden}
+.ico{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+.soc{width:18px;height:18px;flex:none;display:inline-grid;place-items:center;border-radius:4px;background:var(--vk);color:#fff;font-size:7.5px;font-weight:700;letter-spacing:-.04em;line-height:1}
+.soc.tg{background:var(--tg);border-radius:50%}
+.soc.tg svg{width:11px;height:11px;fill:#fff;display:block}
+.soc.sm{width:15px;height:15px;font-size:6.5px;border-radius:3px}
+.soc.sm.tg svg{width:9px;height:9px}
+.demobar{height:30px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 18px;background:#EDE8DB;border-bottom:1px solid #E1DCCD;font-size:10.5px;color:var(--muted)}
+.demobar b{color:var(--ink);font-weight:600}
+.demobar nav{display:flex;gap:16px;flex:none}
+.demobar nav a:hover{color:var(--ink)}
+.demobar nav a.on{color:var(--ink);font-weight:600}
+.app{display:grid;grid-template-columns:224px minmax(0,1fr);min-height:calc(100vh - 30px)}
+.nav{background:var(--paper);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:18px 10px 16px}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 10px 22px}
+.logo{width:26px;height:26px;flex:none}
+.brand b{display:block;font-size:17px;font-weight:650;letter-spacing:-.035em;line-height:1.1}
+.brand span{display:block;margin-top:2px;font-size:9.5px;color:var(--faint);letter-spacing:.02em}
+.nav-list{display:flex;flex-direction:column;gap:1px}
+.nav-item{display:flex;align-items:center;gap:9px;height:34px;padding:0 10px;border-radius:6px;font-size:12.5px;color:var(--muted)}
+.nav-item .ico{width:16px;height:16px;color:#8B948B}
+.nav-item:hover{background:var(--soft);color:var(--ink)}
+.nav-item.on{background:#EFEBDF;color:var(--ink);font-weight:550}
+.nav-item.on .ico{color:var(--ink)}
+.nav-note{margin-top:auto;padding:14px 10px 0;border-top:1px solid var(--line2);font-size:10px;line-height:1.55;color:var(--faint)}
+.main{min-width:0;display:flex;flex-direction:column}
+.topbar{height:54px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 32px;background:var(--paper);border-bottom:1px solid var(--line)}
+.crumbs{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--faint)}
+.crumbs b{color:var(--ink);font-weight:550}
+.crumbs .slash{color:#CFC9BA}
+.topbar-right{display:flex;align-items:center;gap:12px;font-size:11px;color:var(--faint)}
+.live{display:inline-flex;align-items:center;gap:6px}
+.live i{width:5px;height:5px;border-radius:50%;background:#2F9163;display:inline-block}
+.avatar{width:26px;height:26px;border-radius:50%;background:#E9E3D5;color:#5A5343;display:grid;place-items:center;font-size:9.5px;font-weight:600}
+.content{padding:26px 32px 28px;width:100%}
+.overline{font-size:9.5px;font-weight:600;letter-spacing:.15em;text-transform:uppercase;color:var(--faint)}
+.title-row{display:flex;align-items:center;gap:14px;margin-top:7px;min-width:0}
+.title-row h1{font-size:40px;line-height:1;letter-spacing:-.045em;font-weight:600;white-space:nowrap}
+.pager{display:flex;align-items:center;gap:4px;flex:none}
+.pager .arrow{width:27px;height:27px;display:grid;place-items:center;border:1px solid var(--line);border-radius:5px;background:var(--paper);color:var(--muted)}
+.pager .arrow:hover{background:var(--soft);color:var(--ink)}
+.pager .today{height:27px;padding:0 6px;font-size:11px;color:var(--muted)}
+.pager .today:hover{color:var(--ink)}
+.meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:11.5px;color:var(--muted)}
+.meta b{color:var(--ink);font-weight:550}
+.sep{width:1px;height:9px;background:var(--line);display:inline-block;flex:none}
+.head-actions{display:flex;align-items:center;gap:10px;flex:none;margin-left:auto}
+.seg{display:flex;padding:2px;border:1px solid var(--line);border-radius:6px;background:var(--paper)}
+.seg button{display:flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:4px;font-size:11.5px;color:var(--muted)}
+.seg button .ico{width:14px;height:14px}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed="true"]{background:#EFEBDF;color:var(--ink);font-weight:550}
+.btn{height:33px;display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line);border-radius:6px;background:var(--paper);padding:0 14px;font-size:12px;font-weight:500;color:var(--ink);white-space:nowrap}
+.btn .ico{width:14px;height:14px}
+.btn:hover{background:var(--soft)}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.primary:hover{background:#000}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+.btn.ghost:hover{color:var(--ink);background:var(--soft)}
+.link{font-size:11px;color:var(--muted);border-bottom:1px solid #D6D0C1;padding-bottom:1px}
+.link:hover{color:var(--ink);border-color:var(--ink)}
+.filters{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-top:18px;border-bottom:1px solid var(--line)}
+.chips{display:flex;gap:20px;align-items:center;min-width:0;overflow:hidden}
+.chip{display:flex;align-items:center;gap:7px;padding:0 0 10px;font-size:11.5px;color:var(--muted);border-bottom:1.5px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.chip .soc{width:15px;height:15px;font-size:6.5px;border-radius:3px}
+.chip .soc.tg svg{width:9px;height:9px}
+.chip:hover{color:var(--ink)}
+.chip.on{color:var(--ink);font-weight:550;border-bottom-color:var(--ink)}
+.cal-head{display:grid;grid-template-columns:30px repeat(7,minmax(0,1fr))}
+.cal-head span{padding:8px 0;border-bottom:1px solid var(--line);font-size:9.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:var(--faint)}
+.cal-head span:nth-child(n+3){border-left:1px solid var(--line2);padding-left:10px}
+.cal-row{display:grid;grid-template-columns:30px repeat(7,minmax(0,1fr))}
+.wk{display:flex;align-items:flex-start;padding-top:10px;font-size:9.5px;color:#BDB6A5;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.day{min-height:118px;border-bottom:1px solid var(--line);border-left:1px solid var(--line2);padding:8px 9px 6px;display:flex;flex-direction:column;position:relative}
+.cal-row > .day:nth-child(2){border-left:0}
+.day:hover{background:#F8F5ED}
+.day.out{background:#F7F4EB}
+.day.out .dn{color:#BEB8A7}
+.day.out .dn b{color:#BEB8A7}
+.day.today{background:#F0F4EA}
+.dn{display:flex;align-items:center;gap:6px;min-height:20px;margin-bottom:4px;font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.dn b{font-weight:500;color:var(--ink)}
+.day.today .dn b{width:20px;height:20px;margin-left:-3px;border-radius:4px;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:10px;font-weight:600}
+.day.today .dn span{font-size:9px;color:var(--accent);letter-spacing:.02em}
+.post{display:flex;align-items:flex-start;gap:7px;width:100%;text-align:left;padding:4px 4px 4px 0;margin:0 0 3px 0;border-radius:5px;position:relative}
+.thumb{width:22px;height:22px;flex:none;display:grid;place-items:center;border-radius:3px;font-size:7px;font-weight:600;letter-spacing:-.04em;line-height:1;overflow:hidden;box-shadow:inset 2px 0 0 var(--ch,transparent)}
+.thumb.mp-vk{--ch:#0077FF}
+.thumb.ss-vk{--ch:#0F6B45}
+.thumb.mp-tg{--ch:#229ED9}
+.thumb.empty{background:transparent;border:1px dashed #CFC8B6;color:#B9B2A1}
+.pcol{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
+.post:hover{background:#F6F2E7}
+.post .t{font-size:11.6px;line-height:1.34;color:var(--ink2);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.day:has(.post:nth-child(3)) .post .t{-webkit-line-clamp:2}
+.post .m{font-size:9.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+.post.draft .t{color:var(--muted)}
+.post.draft .m::after{content:" · черновик"}
+.day .add{position:absolute;top:6px;right:6px;width:21px;height:21px;display:grid;place-items:center;border:1px solid var(--line);border-radius:4px;background:var(--paper);color:var(--muted);opacity:0;transition:opacity .12s}
+.day .add .ico{width:11px;height:11px}
+.day:hover .add,.day .add:focus-visible{opacity:1}
+.plan-foot{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:13px 0 0;font-size:10.5px;color:var(--faint);flex-wrap:wrap}
+.plan-foot .sums{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.plan-foot b{color:var(--ink);font-weight:550}
+.plan-foot .right{display:flex;align-items:center;gap:16px}
+.week-head,.wrow{display:grid;grid-template-columns:186px repeat(7,minmax(0,1fr))}
+.week-head{border-bottom:1px solid var(--line)}
+.corner{display:flex;align-items:flex-end;padding:8px 12px;font-size:9px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:var(--faint)}
+.dh{display:flex;flex-direction:column;gap:2px;padding:8px 9px;border-left:1px solid var(--line2);font-size:9px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
+.dh b{font-size:15px;font-weight:600;letter-spacing:-.02em;text-transform:none;color:var(--ink);font-variant-numeric:tabular-nums}
+.dh.today{background:#EDF2E7;color:var(--accent)}
+.dh.today b{color:var(--accent)}
+.wrow{border-bottom:1px solid var(--line)}
+.chan{display:flex;align-items:center;gap:9px;padding:11px 12px;border-right:1px solid var(--line)}
+.chan .soc{width:20px;height:20px;font-size:9px;border-radius:5px}
+.chan .soc.tg svg{width:12px;height:12px}
+.chan b{display:block;font-size:12.5px;font-weight:600;letter-spacing:-.01em}
+.chan .sub{display:block;margin-top:2px;font-size:10px;color:var(--faint)}
+.cell{min-height:120px;display:flex;flex-direction:column;gap:5px;padding:6px;border-left:1px solid var(--line2);position:relative}
+.cell.today{background:#F0F4EA}
+.slot{display:flex;flex-direction:column;gap:2px;width:100%;padding:7px 8px;border-radius:5px;background:var(--paper);text-align:left}
+.slot:hover{background:#FBF8F0}
+.slot .st{font-size:9px;letter-spacing:.03em;color:var(--faint);font-variant-numeric:tabular-nums}
+.slot .tt{font-size:10.7px;line-height:1.3;color:var(--ink2)}
+.slot.draft{background:transparent;border:1px dashed #CEC7B5}
+.slot.draft .tt{color:var(--muted)}
+.slot.draft .st::after{content:" · черновик"}
+.cell .add{align-self:center;margin:auto 0 2px;width:23px;height:23px;display:grid;place-items:center;border-radius:4px;color:var(--muted);opacity:0;transition:opacity .12s}
+.cell .add .ico{width:12px;height:12px}
+.cell:hover .add,.cell .add:focus-visible{opacity:1}
+.week-foot{display:grid;grid-template-columns:1.05fr 1.25fr 1fr;border-bottom:1px solid var(--line)}
+.wf{display:flex;flex-direction:column;gap:5px;padding:13px 0 14px}
+.wf+.wf{padding-left:22px;border-left:1px solid var(--line2)}
+.wf .lbl{font-size:9px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:var(--faint)}
+.wf .val{display:flex;align-items:baseline;gap:7px;font-size:12.5px;color:var(--ink)}
+.wf .val b{font-weight:600;font-variant-numeric:tabular-nums}
+.wf .val small{font-size:10px;color:var(--faint)}
+.wf .sub{font-size:10.5px;line-height:1.45;color:var(--muted);max-width:300px}
+.dots{display:grid;grid-template-columns:repeat(21,5px);gap:2px;margin-top:1px}
+.dots i{width:5px;height:5px;border-radius:1px;background:#DDD7C8}
+.dots i.on{background:var(--ink)}
+.drafts{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:12px 0 0;font-size:10.5px;color:var(--faint)}
+.drafts .lbl{font-size:9px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:var(--faint);flex:none}
+.drafts button{display:flex;align-items:center;gap:7px;padding:0 0 2px;border-bottom:1px dashed #CFC8B6;font-size:11px;color:var(--ink2)}
+.drafts button:hover{color:var(--ink);border-color:var(--ink)}
+.drafts .arr{color:var(--faint);font-size:11px}
+.drafts .link{margin-left:auto}
+.scrim{position:fixed;inset:0;z-index:40;background:rgba(18,24,20,.24);opacity:0;pointer-events:none;transition:opacity .16s}
+.scrim.on{opacity:1;pointer-events:auto}
+.panel{position:fixed;top:50%;right:32px;width:420px;max-height:calc(100vh - 72px);z-index:41;display:flex;flex-direction:column;background:var(--paper);border:1px solid #D8D2C3;border-radius:8px;overflow:auto;transform:translate(10px,-50%);opacity:0;pointer-events:none;transition:transform .16s ease,opacity .16s ease}
+.panel.on{transform:translate(0,-50%);opacity:1;pointer-events:auto}
+.cover{position:relative;flex:none;height:222px;padding:17px 18px 15px;display:flex;flex-direction:column;justify-content:space-between;background:#124C33;color:#F2E9DB;overflow:hidden}
+.cover-top{display:flex;align-items:center;justify-content:space-between;font-size:8.5px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;opacity:.72}
+.cover-main{display:flex;align-items:flex-end;gap:14px;padding-right:26px}
+.cover-big{font-size:64px;line-height:.82;font-weight:600;letter-spacing:-.055em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cover-title{font-size:17px;line-height:1.15;font-weight:500;letter-spacing:-.01em;padding-bottom:4px;max-width:190px}
+.cover-foot{display:flex;align-items:center;justify-content:space-between;font-size:8.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;opacity:.72}
+.cover-foot .soc{opacity:1}
+.p-close{position:absolute;top:12px;right:12px;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.92);color:#121814;z-index:2}
+.p-close .ico{width:14px;height:14px}
+.p-close:hover{background:#fff}
+.p-body{padding:17px 20px 0;display:flex;flex-direction:column}
+.p-state{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:10px;color:var(--faint)}
+.status{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
+.status .st-dot{width:6px;height:6px;border-radius:50%;background:var(--muted)}
+.status.sched{color:var(--accent)}
+.status.sched .st-dot{background:var(--accent)}
+.status.draft{color:var(--amber)}
+.status.draft .st-dot{background:var(--amber)}
+.p-channel{display:flex;align-items:center;gap:8px;margin-top:13px;font-size:11px;color:var(--muted)}
+.p-channel b{font-size:12.5px;font-weight:600;color:var(--ink)}
+.p-channel .soc{width:17px;height:17px;font-size:7px}
+.p-channel .soc.tg svg{width:10px;height:10px}
+.panel h2{margin-top:10px;font-size:21px;line-height:1.22;letter-spacing:-.025em;font-weight:600}
+.p-text{margin-top:9px;font-size:12.5px;line-height:1.65;color:var(--ink2);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.p-rows{margin-top:14px;border-top:1px solid var(--line2)}
+.p-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line2);font-size:11px;color:var(--ink2)}
+.p-row .lbl{color:var(--muted)}
+.p-row .val{display:flex;align-items:center;gap:6px;font-weight:500}
+.p-row .val .ico{width:13px;height:13px;color:var(--faint)}
+.p-actions{display:flex;flex-direction:column;gap:7px;margin-top:14px}
+.p-actions .btn{width:100%}
+.p-ghost{display:flex;gap:16px;justify-content:center;padding-top:2px}
+.p-ghost button{font-size:10.5px;color:var(--muted)}
+.p-ghost button:hover{color:var(--ink)}
+.p-foot{display:flex;justify-content:space-between;gap:10px;padding:10px 0 15px;font-size:9.5px;color:var(--faint)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,8px);background:var(--ink);color:#fff;font-size:11.5px;padding:9px 14px;border-radius:6px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:60;max-width:calc(100vw - 40px)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media(max-width:1180px){.app{grid-template-columns:196px minmax(0,1fr)}.content{padding:22px 20px 26px}.topbar{padding:0 20px}.title-row{flex-wrap:wrap}.title-row h1{font-size:32px}.head-actions{margin-left:0}}
+@media(max-width:900px){.cal-wrap,.week-wrap{overflow-x:auto}.cal,.week{min-width:780px}.panel{right:10px;left:10px;width:auto}.panel h2{font-size:19px}.cover{height:200px}}
+</style></head>
+<body>
+<svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.6 12 4l8 6.6V20a1 1 0 0 1-1 1h-4.6v-6.2H9.6V21H5a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4.5 20V13M10 20V7.5M15.5 20v-5M21 20V4"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-megaphone" viewBox="0 0 24 24"><path d="M4 10v4h3l7 4V6l-7 4H4zM17 9.5a4 4 0 0 1 0 5M19.5 7a7 7 0 0 1 0 10"/></symbol>
+  <symbol id="i-compare" viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5 19 6v6c0 4-3 7-7 8.5C8 19 5 16 5 12V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.5 3.5-5.5 7-5.5s6.2 2 7 5.5"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></symbol>
+  <symbol id="i-cols" viewBox="0 0 24 24"><rect x="4" y="5" width="4.5" height="14" rx="1"/><rect x="9.8" y="5" width="4.5" height="14" rx="1"/><rect x="15.6" y="5" width="4.5" height="14" rx="1"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m4.5 17 5-5 4 4 2.5-2.5L20 17"/></symbol>
+</svg>
+
+<div class="demobar"><div><b>Демо-макет</b> · календарь и ритм недели</div><nav><a href="planner.html" class="on">Месяц</a><a href="planner.html?view=week">Неделя</a><a href="planner.html?post=p13">Пост</a><a href="../content-plan-concepts/index.html">Архив концепций</a></nav></div>
+<div class="app">
+<aside class="nav">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 512 512" aria-hidden="true"><defs><linearGradient id="soc-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5cbf60"/><stop offset="1" stop-color="#3f9b46"/></linearGradient></defs><circle cx="256" cy="256" r="256" fill="url(#soc-bg)"/><g fill="#fff"><rect x="138" y="276" width="56" height="100" rx="28"/><rect x="228" y="216" width="56" height="160" rx="28"/><rect x="318" y="246" width="56" height="130" rx="28" fill-opacity=".85"/></g><path d="M150 214 L240 150 L300 186 L372 128" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/><circle cx="372" cy="128" r="24" fill="#fff"/><circle cx="372" cy="128" r="10" fill="#2b7d31"/></svg>
+    <div><b>socstat</b><span>аналитика соцсетей</span></div>
+  </div>
+  <nav class="nav-list">
+      <a class="nav-item" href="#"><svg class="ico" aria-hidden="true"><use href="#i-home"></use></svg><span>Дашборд</span></a>
+      <a class="nav-item" href="#"><svg class="ico" aria-hidden="true"><use href="#i-chart"></use></svg><span>Аналитика</span></a>
+      <a class="nav-item on" href="#" aria-current="page"><svg class="ico" aria-hidden="true"><use href="#i-cal"></use></svg><span>Контент-план</span></a>
+      <a class="nav-item" href="#"><svg class="ico" aria-hidden="true"><use href="#i-megaphone"></use></svg><span>Площадки для рекламы</span></a>
+      <a class="nav-item" href="#"><svg class="ico" aria-hidden="true"><use href="#i-compare"></use></svg><span>Сравнение</span></a>
+      <a class="nav-item" href="#"><svg class="ico" aria-hidden="true"><use href="#i-folder"></use></svg><span>Контент</span></a>
+      <a class="nav-item" href="#"><svg class="ico" aria-hidden="true"><use href="#i-shield"></use></svg><span>Проверка канала</span></a>
+      <a class="nav-item" href="#"><svg class="ico" aria-hidden="true"><use href="#i-user"></use></svg><span>Профиль и оплата</span></a>
+  </nav>
+  <div class="nav-note">Идеи для постов теперь внутри «Контент-плана».<br>«Контент» остаётся отдельным разделом.</div>
+</aside>
+<div class="main">
+<header class="topbar">
+  <div class="crumbs"><span>Контент-план</span><span class="slash">/</span><b>План</b><span class="slash">/</span><span>Идеи</span></div>
+  <div class="topbar-right"><span class="live"><i></i>Обновлено в 19:04</span><span class="sep"></span><span>UTC+5</span><span class="avatar">АК</span></div>
+</header>
+<main class="content">
+  <div class="overline"><span data-only="month">Календарь публикаций</span><span data-only="week" hidden>Неделя 48 · ноябрь 2026</span></div>
+  <div class="title-row">
+    <h1><span data-only="month">Ноябрь 2026</span><span data-only="week" hidden>23–29 ноября</span></h1>
+    <div class="pager">
+      <button class="arrow" aria-label="Назад" data-toast="Демо: в макете только ноябрь 2026"><svg class="ico"><use href="#i-left"></use></svg></button>
+      <button class="arrow" aria-label="Вперёд" data-toast="Демо: в макете только ноябрь 2026"><svg class="ico"><use href="#i-right"></use></svg></button>
+      <button class="today" data-toast="Демо: вернулись бы к 26 ноября">Сегодня</button>
+    </div>
+    <div class="head-actions">
+      <div class="seg" role="group" aria-label="Режим плана">
+        <button data-mode="month" aria-pressed="true"><svg class="ico"><use href="#i-grid"></use></svg>Месяц</button>
+        <button data-mode="week" aria-pressed="false"><svg class="ico"><use href="#i-cols"></use></svg>Неделя</button>
+      </div>
+      <button class="btn primary" data-toast="Демо: здесь открылась бы форма нового поста"><svg class="ico"><use href="#i-plus"></use></svg>Новый пост</button>
+    </div>
+  </div>
+  <div class="meta" data-only="month"><span><b>14</b> публикаций</span><i class="sep"></i><span><b>2</b> черновика</span><i class="sep"></i><span><b>3</b> канала</span><i class="sep"></i><span>Екатеринбург · UTC+5</span></div>
+  <div class="meta" data-only="week" hidden><span><b>7</b> публикаций</span><i class="sep"></i><span><b>3</b> канала</span><i class="sep"></i><span><b>14</b> свободных слотов</span><i class="sep"></i><span><b>2</b> черновика без даты</span></div>
+
+  <div class="filters">
+    <div class="chips" role="group" aria-label="Фильтр по каналам">
+      <button class="chip on" data-channel="all">Все каналы</button>
+      <button class="chip" data-channel="mp-vk"><span class="soc sm vk" aria-hidden="true">VK</span>Money Planner · ВК</button>
+      <button class="chip" data-channel="ss-vk"><span class="soc sm vk" aria-hidden="true">VK</span>Socstat · ВК</button>
+      <button class="chip" data-channel="mp-tg"><span class="soc sm tg" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20.2 4.5 2.9 11.2c-.9.3-.9.9.1 1.2l4.4 1.4 1.7 5.2c.2.6.4.6.9.2l2.6-2.4 4.5 3.3c.8.5 1.3.2 1.5-.7l2.7-12.6c.3-1.2-.4-1.7-1.1-1.3z"/></svg></span>Money Planner · TG</button>
+    </div>
+  </div>
+
+  <section class="view" data-only="month">
+    <div class="cal-wrap">
+      <div class="cal">
+        <div class="cal-head"><span></span><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
+    <div class="cal-row"><div class="wk">44</div>
+      <div class="day out"><div class="dn"><b>26</b></div><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 26 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day out"><div class="dn"><b>27</b></div><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 27 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day out"><div class="dn"><b>28</b></div><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 28 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day out"><div class="dn"><b>29</b></div><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 29 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day out"><div class="dn"><b>30</b></div><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 30 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day out"><div class="dn"><b>31</b></div><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 31 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day"><div class="dn"><b>1</b></div><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 1 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+    </div>
+    <div class="cal-row"><div class="wk">45</div>
+      <div class="day"><div class="dn"><b>2</b></div><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 2 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day"><div class="dn"><b>3</b></div><button class="post mp-vk" data-post="p1"><span class="thumb mp-vk" style="background:#124C33;color:#F2E9DB">2 940</span><span class="pcol"><span class="t">Бюджет срывается не из-за цифр</span><span class="m">10:00</span></span></button><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 3 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day"><div class="dn"><b>4</b></div><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 4 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day"><div class="dn"><b>5</b></div><button class="post mp-tg" data-post="p2"><span class="thumb mp-tg" style="background:#C0552F;color:#FBF1E4">4</span><span class="pcol"><span class="t">Готовый шаблон на 4 недели</span><span class="m">12:00</span></span></button><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 5 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day"><div class="dn"><b>6</b></div><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 6 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day"><div class="dn"><b>7</b></div><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 7 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day"><div class="dn"><b>8</b></div><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 8 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+    </div>
+    <div class="cal-row"><div class="wk">46</div>
+      <div class="day"><div class="dn"><b>9</b></div><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 9 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day"><div class="dn"><b>10</b></div><button class="post mp-vk" data-post="p3"><span class="thumb mp-vk" style="background:#1B3B4B;color:#EAF0E8">3</span><span class="pcol"><span class="t">Три правила: автоперевод</span><span class="m">09:00</span></span></button><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 10 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day"><div class="dn"><b>11</b></div><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 11 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day"><div class="dn"><b>12</b></div><button class="post mp-tg" data-post="p4"><span class="thumb mp-tg" style="background:#D8A23C;color:#1E1A12">3</span><span class="pcol"><span class="t">Три причины срыва бюджета</span><span class="m">18:00</span></span></button><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 12 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day"><div class="dn"><b>13</b></div><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 13 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day"><div class="dn"><b>14</b></div><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 14 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day"><div class="dn"><b>15</b></div><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 15 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+    </div>
+    <div class="cal-row"><div class="wk">47</div>
+      <div class="day"><div class="dn"><b>16</b></div><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 16 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day"><div class="dn"><b>17</b></div><button class="post mp-vk" data-post="p5"><span class="thumb mp-vk" style="background:#124C33;color:#F2E9DB">7</span><span class="pcol"><span class="t">Семь дней — семь трат</span><span class="m">10:00</span></span></button><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 17 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day"><div class="dn"><b>18</b></div><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 18 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day"><div class="dn"><b>19</b></div><button class="post ss-vk" data-post="p6"><span class="thumb ss-vk" style="background:#C0552F;color:#FBF1E4">1 840</span><span class="pcol"><span class="t">Охват подписчиков: что изменилось</span><span class="m">13:00</span></span></button><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 19 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day"><div class="dn"><b>20</b></div><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 20 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day"><div class="dn"><b>21</b></div><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 21 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day"><div class="dn"><b>22</b></div><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 22 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+    </div>
+    <div class="cal-row"><div class="wk">48</div>
+      <div class="day"><div class="dn"><b>23</b></div><button class="post mp-vk" data-post="p7"><span class="thumb mp-vk" style="background:#1B3B4B;color:#EAF0E8">5</span><span class="pcol"><span class="t">5 слайдов: доход без стресса</span><span class="m">10:00</span></span></button><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 23 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day"><div class="dn"><b>24</b></div><button class="post mp-vk draft" data-post="p8"><span class="thumb mp-vk" style="background:#E9E1D2;color:#2A2A22">24</span><span class="pcol"><span class="t">Черновик: разбор бюджета</span><span class="m">09:00</span></span></button><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 24 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day"><div class="dn"><b>25</b></div><button class="post mp-tg" data-post="p9"><span class="thumb mp-tg" style="background:#124C33;color:#F2E9DB">3</span><span class="pcol"><span class="t">Три вопроса перед покупкой</span><span class="m">18:00</span></span></button><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 25 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day today" aria-current="date"><div class="dn"><b>26</b><span>сегодня</span></div><button class="post ss-vk" data-post="p10"><span class="thumb ss-vk" style="background:#D8A23C;color:#1E1A12">46</span><span class="pcol"><span class="t">Опрос: сколько уходит на подписки</span><span class="m">09:00</span></span></button><button class="post mp-tg" data-post="p11"><span class="thumb mp-tg" style="background:#1B3B4B;color:#EAF0E8">?</span><span class="pcol"><span class="t">Просмотры отвечают на вопрос</span><span class="m">18:00</span></span></button><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 26 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day"><div class="dn"><b>27</b></div><button class="post ss-vk" data-post="p12"><span class="thumb ss-vk" style="background:#C0552F;color:#FBF1E4">4</span><span class="pcol"><span class="t">Карусель из 4 слайдов: как считать</span><span class="m">12:00</span></span></button><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 27 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day"><div class="dn"><b>28</b></div><button class="post mp-vk" data-post="p13"><span class="thumb mp-vk" style="background:#124C33;color:#F2E9DB">7</span><span class="pcol"><span class="t">7 пунктов, которые стоит сделать до декабря</span><span class="m">10:00</span></span></button><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 28 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day"><div class="dn"><b>29</b></div><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 29 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+    </div>
+    <div class="cal-row"><div class="wk">49</div>
+      <div class="day"><div class="dn"><b>30</b></div><button class="post mp-vk draft" data-post="p14"><span class="thumb mp-vk" style="background:#E9E1D2;color:#2A2A22">Ит</span><span class="pcol"><span class="t">Итоги ноября: три темы</span><span class="m">09:00</span></span></button><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 30 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day out"><div class="dn"><b>1</b></div><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 1 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day out"><div class="dn"><b>2</b></div><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 2 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day out"><div class="dn"><b>3</b></div><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 3 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day out"><div class="dn"><b>4</b></div><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 4 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day out"><div class="dn"><b>5</b></div><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 5 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+      <div class="day out"><div class="dn"><b>6</b></div><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 6 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div>
+    </div>
+      </div>
+    </div>
+    <div class="plan-foot">
+      <div class="sums"><span><b>9</b> вышли</span><i class="sep"></i><span><b>3</b> в плане</span><i class="sep"></i><span><b>2</b> черновика</span><i class="sep"></i><span>Ближайший — сегодня, 18:00</span></div>
+      <div class="right"><button class="link" data-mode="week">2 черновика без даты</button><a class="link" href="#" data-toast="Демо: идеи живут во вкладке «Идеи»">Идеи для постов →</a></div>
+    </div>
+  </section>
+
+  <section class="view" data-only="week" hidden>
+    <div class="week-wrap">
+      <div class="week">
+        <div class="week-head"><div class="corner">Канал</div><div class="dh"><span>Пн</span><b>23</b></div><div class="dh"><span>Вт</span><b>24</b></div><div class="dh"><span>Ср</span><b>25</b></div><div class="dh today"><span>Чт</span><b>26</b></div><div class="dh"><span>Пт</span><b>27</b></div><div class="dh"><span>Сб</span><b>28</b></div><div class="dh"><span>Вс</span><b>29</b></div></div>
+        <div class="wrow"><div class="chan"><span class="soc vk" aria-hidden="true">VK</span><div><b>Money Planner</b><span class="sub">ВКонтакте · 4 820</span></div></div><div class="cell"><button class="slot mp-vk" data-post="p7"><span class="st">10:00</span><span class="tt">5 слайдов: доход без стресса</span></button><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 23 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div><div class="cell"><button class="slot mp-vk draft" data-post="p8"><span class="st">09:00</span><span class="tt">Черновик: разбор бюджета</span></button><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 24 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div><div class="cell"><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 25 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div><div class="cell today"><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 26 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div><div class="cell"><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 27 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div><div class="cell"><button class="slot mp-vk" data-post="p13"><span class="st">10:00</span><span class="tt">7 пунктов, которые стоит сделать до декабря</span></button><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 28 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div><div class="cell"><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 29 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div></div>
+        <div class="wrow"><div class="chan"><span class="soc vk" aria-hidden="true">VK</span><div><b>Socstat</b><span class="sub">ВКонтакте · 1 250</span></div></div><div class="cell"><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 23 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div><div class="cell"><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 24 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div><div class="cell"><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 25 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div><div class="cell today"><button class="slot ss-vk" data-post="p10"><span class="st">09:00</span><span class="tt">Опрос: сколько уходит на подписки</span></button><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 26 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div><div class="cell"><button class="slot ss-vk" data-post="p12"><span class="st">12:00</span><span class="tt">Карусель из 4 слайдов: как считать</span></button><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 27 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div><div class="cell"><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 28 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div><div class="cell"><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 29 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div></div>
+        <div class="wrow"><div class="chan"><span class="soc tg" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20.2 4.5 2.9 11.2c-.9.3-.9.9.1 1.2l4.4 1.4 1.7 5.2c.2.6.4.6.9.2l2.6-2.4 4.5 3.3c.8.5 1.3.2 1.5-.7l2.7-12.6c.3-1.2-.4-1.7-1.1-1.3z"/></svg></span><div><b>Money Planner</b><span class="sub">Telegram · 2 140</span></div></div><div class="cell"><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 23 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div><div class="cell"><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 24 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div><div class="cell"><button class="slot mp-tg" data-post="p9"><span class="st">18:00</span><span class="tt">Три вопроса перед покупкой</span></button><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 25 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div><div class="cell today"><button class="slot mp-tg" data-post="p11"><span class="st">18:00</span><span class="tt">Просмотры отвечают на вопрос</span></button><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 26 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div><div class="cell"><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 27 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div><div class="cell"><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 28 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div><div class="cell"><button class="add" aria-label="Добавить пост" data-toast="Демо: новый пост на 29 ноября"><svg class="ico"><use href="#i-plus"></use></svg></button></div></div>
+      </div>
+    </div>
+    <div class="week-foot">
+      <div class="wf">
+        <div class="lbl">Заполнено</div>
+        <div class="val"><b>7</b> из 21 <small>слотов</small></div>
+        <div class="dots"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="wf">
+        <div class="lbl">Ближайшая публикация</div>
+        <div class="val">Сегодня, 18:00</div>
+        <div class="sub">Money Planner · Telegram · «Просмотры отвечают на вопрос»</div>
+      </div>
+      <div class="wf">
+        <div class="lbl">Автопубликация</div>
+        <div class="val">Включена</div>
+        <div class="sub">3 поста выйдут без подтверждения, если канал проверен.</div>
+      </div>
+    </div>
+    <div class="drafts">
+      <span class="lbl">Без даты · 2</span>
+      <button data-toast="Демо: черновику предлагалось бы время"><span class="soc sm vk" aria-hidden="true">VK</span>Разбор: как вести бюджет в паре <span class="arr">→</span></button>
+      <button data-toast="Демо: черновику предлагалось бы время"><span class="soc sm vk" aria-hidden="true">VK</span>Опрос: что мешает копить <span class="arr">→</span></button>
+      <a class="link" href="#" data-toast="Демо: идеи живут во вкладке «Идеи»">Идеи для постов →</a>
+    </div>
+  </section>
+</main>
+</div></div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="panel" id="panel" aria-hidden="true" aria-label="Публикация">
+  <div class="cover" id="p-cover">
+    <button class="p-close" id="p-close" aria-label="Закрыть"><svg class="ico"><use href="#i-close"></use></svg></button>
+    <div class="cover-top"><span id="p-kicker">ПОСТ · 28 НОЯБРЯ</span></div>
+    <div class="cover-main"><span class="cover-big" id="p-big">7</span><span class="cover-title" id="p-cover-title">пунктов до декабря</span></div>
+    <div class="cover-foot"><span id="p-cover-foot">ВКонтакте · 10:00</span><span class="soc" id="p-cover-soc">VK</span></div>
+  </div>
+  <div class="p-body">
+    <div class="p-state"><span class="status sched" id="p-status"><i class="st-dot"></i><span id="p-status-text">Запланирован</span></span><span id="p-when">28 ноября, 10:00</span></div>
+    <div class="p-channel"><span class="soc" id="p-soc">VK</span><b id="p-ch">Money Planner</b><span id="p-platform">ВКонтакте · 4 820</span></div>
+    <h2 id="p-title">7 пунктов, которые стоит сделать до декабря</h2>
+    <p class="p-text" id="p-text"></p>
+    <div class="p-rows">
+      <div class="p-row"><span class="lbl">Медиа</span><span class="val"><svg class="ico"><use href="#i-photo"></use></svg><span id="p-media">3 фото · Заменить</span></span></div>
+      <div class="p-row"><span class="lbl">Правила канала</span><span class="val">4 правила</span></div>
+      <div class="p-row"><span class="lbl">Автопубликация</span><span class="val">Включена</span></div>
+    </div>
+    <div class="p-actions">
+      <button class="btn primary" data-toast="Демо: пост открылся бы в редакторе">Открыть в редакторе</button>
+      <button class="btn" data-toast="Демо: отправка не выполняется">Опубликовать сейчас</button>
+      <div class="p-ghost"><button data-toast="Демо: выбор новой даты">Перенести</button><button data-toast="Демо: копия появилась бы в черновиках">Дублировать</button><button data-toast="Демо: удаление не выполняется">Удалить</button></div>
+    </div>
+    <div class="p-foot"><span id="p-created">Создан 24 ноября · изменён сегодня</span><span>АК</span></div>
+  </div>
+</aside>
+<div class="toast" role="status" aria-live="polite"></div>
+
+<script>
+var TG_PATH='M20.2 4.5 2.9 11.2c-.9.3-.9.9.1 1.2l4.4 1.4 1.7 5.2c.2.6.4.6.9.2l2.6-2.4 4.5 3.3c.8.5 1.3.2 1.5-.7l2.7-12.6c.3-1.2-.4-1.7-1.1-1.3z';
+function soc(el, kind, sizeClass){
+  el.className='soc'+(sizeClass?' '+sizeClass:'')+(kind==='tg'?' tg':'');
+  el.innerHTML = kind==='tg' ? '<svg viewBox="0 0 24 24"><path d="'+TG_PATH+'"/></svg>' : 'VK';
+}
+var CH={
+  'mp-vk':{name:'Money Planner',platform:'ВКонтакте',subs:'4 820',soc:'vk'},
+  'ss-vk':{name:'Socstat',platform:'ВКонтакте',subs:'1 250',soc:'vk'},
+  'mp-tg':{name:'Money Planner',platform:'Telegram',subs:'2 140',soc:'tg'}
+};
+var POSTS={
+  p1:{st:'Опубликован',ch:'mp-vk',when:'3 ноября, 10:00',title:'Бюджет срывается не из-за цифр',media:'1 фото',text:'Разбор: бюджет срывается не из-за цифр, а из-за привычек. Пост вышел 3 ноября, охват 2 940, 118 сохранений.',created:'Создан 1 ноября · изменён 3 ноября',cover:{bg:'#124C33',fg:'#F2E9DB',k:'ПОСТ · 3 НОЯБРЯ',big:'2 940',ct:'охват поста',foot:'ВКонтакте · 10:00'}},
+  p2:{st:'Опубликован',ch:'mp-tg',when:'5 ноября, 12:00',title:'Готовый шаблон на 4 недели',media:'2 фото',text:'Готовый шаблон бюджета на четыре недели. Опубликован в Telegram 5 ноября, 6 200 просмотров.',created:'Создан 3 ноября · изменён 5 ноября',cover:{bg:'#C0552F',fg:'#FBF1E4',k:'ПОСТ · 5 НОЯБРЯ',big:'4',ct:'недели бюджета',foot:'Telegram · 12:00'}},
+  p3:{st:'Опубликован',ch:'mp-vk',when:'10 ноября, 09:00',title:'Три правила: автоперевод',media:'1 фото',text:'Три правила автоперевода: сразу после зарплаты, в отдельный конверт и без права отмены. Пост вышел 10 ноября.',created:'Создан 8 ноября · изменён 10 ноября',cover:{bg:'#1B3B4B',fg:'#EAF0E8',k:'ПОСТ · 10 НОЯБРЯ',big:'3',ct:'правила автоперевода',foot:'ВКонтакте · 09:00'}},
+  p4:{st:'Опубликован',ch:'mp-tg',when:'12 ноября, 18:00',title:'Три причины срыва бюджета',media:'1 фото',text:'Три причины, по которым бюджет срывается к середине месяца, и что с этим делать. Опубликован в Telegram 12 ноября.',created:'Создан 10 ноября · изменён 12 ноября',cover:{bg:'#D8A23C',fg:'#1E1A12',k:'ПОСТ · 12 НОЯБРЯ',big:'3',ct:'причины срыва',foot:'Telegram · 18:00'}},
+  p5:{st:'Опубликован',ch:'mp-vk',when:'17 ноября, 10:00',title:'Семь дней — семь трат',media:'3 фото',text:'Семь дней — семь трат: короткий дневник расходов без таблиц. Пост вышел 17 ноября.',created:'Создан 15 ноября · изменён 17 ноября',cover:{bg:'#124C33',fg:'#F2E9DB',k:'ПОСТ · 17 НОЯБРЯ',big:'7',ct:'дней — семь трат',foot:'ВКонтакте · 10:00'}},
+  p6:{st:'Опубликован',ch:'ss-vk',when:'19 ноября, 13:00',title:'Охват подписчиков: что изменилось',media:'1 фото',text:'Охват подписчиков за месяц: что выросло, где просело и на что смотреть в декабре. Опубликован в Socstat 19 ноября.',created:'Создан 18 ноября · изменён 19 ноября',cover:{bg:'#C0552F',fg:'#FBF1E4',k:'ПОСТ · 19 НОЯБРЯ',big:'1 840',ct:'охват подписчиков',foot:'ВКонтакте · 13:00'}},
+  p7:{st:'Опубликован',ch:'mp-vk',when:'23 ноября, 10:00',title:'5 слайдов: доход без стресса',media:'5 фото',text:'Карусель для ВК: пять слайдов о том, как считать доход без стресса. Пост вышел 23 ноября, охват 3 120, 94 сохранения.',created:'Создан 20 ноября · изменён 22 ноября',cover:{bg:'#1B3B4B',fg:'#EAF0E8',k:'ПОСТ · 23 НОЯБРЯ',big:'5',ct:'слайдов о доходе',foot:'ВКонтакте · 10:00'}},
+  p8:{st:'Черновик',ch:'mp-vk',when:'24 ноября, 09:00',title:'Черновик: разбор бюджета',media:'1 фото',text:'Черновик разбора бюджета: нужны цифры за октябрь и один пример из комментариев. Дату и время стоит проверить перед публикацией.',created:'Создан 23 ноября · изменён сегодня',cover:{bg:'#E9E1D2',fg:'#2A2A22',k:'ЧЕРНОВИК · 24 НОЯБРЯ',big:'24',ct:'черновик разбора',foot:'ВКонтакте · 09:00'}},
+  p9:{st:'Опубликован',ch:'mp-tg',when:'25 ноября, 18:00',title:'Три вопроса перед покупкой',media:'1 фото',text:'Три вопроса, которые стоит задать себе перед покупкой: нужна ли вещь сейчас, сколько она стоит в год и что я перестану покупать ради неё. Пост вышел 25 ноября, 4 800 просмотров.',created:'Создан 23 ноября · изменён 24 ноября',cover:{bg:'#124C33',fg:'#F2E9DB',k:'ПОСТ · 25 НОЯБРЯ',big:'3',ct:'вопроса перед покупкой',foot:'Telegram · 18:00'}},
+  p10:{st:'Опубликован',ch:'ss-vk',when:'26 ноября, 09:00',title:'Опрос: сколько уходит на подписки',media:'1 фото',text:'Опрос в ВК: сколько у вас уходит на подписки в месяц. Публикация вышла 26 ноября в 09:02: охват 1 840, 46 комментариев.',created:'Создан 25 ноября · изменён 26 ноября',cover:{bg:'#D8A23C',fg:'#1E1A12',k:'ПОСТ · 26 НОЯБРЯ',big:'46',ct:'комментариев к опросу',foot:'ВКонтакте · 09:00'}},
+  p11:{st:'Запланирован',ch:'mp-tg',when:'26 ноября, 18:00',title:'Просмотры отвечают на вопрос',media:'2 фото',text:'Разбираем, какие просмотры что означают: охват, дочитывания и переходы. Пост выйдет сегодня в 18:00 в Telegram.',created:'Создан 24 ноября · изменён сегодня',cover:{bg:'#1B3B4B',fg:'#EAF0E8',k:'ПОСТ · 26 НОЯБРЯ',big:'?',ct:'что означают просмотры',foot:'Telegram · 18:00'}},
+  p12:{st:'Запланирован',ch:'ss-vk',when:'27 ноября, 12:00',title:'Карусель из 4 слайдов: как считать',media:'4 фото',text:'Карусель из четырёх слайдов: как считать бюджет на месяц. Первый слайд — доход, второй — обязательные траты, третий — накопления, четвёртый — свободные деньги.',created:'Создан 25 ноября · изменён сегодня',cover:{bg:'#C0552F',fg:'#FBF1E4',k:'ПОСТ · 27 НОЯБРЯ',big:'4',ct:'слайда о бюджете',foot:'ВКонтакте · 12:00'}},
+  p13:{st:'Запланирован',ch:'mp-vk',when:'28 ноября, 10:00',title:'7 пунктов, которые стоит сделать до декабря',media:'3 фото',text:'До декабря осталось четыре недели — достаточно, чтобы закрыть год без спешки. Проверить подписки, отложить сумму на подарки и договориться о бюджете на праздники. Пишите в комментариях, какой пункт для вас самый сложный.',created:'Создан 24 ноября · изменён сегодня в 12:40',cover:{bg:'#124C33',fg:'#F2E9DB',k:'ПОСТ · 28 НОЯБРЯ',big:'7',ct:'пунктов до декабря',foot:'ВКонтакте · 10:00'}},
+  p14:{st:'Черновик',ch:'mp-vk',when:'30 ноября, 09:00',title:'Итоги ноября: три темы',media:'1 фото',text:'Итоги ноября: три темы, которые вызвали больше всего отклика. Черновик готов, ему нужна дата и проверка фактов.',created:'Создан 26 ноября',cover:{bg:'#E9E1D2',fg:'#2A2A22',k:'ЧЕРНОВИК · 30 НОЯБРЯ',big:'Итоги',ct:'ноября: три темы',foot:'ВКонтакте · 09:00'}}
+};
+
+function toast(message){var t=document.querySelector('.toast');if(!t)return;t.textContent=message;t.classList.add('on');clearTimeout(window.__toastTimer);window.__toastTimer=setTimeout(function(){t.classList.remove('on')},2400)}
+function setMode(m){
+  [].slice.call(document.querySelectorAll('[data-only]')).forEach(function(el){el.hidden=el.getAttribute('data-only')!==m});
+  [].slice.call(document.querySelectorAll('.seg button')).forEach(function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-mode')===m))});
+  [].slice.call(document.querySelectorAll('.demobar a')).forEach(function(a){
+    var h=a.getAttribute('href');
+    if(h==='planner.html')a.classList.toggle('on',m==='month');
+    if(h==='planner.html?view=week')a.classList.toggle('on',m==='week');
+  });
+}
+var panel=document.getElementById('panel'),scrim=document.getElementById('scrim');
+function openPost(id,instant){
+  var p=POSTS[id];if(!p)return;
+  var ch=CH[p.ch],c=p.cover;
+  var cover=document.getElementById('p-cover');
+  cover.style.background=c.bg;cover.style.color=c.fg;
+  document.getElementById('p-kicker').textContent=c.k;
+  document.getElementById('p-big').textContent=c.big;
+  document.getElementById('p-cover-title').textContent=c.ct;
+  document.getElementById('p-cover-foot').textContent=c.foot;
+  soc(document.getElementById('p-cover-soc'),ch.soc);
+  soc(document.getElementById('p-soc'),ch.soc);
+  document.getElementById('p-status-text').textContent=p.st;
+  var st=document.getElementById('p-status');
+  st.className='status '+(p.st==='Запланирован'?'sched':p.st==='Черновик'?'draft':'');
+  document.getElementById('p-when').textContent=p.when;
+  document.getElementById('p-ch').textContent=ch.name;
+  document.getElementById('p-platform').textContent=ch.platform+' · '+ch.subs;
+  document.getElementById('p-title').textContent=p.title;
+  document.getElementById('p-text').textContent=p.text;
+  document.getElementById('p-media').textContent=p.media+(p.media==='нет медиа'?'':' · Заменить');
+  document.getElementById('p-created').textContent=p.created;
+  if(instant){panel.style.transition='none';scrim.style.transition='none'}
+  panel.classList.add('on');scrim.classList.add('on');panel.setAttribute('aria-hidden','false');
+  if(instant){requestAnimationFrame(function(){panel.style.transition='';scrim.style.transition=''})}
+}
+function closePanel(){panel.classList.remove('on');scrim.classList.remove('on');panel.setAttribute('aria-hidden','true')}
+document.getElementById('p-close').addEventListener('click',closePanel);
+scrim.addEventListener('click',closePanel);
+document.addEventListener('keydown',function(e){if(e.key==='Escape')closePanel()});
+document.addEventListener('click',function(e){
+  var el=e.target.closest('[data-toast]');if(el){if(el.tagName==='A')e.preventDefault();toast(el.getAttribute('data-toast'))}
+});
+document.addEventListener('click',function(e){
+  var p=e.target.closest('[data-post]');if(p){openPost(p.getAttribute('data-post'))}
+});
+[].slice.call(document.querySelectorAll('[data-mode]')).forEach(function(b){
+  b.addEventListener('click',function(){setMode(b.getAttribute('data-mode'))});
+});
+var chips=[].slice.call(document.querySelectorAll('.chip'));
+chips.forEach(function(c){c.addEventListener('click',function(){
+  chips.forEach(function(x){x.classList.toggle('on',x===c)});
+  var f=c.getAttribute('data-channel');
+  [].slice.call(document.querySelectorAll('.post,.slot')).forEach(function(p){
+    var match=f==='all'||p.classList.contains(f);
+    p.style.opacity=match?'':'0.18';
+  });
+})});
+var params=new URLSearchParams(location.search);
+setMode(params.get('view')==='week'?'week':'month');
+var initialPost=params.get('post');
+if(initialPost){openPost(initialPost,true)}
+</script>
+</body></html>

@@ -1,0 +1,141 @@
+<style>
+#post-layouts .stage{min-height:880px;padding:24px 0;box-sizing:border-box}
+#post-layouts .product{--paper:light-dark(#fff,#202722);--ink:light-dark(#34483d,#e0e9e1);--quiet:light-dark(#64776a,#a8b8ac);--line:light-dark(#dce4dc,#425047);--soft:light-dark(#f4f8f3,#2a342c);--strong:light-dark(#315940,#b8d7bf);--on-strong:light-dark(#fff,#203527);color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:18px;font:14px/1.5 system-ui,sans-serif;overflow:hidden;margin:auto;width:100%;box-sizing:border-box}
+#post-layouts .product *{box-sizing:border-box}
+#post-layouts h2,#post-layouts h3,#post-layouts p{margin:0}
+#post-layouts h2{font-size:20px;font-weight:600;letter-spacing:-.4px}
+#post-layouts h3{font-size:16px;font-weight:600}
+#post-layouts .muted,#post-layouts small{color:var(--quiet);font-size:12px}
+#post-layouts .head{padding:22px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line)}
+#post-layouts .eyebrow{font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:var(--quiet);margin-bottom:4px}
+#post-layouts .body{padding:22px 24px;display:grid;gap:18px}
+#post-layouts .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#post-layouts .between{justify-content:space-between}
+#post-layouts .field{display:grid;gap:7px;min-width:0;font-size:12px;font-weight:500}
+#post-layouts input,#post-layouts select,#post-layouts textarea{width:100%;min-width:0;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:14px/1.6 system-ui,sans-serif;padding:10px 12px}
+#post-layouts textarea{resize:vertical;min-height:180px}
+#post-layouts button{font:500 12px/1.4 system-ui,sans-serif;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);padding:10px 13px;display:inline-flex;align-items:center;justify-content:center;gap:6px;max-width:100%}
+#post-layouts button:hover{background:var(--soft)}
+#post-layouts button:focus-visible,#post-layouts input:focus-visible,#post-layouts select:focus-visible,#post-layouts textarea:focus-visible{outline:2px solid var(--quiet);outline-offset:3px}
+#post-layouts button.primary{background:var(--strong);color:var(--on-strong);border-color:var(--line)}
+#post-layouts button[aria-pressed=true]{background:var(--soft)}
+#post-layouts .foot{border-top:1px solid var(--line);padding:16px 24px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+#post-layouts .two{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:22px}
+#post-layouts .stack{display:grid;gap:16px;align-content:start;min-width:0}
+#post-layouts .preview{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--paper)}
+#post-layouts .preview-head{display:flex;gap:9px;align-items:center;padding:14px}
+#post-layouts .avatar{background:var(--soft);border-radius:50%;width:34px;height:34px;display:grid;place-items:center;font-size:11px}
+#post-layouts .preview-copy{padding:0 16px 20px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+#post-layouts .toolbar{display:flex;gap:4px;align-items:center;padding:8px 0}
+#post-layouts .toolbar button{border:0;padding:5px 9px}
+#post-layouts .photo{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--soft);padding:14px;border-radius:10px;flex-wrap:wrap}
+#post-layouts .schedule{background:var(--soft);padding:14px;border-radius:10px;display:grid;gap:12px}
+#post-layouts .dates{display:grid;grid-template-columns:1.3fr 1fr;gap:10px}
+#post-layouts details{font-size:12px}
+#post-layouts summary{padding:8px 0}
+#post-layouts .compact{max-width:500px}
+#post-layouts .compact textarea{min-height:185px}
+#post-layouts .wizard{max-width:640px}
+#post-layouts .steps{padding:18px 24px 0;display:flex;gap:8px;flex-wrap:wrap}
+#post-layouts .steps button{border:0;background:var(--soft);flex:1;white-space:nowrap}
+#post-layouts .steps button[aria-current=step]{background:var(--strong);color:var(--on-strong)}
+#post-layouts .wizard-content{min-height:340px;display:grid;align-content:start;gap:18px}
+#post-layouts .wizard-content textarea{min-height:138px}
+#post-layouts .wizard-content [hidden],#post-layouts [hidden]{display:none!important}
+#post-layouts .status{font-size:12px;color:var(--quiet)}
+#post-layouts svg{width:16px;height:16px}
+@media(max-width:570px){#post-layouts .two{grid-template-columns:1fr}#post-layouts .stage{min-height:1070px;padding-top:12px}#post-layouts .head,#post-layouts .body{padding:18px}#post-layouts .head{padding-right:70px}#post-layouts .foot{padding:16px 18px}#post-layouts .steps{padding:16px 18px 0}#post-layouts .steps button{padding:10px 5px}#post-layouts input,#post-layouts select,#post-layouts textarea{font-size:16px}}
+</style>
+<div id="post-layouts" class="viz-carousel viz-dotted-background" aria-label="Варианты формы создания поста" data-previous-label="Предыдущий" data-next-label="Следующий">
+  <section class="stage" data-variant="Редактор и предпросмотр">
+    <div class="product" aria-label="Редактор и предпросмотр">
+      <header class="head"><div><div class="eyebrow">Контент-план</div><h2>Новый пост</h2></div><span class="muted">Черновик</span></header>
+      <div class="body">
+        <label class="field">Куда публикуем<select><option>Мастерская · Telegram</option><option>Мастерская · ВК</option></select></label>
+        <div class="two">
+          <div class="stack">
+            <div><div class="row between"><h3>Текст поста</h3><button data-idea class="cursor-interaction"><i data-lucide="sparkles" aria-hidden="true"></i>Помощь ИИ</button></div><div class="toolbar"><button data-format="bold" aria-label="Жирный" class="cursor-interaction"><b>B</b></button><button data-format="italic" aria-label="Курсив" class="cursor-interaction"><i>I</i></button><span class="muted">Форматирование</span></div><textarea class="copy" aria-label="Текст поста">В субботу встречаемся в мастерской 🌿
+
+Будем делать керамические чашки и пить чай. Опыт не нужен — всё покажем.
+
+Начало в 12:00. Запись в сообщениях.</textarea></div>
+            <div class="photo"><span><i data-lucide="image-plus" aria-hidden="true"></i> Фото к посту</span><button data-photo class="cursor-interaction">Добавить фото</button></div>
+            <details><summary class="cursor-interaction">Правила текста и изображения</summary><label class="field">Тон и пожелания<input placeholder="Тепло и просто, без канцелярита"></label></details>
+          </div>
+          <div class="stack">
+            <div class="row between"><h3>Предпросмотр</h3><span class="muted">Telegram</span></div>
+            <article class="preview"><div class="preview-head"><span class="avatar">М</span><div>Мастерская<br><small>Пост в канале</small></div></div><div class="preview-copy"></div></article>
+            <div class="schedule"><div class="row"><button data-mode="scheduled" aria-pressed="true" class="cursor-interaction">По расписанию</button><button data-mode="now" aria-pressed="false" class="cursor-interaction">Сейчас</button></div><div class="dates"><label class="field">Дата<input type="date" value="2026-12-12"></label><label class="field">Время<input type="time" value="12:00"></label></div><small>Екатеринбург · UTC+5</small></div>
+          </div>
+        </div>
+      </div>
+      <footer class="foot"><button data-save class="cursor-interaction">Сохранить черновик</button><button data-submit class="primary cursor-interaction">Запланировать</button><span class="status" aria-live="polite"></span></footer>
+    </div>
+  </section>
+  <section class="stage" data-variant="Компактная форма" hidden>
+    <div class="product compact" aria-label="Компактная форма">
+      <header class="head"><div><div class="eyebrow">Контент-план</div><h2>Новый пост</h2></div><span class="muted">Черновик</span></header>
+      <div class="body">
+        <label class="field">Канал<select><option>Мастерская · Telegram</option><option>Мастерская · ВК</option></select></label>
+        <div class="row between"><h3>Что расскажем?</h3><button data-idea class="cursor-interaction"><i data-lucide="sparkles" aria-hidden="true"></i>Помощь ИИ</button></div>
+        <textarea class="copy" aria-label="Текст поста">В субботу встречаемся в мастерской 🌿
+
+Будем делать керамические чашки и пить чай. Опыт не нужен — всё покажем.
+
+Начало в 12:00. Запись в сообщениях.</textarea>
+        <div class="row between"><button data-photo class="cursor-interaction"><i data-lucide="image-plus" aria-hidden="true"></i>Фото</button><button data-preview-toggle aria-expanded="false" class="cursor-interaction"><i data-lucide="eye" aria-hidden="true"></i>Предпросмотр</button></div>
+        <article class="preview compact-preview" hidden><div class="preview-head"><span class="avatar">М</span><span>Мастерская</span></div><div class="preview-copy"></div></article>
+        <details><summary class="cursor-interaction">Как написать этот пост</summary><label class="field">Правила и тон<input placeholder="Тепло и просто"></label></details>
+        <div class="schedule"><div class="row"><button data-mode="scheduled" aria-pressed="true" class="cursor-interaction">По расписанию</button><button data-mode="now" aria-pressed="false" class="cursor-interaction">Сейчас</button></div><div class="dates"><label class="field">Дата<input type="date" value="2026-12-12"></label><label class="field">Время<input type="time" value="12:00"></label></div><small>Екатеринбург · UTC+5</small></div>
+      </div>
+      <footer class="foot"><button data-save class="cursor-interaction">В черновики</button><button data-submit class="primary cursor-interaction">Запланировать</button><span class="status" aria-live="polite"></span></footer>
+    </div>
+  </section>
+  <section class="stage" data-variant="Пошаговое создание" hidden>
+    <div class="product wizard" aria-label="Пошаговое создание">
+      <header class="head"><div><div class="eyebrow">Контент-план</div><h2>Новый пост</h2></div><span class="muted step-count">Шаг 1 из 3</span></header>
+      <nav class="steps" aria-label="Шаги создания"><button data-step="1" aria-current="step" class="cursor-interaction">1 · Идея</button><button data-step="2" class="cursor-interaction">2 · Пост</button><button data-step="3" class="cursor-interaction">3 · Публикация</button></nav>
+      <div class="body wizard-content">
+        <div class="stack" data-panel="1"><h3>Что расскажем подписчикам?</h3><label class="field">Канал<select><option>Мастерская · Telegram</option><option>Мастерская · ВК</option></select></label><label class="field">Идея поста<textarea class="idea">Пригласить на субботний мастер-класс по керамике. Начало в 12:00, опыт не нужен, запись в сообщениях.</textarea></label><details><summary class="cursor-interaction">Как написать этот пост</summary><label class="field">Тон и правила<input value="Тепло и просто, без давления"></label></details></div>
+        <div class="stack" data-panel="2" hidden><div class="row between"><h3>Текст и фото</h3><small>Мастерская · Telegram</small></div><textarea class="copy" aria-label="Текст поста">В субботу встречаемся в мастерской 🌿
+
+Будем делать керамические чашки и пить чай. Опыт не нужен — всё покажем.
+
+Начало в 12:00. Запись в сообщениях.</textarea><div class="photo"><span>Изображение · необязательно</span><button data-photo class="cursor-interaction">Добавить фото</button></div><button data-back-idea class="cursor-interaction">Вернуться к идее и правилам</button></div>
+        <div class="stack" data-panel="3" hidden><h3>Проверьте перед публикацией</h3><article class="preview"><div class="preview-head"><span class="avatar">М</span><div>Мастерская<br><small>Telegram · предпросмотр</small></div></div><div class="preview-copy"></div></article><div class="schedule"><div class="row"><button data-mode="scheduled" aria-pressed="true" class="cursor-interaction">По расписанию</button><button data-mode="now" aria-pressed="false" class="cursor-interaction">Сейчас</button></div><div class="dates"><label class="field">Дата<input type="date" value="2026-12-12"></label><label class="field">Время<input type="time" value="12:00"></label></div><small>Екатеринбург · UTC+5</small></div></div>
+      </div>
+      <footer class="foot"><button data-save class="cursor-interaction">Сохранить черновик</button><div class="row"><button data-manual class="cursor-interaction">Написать без ИИ</button><button data-next class="primary cursor-interaction">Создать текст с ИИ</button></div><span class="status" aria-live="polite"></span></footer>
+    </div>
+  </section>
+</div>
+<script>
+(()=>{
+const root=document.getElementById('post-layouts');
+root.querySelectorAll('.product').forEach(product=>{
+ const copy=product.querySelector('.copy');
+ const status=product.querySelector('.status');
+ let mode='scheduled',step=1;
+ const sync=()=>product.querySelectorAll('.preview-copy').forEach(p=>p.textContent=copy.value);
+ sync();copy.addEventListener('input',sync);
+ const note=text=>{status.textContent=text;};
+ product.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>note('Макет: черновик сохранён.'));
+ product.querySelectorAll('[data-photo]').forEach(b=>b.onclick=()=>note('В рабочей форме здесь — загрузка фото или создание с ИИ.'));
+ product.querySelectorAll('[data-idea]').forEach(b=>b.onclick=()=>{
+ let area=product.querySelector('.ai-prompt');
+ if(!area){area=document.createElement('label');area.className='field ai-prompt';area.textContent='О чём написать?';const input=document.createElement('input');input.placeholder='Тема, факты и пожелания к посту';area.append(input);b.closest('.body').prepend(area);}else area.hidden=!area.hidden;
+ });
+ product.querySelectorAll('[data-format]').forEach(b=>b.onclick=()=>{const start=copy.selectionStart,end=copy.selectionEnd;if(start===end){note('Выделите фрагмент текста для форматирования.');return;}const mark=b.dataset.format==='bold'?'**':'_';copy.setRangeText(mark+copy.value.slice(start,end)+mark,start,end,'select');copy.focus();sync();});
+ product.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{
+ mode=b.dataset.mode;product.querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));product.querySelectorAll('.dates').forEach(d=>d.hidden=mode==='now');product.querySelectorAll('[data-submit]').forEach(x=>x.textContent=mode==='now'?'Опубликовать':'Запланировать');if(step===3&&product.querySelector('[data-next]'))product.querySelector('[data-next]').textContent=mode==='now'?'Опубликовать':'Запланировать';
+ });
+ const toggle=product.querySelector('[data-preview-toggle]');if(toggle)toggle.onclick=()=>{const p=product.querySelector('.compact-preview');p.hidden=!p.hidden;toggle.setAttribute('aria-expanded',String(!p.hidden));};
+ product.querySelectorAll('[data-submit]').forEach(b=>b.onclick=()=>note('Макет: '+(mode==='now'?'здесь будет подтверждение публикации.':'пост запланирован на выбранное время.')));
+ const showStep=n=>{step=n;product.querySelectorAll('[data-panel]').forEach(p=>p.hidden=Number(p.dataset.panel)!==n);product.querySelectorAll('[data-step]').forEach(b=>{if(Number(b.dataset.step)===n)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');});product.querySelector('.step-count').textContent='Шаг '+n+' из 3';product.querySelector('[data-manual]').hidden=n!==1;product.querySelector('[data-next]').textContent=n===1?'Создать текст с ИИ':n===2?'К публикации':mode==='now'?'Опубликовать':'Запланировать';status.textContent='';sync();};
+ product.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>showStep(Number(b.dataset.step)));
+ const next=product.querySelector('[data-next]');if(next)next.onclick=()=>{if(step<3)showStep(step+1);else note('Макет: '+(mode==='now'?'здесь будет подтверждение публикации.':'пост запланирован на выбранное время.'));};
+ const manual=product.querySelector('[data-manual]');if(manual)manual.onclick=()=>showStep(2);
+ const back=product.querySelector('[data-back-idea]');if(back)back.onclick=()=>showStep(1);
+ if(globalThis.Tweak){const config={radius:18};const tweak=new Tweak({container:product,onChange:()=>product.style.borderRadius=config.radius+'px'});tweak.addSlider(config,'radius',{min:0,max:24,label:'Скругление формы',unit:'px'});}
+});
+})();
+</script>

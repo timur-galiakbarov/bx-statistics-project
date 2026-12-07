@@ -15,6 +15,7 @@ import {
   ChevronRight,
   Eye,
   EyeOff,
+  ExternalLink,
   List,
   ImagePlus,
   Plus,
@@ -35,23 +36,33 @@ import { PostImageGenerator } from '../components/contentPlan/PostImageGenerator
 import './content.css';
 import './content-plan.css';
 
-type TextQuota = { remaining: number | null; period: 'day' | 'month' | 'unlimited' };
-type EditorStep = 1 | 2 | 3;
+function PlatformIcon({ platform }: { platform: 'vk' | 'telegram' }) {
+  const label = platform === 'vk' ? 'ВКонтакте' : 'Telegram';
+  return <img className="cp-platform-icon" src={platform === 'vk' ? '/vk-network-logo.png' : '/telegram-logo.svg'} alt={label} title={label} width={18} height={18} />;
+}
 
-function PostTextGenerator({ step, platform, caption, disabled, text, channel, commonRules, footerActions, onStartManual, onInsert, onSaveRules }: {
-  step: EditorStep;
+function PostThumbnail({ post }: { post: PlanPost }) {
+  const url = postPhotos(post)[0]?.url;
+  const [failedUrl, setFailedUrl] = useState<string>();
+  if (!url || url === failedUrl) return null;
+  return <img className="cp-post-thumbnail" src={url} alt="Превью изображения поста" loading="lazy" onError={() => setFailedUrl(url)} />;
+}
+
+type TextQuota = { remaining: number | null; period: 'day' | 'month' | 'unlimited' };
+
+function PostTextGenerator({ platform, caption, disabled, text, channel, commonRules, tools, onInsert, onSaveRules }: {
   platform: 'vk' | 'telegram';
   caption: boolean;
   disabled: boolean;
   text: string;
   channel?: PlanChannel;
   commonRules: string;
-  footerActions: HTMLDivElement | null;
-  onStartManual: () => void;
+  tools: HTMLDivElement | null;
   onInsert: (text: string) => void;
   onSaveRules: SaveRules;
 }) {
   const id = useId();
+  const [open, setOpen] = useState(false);
   const active = useRef(false);
   const [tone, setTone] = useState('Тепло');
   const [preferences, setPreferences] = useState<string[]>([]);
@@ -81,8 +92,8 @@ function PostTextGenerator({ step, platform, caption, disabled, text, channel, c
     return () => { active.current = false; };
   }, []);
   useEffect(() => {
-    if (step === 1) void refreshQuota();
-  }, [step]);
+    if (open) void refreshQuota();
+  }, [open]);
 
   async function refreshQuota() {
     setChecking(true);
@@ -127,6 +138,7 @@ function PostTextGenerator({ step, platform, caption, disabled, text, channel, c
     setProposal(undefined);
     setConfirmReplace(false);
     onInsert(value);
+    setOpen(false);
   }
 
   function insert() {
@@ -172,10 +184,17 @@ function PostTextGenerator({ step, platform, caption, disabled, text, channel, c
     }
   }
 
-  return <div className="cp-ai cp-wizard-text-generator" hidden={step === 3}>
-    {step === 1 && <div className="cp-wizard-idea" id={id}>
+  const trigger = <button className="secondary-button" type="button" aria-expanded={open} aria-controls={id}
+    disabled={disabled || busy || ruleBusy} onClick={() => setOpen(current => !current)}>
+    <Sparkles size={16} aria-hidden="true" /> Помощь ИИ
+  </button>;
+
+  return <div className="cp-ai cp-compact-text-generator"
+    hidden={Boolean(tools) && !open && appliedStyle.length === 0 && !canLearn && !learning}>
+    {tools ? createPortal(trigger, tools) : trigger}
+    <div className="cp-wizard-idea cp-compact-ai-panel" id={id} hidden={!open}>
       <label htmlFor={id + '-topic'}>О чём пост?</label>
-      <textarea id={id + '-topic'} autoFocus rows={3} maxLength={1000} value={topic}
+      <textarea id={id + '-topic'} rows={3} maxLength={1000} value={topic}
         disabled={disabled || busy} placeholder="Например, анонс мастер-класса по керамике. Укажи, что можно прийти без опыта."
         onChange={(event) => setTopic(event.target.value)}
         onKeyDown={(event) => {
@@ -217,15 +236,13 @@ function PostTextGenerator({ step, platform, caption, disabled, text, channel, c
       {error && <p className="cp-ai-error" role="alert">{error}</p>}
       {!quota && error && <button className="secondary-button" type="button" disabled={busy || checking}
         onClick={() => { setError(''); void refreshQuota(); }}>Проверить доступ</button>}
-      {footerActions && createPortal(<>
+      <div className="cp-ai-actions">
         <small className="cp-wizard-quota" role="status">{busy ? 'Генерируем текст…' : checking ? 'Проверяем лимит…' : quota
           ? quota.remaining === null ? 'Без лимита' : 'Осталось ' + quota.remaining + (quota.period === 'day' ? ' сегодня' : ' из 30 за последние 30 дней') : ''}</small>
-        <button className="secondary-button cp-manual-writing" type="button" disabled={busy || disabled}
-          onClick={onStartManual}><Pencil size={16} aria-hidden="true" /> {text.trim() ? 'К тексту поста' : 'Написать без ИИ'}</button>
         <button className="primary-button" type="button"
           disabled={disabled || busy || checking || ruleBusy || !topic.trim() || !canGenerate}
           onClick={() => void generate()}><Sparkles size={16} aria-hidden="true" /> {result ? 'Другой вариант' : 'Создать текст с ИИ'}</button>
-      </>, footerActions)}
+      </div>
       {result && <div className="cp-ai-result">
         <strong>Предложенный текст</strong>
         <p>{result}</p>
@@ -238,12 +255,12 @@ function PostTextGenerator({ step, platform, caption, disabled, text, channel, c
             onClick={() => setConfirmReplace(false)}>Отмена</button>}
         </div>
       </div>}
-    </div>}
-    {step === 2 && appliedStyle.length > 0 && <small className="cp-applied-style">Стиль текста: {appliedStyle.join(' · ')}</small>}
-    {step === 2 && canLearn && !learning && <button className="secondary-button cp-remember-rule" type="button"
+    </div>
+    {appliedStyle.length > 0 && <small className="cp-applied-style">Стиль текста: {appliedStyle.join(' · ')}</small>}
+    {canLearn && !learning && <button className="secondary-button cp-remember-rule" type="button"
       title="Подбор правила расходует одну попытку генерации текста"
       disabled={disabled || busy} onClick={() => void suggestRule()}>Запомнить на будущее</button>}
-    {step === 2 && learning && <div className="cp-ai-panel">
+    {learning && <div className="cp-ai-panel">
       <label htmlFor={id + '-rule'}>Правило для будущих постов</label>
       <textarea id={id + '-rule'} rows={2} maxLength={300} value={rule} disabled={ruleBusy}
         onChange={(event) => setRule(event.target.value)} />
@@ -275,79 +292,61 @@ type PlanChannel = {
   imageRules?: string;
 };
 
-function WritingRulesSettings({ commonRules, channels, onSave }: {
-  commonRules: string;
+
+function PostChannelPicker({ channels, selectedId, disabled, onSelect, onConnect }: {
   channels: PlanChannel[];
-  onSave: SaveRules;
+  selectedId: string;
+  disabled: boolean;
+  onSelect: (channel: PlanChannel) => boolean;
+  onConnect: () => void;
 }) {
-  const id = useId();
-  const [scope, setScope] = useState('');
-  const [draft, setDraft] = useState<{ rules: string; previousRules: string }>();
-  const [busy, setBusy] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const searchField = useRef<HTMLInputElement>(null);
+  const [search, setSearch] = useState('');
   const [error, setError] = useState('');
-  const channel = channels.find((item) => item.id === scope);
-  const savedRules = scope ? channel?.writingRules ?? '' : commonRules;
-  const rules = draft?.rules ?? savedRules;
-  const changed = Boolean(draft && rules.trim() !== savedRules);
-  const sources = channels.filter((item) => item.id !== scope && item.writingRules);
-
-  function edit(rules: string) {
-    setDraft({ rules, previousRules: draft?.previousRules ?? savedRules });
-  }
-
-  async function save() {
-    if (!draft || !changed || busy) return;
-    setBusy(true);
-    setError('');
-    try {
-      await onSave(scope, draft.rules, draft.previousRules);
-      setDraft(undefined);
-    } catch (reason) {
-      setError(reason instanceof ApiError ? reason.message : 'Не удалось сохранить правила.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return <section className="cp-card">
-    <div className="cp-card-head"><h3>Как писать</h3></div>
-    <div className="cp-ai-panel cp-writing-settings">
-      <label htmlFor={id + '-channel'}>Для каких каналов</label>
-      <select id={id + '-channel'} value={scope} disabled={busy || changed} onChange={(event) => {
-        setScope(event.target.value);
-        setDraft(undefined);
-        setError('');
-      }}>
-        <option value="">Все каналы</option>
-        {channels.map((item) => <option key={item.id} value={item.id}>
-          {item.title} · {item.platform === 'vk' ? 'ВК' : 'Telegram'}
-        </option>)}
-      </select>
-      {scope && commonRules && <details className="cp-writing-preview">
-        <summary>Общие правила</summary><p>{commonRules}</p>
-      </details>}
-      <label htmlFor={id + '-rules'}>{scope ? 'Правила этого канала' : 'Общие правила'}</label>
-      <textarea id={id + '-rules'} rows={4} maxLength={3000} value={rules} disabled={busy}
-        placeholder={scope ? 'Например, обращайся на «ты» и добавляй лёгкий юмор.' : 'Например, пиши простыми словами и избегай канцелярита.'}
-        onChange={(event) => edit(event.target.value)} />
-      {scope && !rules.trim() && sources.length > 0 && <select aria-label="Скопировать правила из другого канала"
-        value="" disabled={busy} onChange={(event) => {
-          const source = sources.find((item) => item.id === event.target.value);
-          if (source) edit(source.writingRules);
-        }}>
-        <option value="" disabled>Скопировать правила из другого канала</option>
-        {sources.map((item) => <option key={item.id} value={item.id}>{item.title} · {item.platform === 'vk' ? 'ВК' : 'Telegram'}</option>)}
-      </select>}
-      <small>Правила канала уточняют общие. Сохранённые правила применяются при новой генерации текста.</small>
-      {error && <p className="cp-ai-error" role="alert">{error}</p>}
-      <div className="cp-ai-actions">
-        <button className="primary-button" type="button" disabled={busy || !changed || Boolean(scope && !channel)}
-          onClick={() => void save()}>{busy ? 'Сохраняем…' : 'Сохранить правила'}</button>
-        {changed && <button className="secondary-button" type="button" disabled={busy}
-          onClick={() => { setDraft(undefined); setError(''); }}>Отменить правки</button>}
+  const selected = channels.find(channel => channel.id === selectedId);
+  const filtered = channels.filter(channel => `${channel.title} ${channel.handle}`.toLocaleLowerCase()
+    .includes(search.trim().toLocaleLowerCase()));
+  const close = () => { dialog.current?.close(); trigger.current?.focus(); };
+  return <>
+    <div className="cp-destination">
+      <div className="cp-destination-copy">
+        {selected && <PlatformIcon platform={selected.platform} />}
+        <div><small>Площадка</small><strong>{selected?.title || 'Выберите группу или канал'}</strong>
+          {selected && <span>{selected.platform === 'vk' ? 'ВКонтакте' : 'Telegram'}</span>}</div>
       </div>
+      <button ref={trigger} type="button" className="secondary-button" disabled={disabled}
+        aria-haspopup="dialog" onClick={() => { setSearch(''); setError(''); dialog.current?.showModal(); searchField.current?.focus(); }}>
+        {selected ? 'Изменить' : 'Выбрать'}
+      </button>
     </div>
-  </section>;
+    <dialog ref={dialog} className="cp-channel-dialog" aria-label="Выбрать площадку"
+      onClose={() => trigger.current?.focus()} onClick={event => { if (event.target === event.currentTarget) close(); }}>
+      <header><div><h3>Куда публикуем</h3><p>Выберите одну группу или канал</p></div>
+        <button type="button" className="cp-icon-button" aria-label="Закрыть выбор площадки" onClick={close}><X size={18} /></button>
+      </header>
+      <label className="cp-field"><span>Поиск площадки</span><input ref={searchField} type="search" value={search}
+        placeholder="Название или адрес" onChange={event => setSearch(event.target.value)} /></label>
+      <div className="cp-channel-dialog-list">
+        {filtered.map(channel => <button key={channel.id} type="button" className="cp-channel-choice"
+          aria-pressed={selectedId === channel.id} disabled={disabled} onClick={() => {
+            if (onSelect(channel)) close();
+            else setError('Для Telegram оставьте одно фото или выберите канал ВК.');
+          }}>
+          <PlatformIcon platform={channel.platform} />
+          <span><strong>{channel.title}</strong><small>{channel.platform === 'vk' ? 'ВКонтакте' : 'Telegram'}
+            {channel.status !== 'connected' || !channel.canPost ? ' · Нет доступа к публикации' : ''}</small></span>
+          {selectedId === channel.id && <Check size={18} aria-hidden="true" />}
+        </button>)}
+        {!filtered.length && <p className="cp-muted">{channels.length ? 'Ничего не найдено' : 'Пока нет подключённых площадок'}</p>}
+      </div>
+      {error && <p className="cp-error" role="alert">{error}</p>}
+      <footer><button type="button" className="secondary-button" disabled={disabled} onClick={() => { close(); onConnect(); }}>
+        <Plus size={16} aria-hidden="true" /> Подключить канал или группу
+      </button></footer>
+    </dialog>
+  </>;
 }
 
 type PlanPost = {
@@ -528,10 +527,12 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
   const [search, setSearch] = useState('');
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [channelsOpen, setChannelsOpen] = useState(false);
+  const [vkSearch, setVkSearch] = useState('');
+  const [botReturnToChannel, setBotReturnToChannel] = useState(false);
+  const vkRequest = useRef(0);
   const [viewedPostId, setViewedPostId] = useState<string | null>(null);
   const [viewedPostError, setViewedPostError] = useState('');
   const viewedPost = meta?.posts.find((post) => post.id === viewedPostId);
-  const [publishMode, setPublishMode] = useState<'scheduled' | 'now'>('scheduled');
   const [publishConfirm, setPublishConfirm] = useState(false);
   const draftKey = 'socstat:content-plan:editor:' + userId;
   const [localDraft, setLocalDraft] = useState<EditorState | null>(() => {
@@ -570,9 +571,9 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
   const [connectError, setConnectError] = useState('');
   const [connecting, setConnecting] = useState(false);
   const [editor, setEditor] = useState<EditorState | null>(null);
-  const [editorStep, setEditorStep] = useState<EditorStep>(1);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [composerTools, setComposerTools] = useState<HTMLDivElement | null>(null);
   const editorContent = useRef<HTMLDivElement>(null);
-  const [wizardFooterActions, setWizardFooterActions] = useState<HTMLDivElement | null>(null);
   const [editorError, setEditorError] = useState('');
   const [saving, setSaving] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<{ label: string; percent?: number; failed?: boolean } | null>(null);
@@ -583,6 +584,10 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
   const [toast, setToast] = useState('');
   const toastTimer = useRef<number | undefined>(undefined);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const filteredVkGroups = vkGroups.filter(group =>
+    `${group.name} ${group.screenName} ${group.id}`.toLocaleLowerCase().includes(vkSearch.trim().toLocaleLowerCase()),
+  );
 
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const todayKey = isoLocal(new Date());
@@ -682,11 +687,10 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
     }
     editorBaseline.current = JSON.stringify(value);
     setEditor(value);
-    setEditorStep(value.postId || value.text.trim() || value.mediaId ? 2 : 1);
+    setPreviewOpen(false);
     setUploadProgress(null);
     setPublishProgress(null);
     setProgressUnavailable(false);
-    setPublishMode('scheduled');
     setEditorError('');
     setSelectedDay(null);
     setViewedPostId(null);
@@ -779,7 +783,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const keydown = (event: KeyboardEvent) => {
-      if (document.querySelector('.cp-image-studio[open]')) return;
+      if (document.querySelector('.cp-image-studio[open], .cp-channel-dialog[open]')) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         if (saving || connecting || botSaving || vkConnecting) return;
@@ -859,14 +863,9 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
     showToast('Правила изображения сохранены');
   };
 
-  function goToEditorStep(step: EditorStep, focusText = false) {
-    setEditorStep(step);
+  function focusPostText() {
     requestAnimationFrame(() => {
-      const body = editorContent.current;
-      if (!body) return;
-      body.scrollTop = 0;
-      (focusText ? body.querySelector<HTMLElement>('.cp-wizard-compose textarea.cp-md-textarea, .cp-wizard-compose [contenteditable="true"]')
-        : body.querySelector<HTMLElement>('[data-step-heading="' + step + '"]'))?.focus();
+      editorContent.current?.querySelector<HTMLElement>('.cp-md-textarea, [contenteditable="true"]')?.focus();
     });
   }
 
@@ -1232,6 +1231,28 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
     setEditor({ ...editor, text: textarea.value });
   };
 
+  const backToConnections = () => {
+    if (connecting || botSaving || vkConnecting) return;
+    setChannelsOpen(true);
+    setConnectOpen(false);
+    setBotOpen(false);
+    setVkOpen(false);
+    vkRequest.current += 1;
+    setBotToken('');
+    setVkToken('');
+    setShowBotToken(false);
+    setShowVkToken(false);
+    setBotError('');
+    setConnectError('');
+    setVkError('');
+  };
+
+  const closeConnections = () => {
+    if (connecting || botSaving || vkConnecting) return;
+    backToConnections();
+    setChannelsOpen(false);
+  };
+
   const closeBot = () => {
     if (botSaving) return;
     setBotOpen(false);
@@ -1254,8 +1275,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
       setBotToken('');
       setShowBotToken(false);
       showToast(firstBot ? 'Бот подключён. Теперь добавьте канал.' : 'Бот обновлён: @' + bot.username);
-      if (firstBot) {
-        setChannelRef('');
+      if (firstBot || botReturnToChannel) {
         setConnectError('');
         setConnectOpen(true);
       }
@@ -1303,10 +1323,12 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
 
   const openTelegramChannel = () => {
     if (!meta) return;
-    if (!meta.telegramBot.configured) {
+    setChannelsOpen(true);
+    setBotReturnToChannel(true);
+    setChannelRef('');
+    if (!meta.telegramBot.configured || meta.telegramBot.status !== 'connected') {
       setBotError('');
       setBotOpen(true);
-      showToast('Сначала подключите своего бота.');
       return;
     }
     setConnectError('');
@@ -1314,7 +1336,10 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
   };
 
   const openVk = async () => {
+    setChannelsOpen(true);
+    setVkSearch('');
     setVkOpen(true);
+    const request = ++vkRequest.current;
     setVkLoading(true);
     setVkError('');
     setVkGroups([]);
@@ -1323,16 +1348,17 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
     setShowVkToken(false);
     try {
       const data = await apiGet<VkGroupsData>('/api/content-plan/vk/groups');
-      setVkGroups(data.items);
+      if (request === vkRequest.current) setVkGroups(data.items);
     } catch (reason) {
-      setVkError(reason instanceof Error ? reason.message : 'Не удалось загрузить группы ВК.');
+      if (request === vkRequest.current) setVkError(reason instanceof Error ? reason.message : 'Не удалось загрузить группы ВК.');
     } finally {
-      setVkLoading(false);
+      if (request === vkRequest.current) setVkLoading(false);
     }
   };
 
   const closeVk = () => {
     if (vkConnecting) return;
+    vkRequest.current += 1;
     setVkOpen(false);
     setVkSelectedGroup(null);
     setVkToken('');
@@ -1462,10 +1488,13 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
       <button className="cp-list-post" type="button" key={post.id} onClick={() => openEdit(post)}>
         <span className="cp-list-date">{post.scheduledAt ? formatDateTime(post.scheduledAt) : 'Без даты'}</span>
         <span className="cp-list-content cp-list-main">
-          <strong>{titleFrom(post.text)}</strong>
-          <small>
-            {post.platform === 'vk' ? 'ВК' : 'Telegram'} · {channel?.title || 'Канал отключён'}
-          </small>
+          <span className="cp-list-summary">
+            <PostThumbnail post={post} />
+            <span className="cp-list-copy">
+              <strong>{titleFrom(post.text)}</strong>
+              <small className="cp-platform-line"><PlatformIcon platform={post.platform} />{channel?.title || 'Канал отключён'}</small>
+            </span>
+          </span>
           {post.error && <small className="cp-channel-error">{post.error}</small>}
         </span>
         <span className={'cp-post-status cp-status-label ' + post.status}>{STATUS_LABELS[post.status]}</span>
@@ -1482,7 +1511,6 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
             <CalendarClock size={14} /> Публикации
           </div>
           <h2>Контент-план</h2>
-          <p>Пишите, планируйте и следите за выходом постов.</p>
         </div>
         <div className="cp-actions">
           {adminOnly && (
@@ -1597,34 +1625,22 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
       </div>
       <div className="cp-toolbar">
         <div className="cp-filter-fields">
-          <label>
-            <span className="cp-sr-only">Канал</span>
-            <select aria-label="Канал" value={filter} onChange={(event) => setFilter(event.target.value)}>
-              <option value="all">Все каналы</option>
+          <div className="cp-filter-row" role="group" aria-label="Канал">
+            <span className="cp-filter-caption" aria-hidden="true">Канал</span>
+            <div className="cp-filters">
+              <button type="button" className="cp-filter" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
+                {filter === 'all' && <Check size={16} aria-hidden="true" />}
+                Все каналы
+              </button>
               {meta.channels.map((channel) => (
-                <option key={channel.id} value={channel.id}>
-                  {channel.platform === 'vk' ? 'ВК' : 'Telegram'} · {channel.title}
-                </option>
+                <button key={channel.id} type="button" className="cp-filter" aria-pressed={filter === channel.id} onClick={() => setFilter(channel.id)}>
+                  <PlatformIcon platform={channel.platform} />
+                  <span>{channel.title}</span>
+                  {filter === channel.id && <Check size={16} aria-hidden="true" />}
+                </button>
               ))}
-            </select>
-          </label>
-          {view !== 'drafts' && (
-            <label>
-              <span className="cp-sr-only">Статус</span>
-              <select
-                aria-label="Статус"
-                value={statusFilter}
-                onChange={(event) => setStatusFilter(event.target.value)}
-              >
-                <option value="all">Все статусы</option>
-                {Object.entries(STATUS_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+            </div>
+          </div>
           {view !== 'calendar' && (
             <input
               type="search"
@@ -1737,8 +1753,9 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
                         title={STATUS_LABELS[post.status] + ' · ' + (channel?.title || 'Канал отключён')}
                       >
                         <span className="cp-post-content">
-                          <span className="cp-post-channel">
-                            {post.platform === 'vk' ? 'ВК' : 'TG'} ·{' '}
+                          <PostThumbnail post={post} />
+                          <span className="cp-post-channel cp-platform-line">
+                            <PlatformIcon platform={post.platform} />
                             {post.scheduledAt ? formatTime(post.scheduledAt) : ''}
                           </span>
                           <span className="cp-post-title">{titleFrom(post.text)}</span>
@@ -1822,145 +1839,356 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
           </section>
         </div>
       )}
-      {channelsOpen && (
-        <div className="cp-modal-overlay" onClick={() => setChannelsOpen(false)}>
-          <section
-            className="cp-modal cp-connections-modal cp-channels-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Каналы и доступ"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="cp-modal-head">
+      {(channelsOpen || connectOpen || botOpen || vkOpen) && (
+        <div className="cp-modal-overlay cp-connection-overlay" onClick={closeConnections}>
+          <section className={'cp-modal cp-connections-modal cp-channels-modal' + (connectOpen || botOpen || vkOpen ? ' cp-connection-form-modal' : '')} role="dialog" aria-modal="true"
+            aria-label="Каналы и доступ" onClick={event => event.stopPropagation()}>
+            <div className="cp-connections-heading">
               <div>
-                <h3>Каналы и доступ</h3>
-                <p className="cp-modal-subtitle">Подключите площадки для публикации.</p>
+                <h3>{vkOpen ? 'Подключить группу ВК' : botOpen ? (meta.telegramBot.configured ? 'Настроить Telegram-бота' : 'Подключить Telegram-бота') : connectOpen ? 'Подключить канал Telegram' : 'Каналы и доступ'}</h3>
+                {!connectOpen && !botOpen && !vkOpen && <p>Подключайте площадки и управляйте публикацией.</p>}
+                {vkOpen && !vkSelectedGroup && <p>Выберите сообщество, в котором вы администратор.</p>}
               </div>
-              <button
-                className="cp-icon-button"
-                type="button"
-                aria-label="Закрыть"
-                onClick={() => setChannelsOpen(false)}
-              >
-                <X size={18} />
-              </button>
+              <button className="cp-icon-button" type="button" aria-label="Закрыть" disabled={connecting || botSaving || vkConnecting} onClick={closeConnections}><X size={20} /></button>
             </div>
-            <WritingRulesSettings commonRules={meta.writingRules} channels={meta.channels} onSave={saveRules} />
-            <section className="cp-card">
-              <div className="cp-card-head">
-                <h3>Свой Telegram-бот</h3>
-                <span
-                  className={
-                    'cp-bot-pill' +
-                    (meta.telegramBot.configured && meta.telegramBot.status === 'connected' ? ' connected' : '')
-                  }
-                >
-                  {meta.telegramBot.configured
-                    ? meta.telegramBot.status === 'connected'
-                      ? 'Подключён'
-                      : 'Нужна проверка'
-                    : 'Не подключён'}
-                </span>
-              </div>
-              {meta.telegramBot.configured ? (
-                <>
-                  <div className="cp-bot-status">
-                    <span className="cp-bot-status-icon">
-                      {meta.telegramBot.status === 'connected' ? <Check size={13} /> : <AlertCircle size={13} />}
-                    </span>
-                    <div className="cp-bot-main">
-                      <strong>@{meta.telegramBot.username}</strong>
-                      <small>
-                        {meta.telegramBot.status === 'connected'
-                          ? 'Доступ бота подтверждён'
-                          : 'Восстановите доступ бота'}
-                      </small>
-                    </div>
-                    <button
-                      className="cp-bot-action"
-                      type="button"
-                      onClick={() => {
-                        setBotError('');
-                        setBotOpen(true);
-                      }}
-                    >
-                      Заменить
-                    </button>
-                  </div>
-                  {meta.telegramBot.status !== 'connected' && (
-                    <div className="cp-bot-warning">{meta.telegramBot.error || 'Токен бота нужно проверить.'}</div>
-                  )}
-                </>
-              ) : (
-                <>
-                  <p className="cp-muted">Создайте бота в BotFather — он будет публиковать в ваши каналы.</p>
-                  <button
-                    className="secondary-button cp-full"
-                    type="button"
-                    onClick={() => {
-                      setBotError('');
-                      setBotOpen(true);
-                    }}
-                  >
-                    <Bot size={15} /> Подключить бота
-                  </button>
-                </>
-              )}
-            </section>
-
-            <section className="cp-card">
-              <div className="cp-card-head">
-                <h3>Каналы для публикации</h3>
-                <span className="cp-count">{meta.channels.length}</span>
-              </div>
-              {meta.channels.length ? (
-                <div className="cp-channels">
-                  {meta.channels.map((channel) => (
-                    <div className="cp-channel" key={channel.id}>
-                      <i className={'cp-dot ' + channel.platform} />
-                      <div className="cp-channel-main">
-                        <strong>{channel.title}</strong>
-                        <small>{channel.handle || (channel.platform === 'vk' ? 'ВКонтакте' : 'Telegram')}</small>
-                      </div>
-                      {channel.error && <small className="cp-channel-error">{channel.error}</small>}
-                      <span className={'cp-status ' + (channel.canPost ? channel.status : 'error')}>
-                        {channel.status === 'connected' && channel.canPost ? 'подключён' : 'проверить'}
+            <div className="cp-connections-body">
+            {connectOpen || botOpen || vkOpen ? <>
+              {connectOpen && <div className="cp-connection-flow">
+                {meta.telegramBot.configured ? (
+                  <>
+                    <div className="cp-current-bot">
+                      <i className="cp-dot telegram" />
+                      <span>
+                        Публикует{' '}
+                        <a href={meta.telegramBot.url} target="_blank" rel="noreferrer">
+                          @{meta.telegramBot.username}
+                        </a>
                       </span>
                       <button
-                        className="cp-channel-remove"
                         type="button"
-                        aria-label={'Отключить ' + channel.title}
-                        title="Отключить"
-                        onClick={() => void disconnectChannel(channel)}
+                        disabled={connecting}
+                        onClick={() => {
+                          setConnectOpen(false);
+                          setBotReturnToChannel(true);
+                          setBotError('');
+                          setBotOpen(true);
+                        }}
                       >
-                        <X size={13} />
+                        Заменить
                       </button>
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <div className={'cp-empty' + (meta.telegramBot.configured ? ' cp-empty-success' : '')}>
-                  {meta.telegramBot.configured && (
-                    <span className="cp-empty-check">
-                      <Check size={15} />
+                    <p className="cp-connection-hint">Добавьте бота в администраторы канала с правом «Публиковать сообщения», затем вставьте ссылку на канал.</p>
+                    {meta.telegramBot.error && <div className="cp-error">{meta.telegramBot.error}</div>}
+                    <label className="cp-field">
+                      <span>Канал</span>
+                      <input
+                        autoFocus
+                        disabled={connecting}
+                        value={channelRef}
+                        onChange={(event) => setChannelRef(event.target.value)}
+                        placeholder="@channel или https://t.me/channel"
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') void connectChannel();
+                        }}
+                      />
+                    </label>
+                    {connectError && <div className="cp-error" role="alert">{connectError}</div>}
+                    <div className="cp-modal-actions">
+                      <button className="secondary-button" type="button" disabled={connecting} onClick={() => setConnectOpen(false)}>
+                        Назад
+                      </button>
+                      <button
+                        className="primary-button"
+                        type="button"
+                        disabled={connecting || !channelRef.trim()}
+                        onClick={() => void connectChannel()}
+                      >
+                        <Send size={15} /> {connecting ? 'Проверяем…' : 'Подключить'}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="cp-modal-empty">
+                      <span className="cp-modal-icon">
+                        <Bot size={22} />
+                      </span>
+                      <h4>Сначала подключите бота</h4>
+                      <p>Он будет публиковать посты в канал. Создать бота можно за минуту в BotFather.</p>
+                    </div>
+                    <div className="cp-modal-actions">
+                      <button className="secondary-button" type="button" disabled={connecting} onClick={() => setConnectOpen(false)}>
+                        Назад
+                      </button>
+                      <button
+                        className="primary-button"
+                        type="button"
+                        onClick={() => {
+                          setConnectOpen(false);
+                          setBotReturnToChannel(true);
+                          setBotError('');
+                          setBotOpen(true);
+                        }}
+                      >
+                        Подключить бота
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>}
+              {vkOpen && <div className="cp-connection-flow">
+                {vkLoading ? (
+                  <p className="cp-muted">Загружаем группы…</p>
+                ) : vkSelectedGroup ? (
+                  <>
+                    <div className="cp-vk-selected">
+                      <span className="cp-vk-ava"><PlatformIcon platform="vk" /></span>
+                      <div className="cp-vk-main">
+                        <strong>{vkSelectedGroup.name}</strong>
+                        <small>
+                          vk.com/{vkSelectedGroup.screenName || vkSelectedGroup.id} ·{' '}
+                          {vkSelectedGroup.membersCount.toLocaleString('ru-RU')} участников
+                        </small>
+                      </div>
+                    </div>
+                    <label className="cp-field">
+                      <span>Ключ доступа сообщества</span>
+                      <div className="cp-token-wrap">
+                        <input
+                          type="text"
+                          name="vk-community-key"
+                          className={!showVkToken && vkToken ? 'cp-secret-masked' : undefined}
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          disabled={vkConnecting}
+                          value={vkToken}
+                          onChange={(event) => setVkToken(event.target.value)}
+                          placeholder="vk1.a…"
+                          autoComplete="off"
+                          spellCheck={false}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter') void connectVk();
+                          }}
+                        />
+                        <button
+                          className="cp-token-toggle"
+                          type="button"
+                          aria-label={showVkToken ? 'Скрыть ключ' : 'Показать ключ'}
+                          aria-pressed={showVkToken}
+                          title={showVkToken ? 'Скрыть ключ' : 'Показать ключ'}
+                          onClick={() => setShowVkToken((value) => !value)}
+                        >
+                          {showVkToken ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </button>
+                      </div>
+                    </label>
+                    <a className="secondary-button cp-key-source" href={`https://vk.com/club${vkSelectedGroup.id}?act=tokens`} target="_blank" rel="noopener noreferrer">
+                      Получить ключ в ВК <ExternalLink size={14} aria-hidden="true" />
+                    </a>
+                    <details className="cp-connection-help">
+                      <summary>Какие права нужны</summary>
+                      <ol>
+                        <li>Нажмите «Получить ключ в ВК». В открывшемся разделе нажмите «Создать ключ».</li>
+                        <li>Создайте ключ с правом «Управление сообществом» и «Стена», если оно доступно.</li>
+                        <li>Скопируйте ключ и вставьте в поле выше.</li>
+                      </ol>
+                      <p>Ключ сохраняется в зашифрованном виде. Его можно отозвать в настройках сообщества. Через него доступна публикация текста. Для фото нужен доступ профиля ВК.</p>
+                    </details>
+                    {vkError && <div className="cp-error" role="alert">{vkError}</div>}
+                    <div className="cp-modal-actions">
+                      <button
+                        className="secondary-button"
+                        type="button"
+                        disabled={vkConnecting}
+                        onClick={() => {
+                          setVkSelectedGroup(null);
+                          setVkToken('');
+                          setShowVkToken(false);
+                          setVkError('');
+                        }}
+                      >
+                        Назад
+                      </button>
+                      <button
+                        className="primary-button"
+                        type="button"
+                        disabled={vkConnecting || !vkToken.trim()}
+                        onClick={() => void connectVk()}
+                      >
+                        {vkConnecting ? 'Подключаем…' : 'Подключить'}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {vkError && <div className="cp-error" role="alert">{vkError}</div>}
+                    {vkGroups.length > 0 && <label className="cp-field cp-group-search">
+                      <span>Найти сообщество</span>
+                      <input type="search" value={vkSearch} onChange={event => setVkSearch(event.target.value)} placeholder="Название или адрес группы" />
+                    </label>}
+                    {vkError && <div className="cp-vk-recovery"><button className="secondary-button" type="button" onClick={() => void openVk()}>Повторить загрузку</button><a href="/app/account">Подключить ВК в профиле</a></div>}
+                    {vkGroups.length ? (
+                      <div className="cp-vk-list">
+                        {filteredVkGroups.map((group) => (
+                          <div className="cp-vk-group" key={group.id}>
+                            <span className="cp-vk-ava"><PlatformIcon platform="vk" /></span>
+                            <div className="cp-vk-main">
+                              <strong>{group.name}</strong>
+                              <small>
+                                vk.com/{group.screenName || group.id} · {group.membersCount.toLocaleString('ru-RU')}{' '}
+                                участников
+                              </small>
+                            </div>
+                            <button
+                              className="secondary-button cp-vk-connect"
+                              type="button"
+                              onClick={() => {
+                                setVkSelectedGroup(group);
+                                setVkToken('');
+                                setShowVkToken(false);
+                                setVkError('');
+                              }}
+                            >
+                              Подключить
+                            </button>
+                          </div>
+                        ))}
+                        {filteredVkGroups.length === 0 && <p className="cp-muted">Ничего не найдено. Попробуйте другое название или адрес.</p>}
+                      </div>
+                    ) : (
+                      !vkError && <p className="cp-muted">Вы не администратор ни одной группы ВК.</p>
+                    )}
+                    <div className="cp-modal-actions">
+                      <button className="secondary-button" type="button" onClick={closeVk}>
+                        Назад
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>}
+              {botOpen && <div className="cp-connection-flow">
+                {meta.telegramBot.configured && (
+                  <div className="cp-current-bot">
+                    <i className="cp-dot telegram" />
+                    <span>
+                      Сейчас подключён{' '}
+                      <a href={meta.telegramBot.url} target="_blank" rel="noreferrer">
+                        @{meta.telegramBot.username}
+                      </a>
                     </span>
+                    <a href={meta.telegramBot.url} target="_blank" rel="noreferrer">
+                      Открыть
+                    </a>
+                  </div>
+                )}
+                {meta.telegramBot.configured && (
+                  <p className="cp-bot-note">Новый токен заменит текущего бота; каналы нужно будет проверить.</p>
+                )}
+                <label className="cp-field">
+                  <span>Токен бота</span>
+                  <div className="cp-token-wrap">
+                    <input
+                      type="text"
+                      name="telegram-bot-token"
+                      className={!showBotToken && botToken ? 'cp-secret-masked' : undefined}
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      autoFocus
+                      disabled={botSaving}
+                      value={botToken}
+                      onChange={(event) => setBotToken(event.target.value)}
+                      placeholder="123456:ABC…"
+                      autoComplete="off"
+                      spellCheck={false}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') void saveBot();
+                      }}
+                    />
+                    <button
+                      className="cp-token-toggle"
+                      type="button"
+                      aria-label={showBotToken ? 'Скрыть токен' : 'Показать токен'}
+                      aria-pressed={showBotToken}
+                      title={showBotToken ? 'Скрыть токен' : 'Показать токен'}
+                      onClick={() => setShowBotToken((value) => !value)}
+                    >
+                      {showBotToken ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </label>
+                <p className="cp-bot-note">Токен сохраняется в зашифрованном виде.</p>
+                <details className="cp-connection-help">
+                  <summary>Как создать бота и получить токен</summary>
+                  <ol>
+                    <li>Откройте <a href="https://t.me/BotFather" target="_blank" rel="noreferrer">@BotFather</a> и отправьте <code>/newbot</code>.</li>
+                    <li>Задайте имя и адрес бота. Скопируйте полученный токен в поле выше.</li>
+                  </ol>
+                  <p>После подключения добавьте бота в администраторы канала с правом «Публиковать сообщения». Отозвать токен можно в BotFather.</p>
+                </details>
+                {botError && <div className="cp-error" role="alert">{botError}</div>}
+                <div className="cp-modal-actions">
+                  {meta.telegramBot.configured && (
+                    <button className="cp-danger" type="button" disabled={botSaving} onClick={() => void disconnectBot()}>
+                      Отключить бота
+                    </button>
                   )}
-                  <p>
-                    {meta.telegramBot.configured
-                      ? 'Бот подключён. Осталось добавить канал или группу ВК.'
-                      : 'Пока нет каналов. Подключите Telegram-бота или группу ВК.'}
-                  </p>
+                  <button className="secondary-button" type="button" disabled={botSaving} onClick={closeBot}>
+                    Назад
+                  </button>
+                  <button
+                    className="primary-button"
+                    type="button"
+                    disabled={botSaving || !botToken.trim()}
+                    onClick={() => void saveBot()}
+                  >
+                    {botSaving ? 'Проверяем…' : meta.telegramBot.configured ? 'Сохранить' : 'Подключить'}
+                  </button>
                 </div>
-              )}
-              <div className="cp-connect-row">
-                <button className="secondary-button" type="button" onClick={openTelegramChannel}>
-                  <Plus size={14} /> Telegram
-                </button>
-                <button className="secondary-button" type="button" onClick={() => void openVk()}>
-                  <Plus size={14} /> ВК
-                </button>
-              </div>
-            </section>
+              </div>}
+            </> : <>
+                <div className="cp-add-platforms">
+                  <button type="button" onClick={openTelegramChannel}>
+                    <span className="cp-platform-tile"><PlatformIcon platform="telegram" /></span>
+                    <span><strong>Добавить канал Telegram</strong><small>Публикация через вашего бота</small></span><Plus size={20} />
+                  </button>
+                  <button type="button" onClick={() => void openVk()}>
+                    <span className="cp-platform-tile"><PlatformIcon platform="vk" /></span>
+                    <span><strong>Добавить группу ВК</strong><small>Выберите ваше сообщество</small></span><Plus size={20} />
+                  </button>
+                </div>
+                <section className="cp-connected-section">
+                  <div className="cp-section-heading"><h4>Подключённые площадки</h4><span>{meta.channels.length}</span></div>
+                  {meta.channels.length ? <ul className="cp-connected-list">
+                    {meta.channels.map(channel => {
+                      const ready = channel.status === 'connected' && channel.canPost;
+                      return <li key={channel.id}>
+                        <span className="cp-platform-tile"><PlatformIcon platform={channel.platform} /></span>
+                        <div className="cp-connected-identity"><strong>{channel.title}</strong><small>{channel.handle || (channel.platform === 'vk' ? 'ВКонтакте' : 'Telegram')}</small>
+                          <span className={'cp-access-state' + (ready ? '' : ' warning')}>{ready ? <Check size={13} /> : <AlertCircle size={13} />}{ready ? 'Готов к публикации' : 'Нет доступа к публикации'}</span>
+                          {channel.error && <p className="cp-channel-error">{channel.error}</p>}
+                        </div>
+                        <div className="cp-connected-actions">
+                          {!ready && <button className="secondary-button" type="button" onClick={() => {
+                            if (channel.platform === 'vk') void openVk();
+                            else { openTelegramChannel(); setChannelRef(channel.handle || ''); }
+                          }}>Исправить доступ</button>}
+                          <button className="cp-disconnect-button" type="button" aria-label={'Отключить ' + channel.title} onClick={() => void disconnectChannel(channel)}>Отключить</button>
+                        </div>
+                      </li>;
+                    })}
+                  </ul> : <div className="cp-connections-empty"><Send size={25} /><strong>Добавьте первую площадку</strong><p>Выберите Telegram или ВКонтакте выше, чтобы начать планировать публикации.</p></div>}
+                </section>
+                <section className="cp-connected-bot">
+                  <span className="cp-platform-tile"><Bot size={22} /></span>
+                  <div className="cp-connected-identity"><strong>Telegram-бот{meta.telegramBot.configured ? ' · @' + meta.telegramBot.username : ''}</strong>
+                    <small>{!meta.telegramBot.configured ? 'Нужен для публикации в каналы Telegram' : meta.telegramBot.status === 'connected' ? 'Подключён · публикует в ваши каналы' : meta.telegramBot.error || 'Нужно восстановить доступ'}</small>
+                  </div>
+                  <button className="secondary-button" type="button" onClick={() => { setBotReturnToChannel(false); setBotError(''); setBotOpen(true); }}>
+                    {meta.telegramBot.configured ? 'Настроить' : 'Подключить бота'}
+                  </button>
+                </section>
+            </>}
+            </div>
           </section>
         </div>
       )}
@@ -2028,7 +2256,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
 
       {editor && (
         <div className="cp-editor-overlay cp-wizard-overlay" onClick={closeEditor}>
-          <aside className="cp-editor cp-editor-wide cp-post-editor cp-post-wizard" data-step={editorStep} role="dialog"
+          <aside className="cp-editor cp-editor-wide cp-post-editor cp-post-wizard cp-compact-composer" data-preview={previewOpen} role="dialog"
             aria-modal="true" aria-label="Редактор поста" onClick={event => event.stopPropagation()}>
             <div className="cp-editor-head">
               <div>
@@ -2039,61 +2267,53 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
                 <X size={16} />
               </button>
             </div>
-            <ol className="cp-wizard-steps" aria-label="Шаги создания поста">
-              {(['Идея', 'Пост', 'Публикация'] as const).map((label, index) => (
-                <li key={label} aria-current={editorStep === index + 1 ? 'step' : undefined}>
-                  <span>{index + 1}</span>{label}
-                </li>
-              ))}
-            </ol>
             <div className="cp-editor-body" ref={editorContent}>
               {editor.failure && <div className="cp-error">{editor.failure}</div>}
-              <section hidden={editorStep !== 1} className="cp-wizard-idea">
-                <h3 data-step-heading="1" tabIndex={-1}>Что расскажем подписчикам?</h3>
-              <label className="cp-field">
-                <span>Канал</span>
-                <select
-                  disabled={saving}
-                  value={editor.channelId}
-                  onChange={(event) => {
-                    const channelId = event.target.value;
-                    if (meta.channels.find(channel => channel.id === channelId)?.platform === 'telegram' && editorPhotos.length > 1) {
-                      setEditorError('Для Telegram оставьте одно фото или выберите канал ВК.');
-                      return;
-                    }
+              <div className="cp-compact-layout">
+              <div className="cp-compact-main">
+              <section className="cp-compact-channel" aria-label="Канал публикации">
+                <PostChannelPicker channels={meta.channels} selectedId={editor.channelId} disabled={saving}
+                  onConnect={() => setChannelsOpen(true)} onSelect={channel => {
+                    if (channel.platform === 'telegram' && editorPhotos.length > 1) return false;
                     setEditorError('');
-                    setEditor({ ...editor, channelId });
-                  }}
-                >
-                  <option value="">Выберите канал</option>
-                  {meta.channels.map((channel) => (
-                    <option key={channel.id} value={channel.id}>
-                      {channel.title} · {channel.platform === 'vk' ? 'ВК' : 'TG'}
-                      {channel.status !== 'connected' || !channel.canPost ? ' · нет доступа' : ''}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {(!editorChannel || editorChannel.status !== 'connected' || !editorChannel.canPost) && (
-                <div className="cp-editor-note">
-                  <AlertCircle size={16} />
-                  <span>Для публикации нужен подключённый канал.</span>
-                  <button type="button" className="cp-bot-action" onClick={() => setChannelsOpen(true)}>
-                    Подключить
-                  </button>
-                </div>
-              )}
+                    setEditor(current => current ? { ...current, channelId: channel.id } : current);
+                    return true;
+                  }} />
+                {editorChannel && (editorChannel.status !== 'connected' || !editorChannel.canPost) && (
+                  <div className="cp-editor-note">
+                    <AlertCircle size={16} aria-hidden="true" />
+                    <span>У выбранной площадки нет доступа к публикации.</span>
+                    <button type="button" className="cp-bot-action" disabled={saving} onClick={() => setChannelsOpen(true)}>
+                      Исправить доступ
+                    </button>
+                  </div>
+                )}
               </section>
-              <section className="cp-wizard-compose" hidden={editorStep !== 2}>
-                <div className="cp-wizard-heading">
-                  <h3 data-step-heading="2" tabIndex={-1}>Соберите пост</h3>
-                  <button type="button" className="secondary-button" disabled={saving} onClick={() => goToEditorStep(1)}>
-                    {editorChannel ? 'Идея и канал' : 'Выбрать канал'}
+              <section className="cp-compact-compose" aria-label="Текст и фото">
+                <div className="cp-compact-heading">
+                  <h3>Текст поста</h3>
+                  <div className="cp-composer-tools"><div ref={setComposerTools} />
+                  <button type="button" className="secondary-button cp-compact-preview-toggle"
+                    aria-expanded={previewOpen} aria-controls="cp-composer-preview"
+                    onClick={() => setPreviewOpen(current => !current)}>
+                    {previewOpen ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+                    {previewOpen ? 'Скрыть' : 'Предпросмотр'}
                   </button>
+                  </div>
                 </div>
-                <div className="cp-wizard-columns">
+                  <PostTextGenerator tools={composerTools} key={`${editor.postId || 'new'}:${editor.channelId}`}
+                    platform={isVkEditor ? 'vk' : 'telegram'} caption={Boolean(editor.mediaId)}
+                    disabled={saving} text={editor.text} channel={editorChannel} commonRules={meta.writingRules}
+                    onSaveRules={saveRules}
+                    onInsert={(text) => { setEditor((current) => current ? {
+                      ...current,
+                      text,
+                      telegramHtml: isVkEditor ? undefined : text.replace(/&/g, '&amp;')
+                        .replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')
+                    } : current); focusPostText(); }}
+                  />
                   <div className="cp-wizard-copy">
-                  <div className="cp-compose-label"><strong>{editor.mediaId ? 'Подпись к фото' : 'Текст поста'}</strong>
+                  <div className="cp-compose-label">
                     <span className={textLength > limit ? 'over' : ''}>{textLength.toLocaleString('ru-RU')} / {limit.toLocaleString('ru-RU')}</span>
                   </div>
                   {!isVkEditor ? <TelegramPostEditor key={editor.postId || 'new'}
@@ -2125,14 +2345,12 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
                   </>}
                   </div>
                   <section className="cp-wizard-photo" aria-label="Фото к посту">
-                    <h4>{isVkEditor && editorPhotos.length > 1 ? 'Карусель' : 'Фото'} <small>{isVkEditor ? `${editorPhotos.length} / 10` : 'необязательно'}</small></h4>
+                    {editorPhotos.length > 0 && <h4>Вложения <small>{isVkEditor ? `${editorPhotos.length} / 10` : '1 фото'}</small></h4>}
                     {editorPhotos.length ? <>
                       <PostPhotoCarousel photos={editorPhotos} />
                       {isVkEditor && <PostPhotoOrder photos={editorPhotos} disabled={saving}
                         onChange={photos => setEditor(current => current ? withPostPhotos(current, photos) : current)} />}
-                    </> : <div className="cp-wizard-photo-empty"><ImagePlus size={24} aria-hidden="true" />
-                      <small>{canAttachPhoto ? (isVkEditor ? 'До 10 фото JPEG или PNG, каждое до 5 МБ' : 'JPEG или PNG до 5 МБ') : 'Фото доступно для подключённого канала с загрузкой изображений.'}</small>
-                    </div>}
+                    </> : null}
                     {uploadProgress && <PostUploadProgress {...uploadProgress} />}
                     <div className="cp-wizard-photo-actions">
                     {canAttachPhoto && (
@@ -2154,40 +2372,15 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
                         disabled={saving || Boolean(isVkEditor && editorPhotos.length >= 10)} hasPhoto={!isVkEditor && Boolean(editor.mediaId)} commonRules={meta.imageRules ?? ''}
                         channelRules={editorChannel?.imageRules ?? ''} onSaveRules={saveImageRules} onStage={stagePhoto} onAttach={attachPhoto} />}
                     </div>
+                    <p className="cp-photo-hint">{canAttachPhoto
+                      ? (isVkEditor ? 'До 10 фото · JPEG или PNG · до 5 МБ каждое' : 'Одно фото · JPEG или PNG · до 5 МБ')
+                      : 'Фото доступно для подключённого канала с загрузкой изображений.'}</p>
                   </section>
-                </div>
               </section>
-                  <PostTextGenerator step={editorStep} footerActions={wizardFooterActions} onStartManual={() => goToEditorStep(2, true)}
-                    key={`${editor.postId || 'new'}:${editor.channelId}`}
-                    platform={isVkEditor ? 'vk' : 'telegram'} caption={Boolean(editor.mediaId)}
-                    disabled={saving} text={editor.text} channel={editorChannel} commonRules={meta.writingRules}
-                    onSaveRules={saveRules}
-                    onInsert={(text) => { setEditor((current) => current ? {
-                      ...current,
-                      text,
-                      telegramHtml: isVkEditor ? undefined : text.replace(/&/g, '&amp;')
-                        .replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')
-                    } : current); goToEditorStep(2, true); }}
-                  />
-              <section className="cp-wizard-publish" hidden={editorStep !== 3}>
+
+              <section className="cp-compact-schedule" aria-label="Время публикации">
                 <div className="cp-wizard-publish-settings">
-                  <h3 data-step-heading="3" tabIndex={-1}>Предпросмотр и время</h3>
-              {(!editorChannel || editorChannel.status !== 'connected' || !editorChannel.canPost) && (
-                <div className="cp-editor-note">
-                  <AlertCircle size={16} />
-                  <span>Для публикации нужен подключённый канал.</span>
-                  <button type="button" className="cp-bot-action" onClick={() => setChannelsOpen(true)}>
-                    Подключить
-                  </button>
-                </div>
-              )}
-                <div className="cp-schedule-modes" role="group" aria-label="Способ публикации">
-                  <button type="button" className="secondary-button" aria-pressed={publishMode === 'scheduled'}
-                    disabled={saving} onClick={() => setPublishMode('scheduled')}>По расписанию</button>
-                  <button type="button" className="secondary-button" aria-pressed={publishMode === 'now'}
-                    disabled={saving} onClick={() => setPublishMode('now')}>Сейчас</button>
-                </div>
-                {publishMode === 'scheduled' && <>
+                  <h3>Время публикации</h3>
               <div className="cp-editor-row">
                 <label className="cp-field">
                   <span>Дата</span>
@@ -2209,8 +2402,11 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
                 </label>
               </div>
                   <p>{timeZoneLabel}</p>
-                </>}
                 </div>
+              </section>
+              </div>
+              <section id="cp-composer-preview" className="cp-compact-preview" aria-label="Предпросмотр поста" hidden={!previewOpen}>
+                  <h3>Предпросмотр</h3>
                   <div className="cp-preview">
 
                     <div className="cp-preview-head">
@@ -2230,6 +2426,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
 
                   </div>
               </section>
+              </div>
               {storageError && <p className="cp-error" role="alert">Текст не сохранился на этом устройстве. Сохраните черновик.</p>}
               {editorError && <div className="cp-error" role="alert">{editorError}</div>}
             </div>
@@ -2239,30 +2436,22 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
                   <button className="cp-editor-delete" type="button" onClick={() => void removePost()}
                     aria-label={editor.postId ? 'Удалить пост' : 'Удалить черновик'} disabled={saving}><Trash2 size={16} /></button>
                 )}
-                {(editorStep !== 1 || editor.text.trim()) && (
-                  <button className="secondary-button" type="button" disabled={saving || !editor.text.trim()}
-                    onClick={() => void save('draft')}>Сохранить черновик</button>
-                )}
+                <button className="secondary-button" type="button" disabled={saving || !editor.text.trim()}
+                  onClick={() => void save('draft')}>Сохранить черновик</button>
               </div>
-              <div className="cp-editor-actions" ref={setWizardFooterActions}>
-                {editorStep > 1 && <button type="button" className="secondary-button" disabled={saving}
-                  onClick={() => goToEditorStep(editorStep === 3 ? 2 : 1)}>Назад</button>}
-                {editorStep === 2 && <button type="button" className="primary-button" disabled={saving || !editor.text.trim() || textLength > limit}
-                  onClick={() => goToEditorStep(3)}>К публикации <ChevronRight size={16} /></button>}
-                {editorStep === 3 && (
-                <button className="primary-button" type="button"
+              <div className="cp-editor-actions">
+                <button className="secondary-button" type="button"
                   disabled={saving || !editor.text.trim() || textLength > limit || !editorChannel ||
                     editorChannel.status !== 'connected' || !editorChannel.canPost ||
-                    (publishMode === 'scheduled' && (!editor.date || !editor.time)) ||
                     Boolean(editor.mediaId && isVkEditor && !meta.vkPhotoEnabled)}
-                  onClick={() => {
-                    if (publishMode === 'now') setPublishConfirm(true);
-                    else void save('scheduled');
-                  }}>
-                  {saving ? 'Подождите…' : publishMode === 'now' ? 'Опубликовать'
-                    : currentPost?.status === 'scheduled' ? 'Сохранить изменения' : 'Запланировать'}
+                  onClick={() => setPublishConfirm(true)}>Опубликовать сейчас</button>
+                <button className="primary-button" type="button"
+                  disabled={saving || !editor.text.trim() || textLength > limit || !editorChannel ||
+                    editorChannel.status !== 'connected' || !editorChannel.canPost || !editor.date || !editor.time ||
+                    Boolean(editor.mediaId && isVkEditor && !meta.vkPhotoEnabled)}
+                  onClick={() => void save('scheduled')}>
+                  {saving ? 'Подождите…' : currentPost?.status === 'scheduled' ? 'Сохранить изменения' : 'Запланировать'}
                 </button>
-                )}
               </div>
             </div>
           </aside>
@@ -2323,415 +2512,6 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
               </button>
             </div>
           </section>
-        </div>
-      )}
-
-      {connectOpen && (
-        <div className="cp-modal-overlay" onClick={() => setConnectOpen(false)}>
-          <div
-            className="cp-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Подключить Telegram-канал"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="cp-modal-head">
-              <div className="cp-modal-heading">
-                <span className="cp-modal-icon">
-                  <Send size={19} />
-                </span>
-                <div>
-                  <h3>Подключить Telegram-канал</h3>
-                  <p className="cp-modal-subtitle">Свой бот публикует посты в этот канал.</p>
-                </div>
-              </div>
-              <button
-                className="cp-icon-button"
-                type="button"
-                aria-label="Закрыть"
-                onClick={() => setConnectOpen(false)}
-              >
-                <X size={16} />
-              </button>
-            </div>
-            {meta.telegramBot.configured ? (
-              <>
-                <div className="cp-current-bot">
-                  <i className="cp-dot telegram" />
-                  <span>
-                    Публикует{' '}
-                    <a href={meta.telegramBot.url} target="_blank" rel="noreferrer">
-                      @{meta.telegramBot.username}
-                    </a>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setConnectOpen(false);
-                      setBotError('');
-                      setBotOpen(true);
-                    }}
-                  >
-                    Заменить
-                  </button>
-                </div>
-                <div className="cp-connect-steps">
-                  <div className="cp-connect-step">
-                    <span>1</span>
-                    <p>
-                      Добавьте{' '}
-                      <a href={meta.telegramBot.url} target="_blank" rel="noreferrer">
-                        @{meta.telegramBot.username}
-                      </a>{' '}
-                      в канал администратором с правом «Публиковать сообщения».
-                    </p>
-                  </div>
-                  <div className="cp-connect-step">
-                    <span>2</span>
-                    <p>
-                      Вставьте <b>@username</b> канала или ссылку <b>t.me/…</b>.
-                    </p>
-                  </div>
-                </div>
-                {meta.telegramBot.error && <div className="cp-error">{meta.telegramBot.error}</div>}
-                <label className="cp-field">
-                  <span>Канал</span>
-                  <input
-                    value={channelRef}
-                    onChange={(event) => setChannelRef(event.target.value)}
-                    placeholder="@channel или https://t.me/channel"
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') void connectChannel();
-                    }}
-                  />
-                </label>
-                {connectError && <div className="cp-error">{connectError}</div>}
-                <div className="cp-modal-actions">
-                  <button className="secondary-button" type="button" onClick={() => setConnectOpen(false)}>
-                    Отмена
-                  </button>
-                  <button
-                    className="primary-button"
-                    type="button"
-                    disabled={connecting || !channelRef.trim()}
-                    onClick={() => void connectChannel()}
-                  >
-                    <Send size={15} /> {connecting ? 'Проверяем…' : 'Подключить'}
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="cp-modal-empty">
-                  <span className="cp-modal-icon">
-                    <Bot size={22} />
-                  </span>
-                  <h4>Сначала подключите бота</h4>
-                  <p>Он будет публиковать посты в канал. Создать бота можно за минуту в BotFather.</p>
-                </div>
-                <div className="cp-modal-actions">
-                  <button className="secondary-button" type="button" onClick={() => setConnectOpen(false)}>
-                    Закрыть
-                  </button>
-                  <button
-                    className="primary-button"
-                    type="button"
-                    onClick={() => {
-                      setConnectOpen(false);
-                      setBotError('');
-                      setBotOpen(true);
-                    }}
-                  >
-                    Подключить бота
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
-
-      {vkOpen && (
-        <div className="cp-modal-overlay" onClick={closeVk}>
-          <div
-            className="cp-modal cp-vk-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Подключить ВКонтакте"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="cp-modal-head">
-              <div className="cp-modal-heading">
-                <span className="cp-modal-icon">
-                  <Send size={19} />
-                </span>
-                <div>
-                  <h3>Группа ВКонтакте</h3>
-                  <p className="cp-modal-subtitle">
-                    {vkSelectedGroup
-                      ? 'Осталось добавить ключ доступа сообщества.'
-                      : 'Выберите сообщество, где вы администратор.'}
-                  </p>
-                </div>
-              </div>
-              <button className="cp-icon-button" type="button" aria-label="Закрыть" onClick={closeVk}>
-                <X size={16} />
-              </button>
-            </div>
-            {vkLoading ? (
-              <p className="cp-muted">Загружаем группы…</p>
-            ) : vkSelectedGroup ? (
-              <>
-                <button
-                  className="cp-vk-back"
-                  type="button"
-                  disabled={vkConnecting}
-                  onClick={() => {
-                    setVkSelectedGroup(null);
-                    setVkToken('');
-                    setShowVkToken(false);
-                    setVkError('');
-                  }}
-                >
-                  ← К списку групп
-                </button>
-                <div className="cp-vk-selected">
-                  <span className="cp-vk-ava">VK</span>
-                  <div className="cp-vk-main">
-                    <strong>{vkSelectedGroup.name}</strong>
-                    <small>
-                      vk.com/{vkSelectedGroup.screenName || vkSelectedGroup.id} ·{' '}
-                      {vkSelectedGroup.membersCount.toLocaleString('ru-RU')} участников
-                    </small>
-                  </div>
-                  <a
-                    href={`https://vk.com/${vkSelectedGroup.screenName || 'club' + vkSelectedGroup.id}`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Открыть
-                  </a>
-                </div>
-                <div className="cp-connect-steps">
-                  <div className="cp-connect-step">
-                    <span>1</span>
-                    <p>
-                      В сообществе откройте <b>Управление → Дополнительно → Работа с API</b>.
-                    </p>
-                  </div>
-                  <div className="cp-connect-step">
-                    <span>2</span>
-                    <p>Создайте ключ доступа с правом «Управление сообществом» (и «Стена», если есть).</p>
-                  </div>
-                  <div className="cp-connect-step">
-                    <span>3</span>
-                    <p>Скопируйте ключ и вставьте его сюда.</p>
-                  </div>
-                </div>
-                <label className="cp-field">
-                  <span>Ключ доступа сообщества</span>
-                  <div className="cp-token-wrap">
-                    <input
-                      type={showVkToken ? 'text' : 'password'}
-                      value={vkToken}
-                      onChange={(event) => setVkToken(event.target.value)}
-                      placeholder="vk1.a…"
-                      autoComplete="off"
-                      spellCheck={false}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter') void connectVk();
-                      }}
-                    />
-                    <button
-                      className="cp-token-toggle"
-                      type="button"
-                      aria-label={showVkToken ? 'Скрыть ключ' : 'Показать ключ'}
-                      aria-pressed={showVkToken}
-                      title={showVkToken ? 'Скрыть ключ' : 'Показать ключ'}
-                      onClick={() => setShowVkToken((value) => !value)}
-                    >
-                      {showVkToken ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
-                  </div>
-                </label>
-                <p className="cp-bot-note">
-                  Ключ хранится зашифрованным и не показывается после сохранения. Отозвать его можно в настройках
-                  сообщества. Фото через такой ключ ВК не принимает — только текст.
-                </p>
-                {vkError && <div className="cp-error">{vkError}</div>}
-                <div className="cp-modal-actions">
-                  <button
-                    className="secondary-button"
-                    type="button"
-                    disabled={vkConnecting}
-                    onClick={() => {
-                      setVkSelectedGroup(null);
-                      setVkToken('');
-                      setShowVkToken(false);
-                      setVkError('');
-                    }}
-                  >
-                    Назад
-                  </button>
-                  <button
-                    className="primary-button"
-                    type="button"
-                    disabled={vkConnecting || !vkToken.trim()}
-                    onClick={() => void connectVk()}
-                  >
-                    {vkConnecting ? 'Подключаем…' : 'Подключить'}
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                {vkError && <div className="cp-error">{vkError}</div>}
-                {vkGroups.length ? (
-                  <div className="cp-vk-list">
-                    {vkGroups.map((group) => (
-                      <div className="cp-vk-group" key={group.id}>
-                        <span className="cp-vk-ava">VK</span>
-                        <div className="cp-vk-main">
-                          <strong>{group.name}</strong>
-                          <small>
-                            vk.com/{group.screenName || group.id} · {group.membersCount.toLocaleString('ru-RU')}{' '}
-                            участников
-                          </small>
-                        </div>
-                        <button
-                          className="secondary-button cp-vk-connect"
-                          type="button"
-                          onClick={() => {
-                            setVkSelectedGroup(group);
-                            setVkToken('');
-                            setShowVkToken(false);
-                            setVkError('');
-                          }}
-                        >
-                          Подключить
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  !vkError && <p className="cp-muted">Вы не администратор ни одной группы ВК.</p>
-                )}
-                <div className="cp-modal-actions">
-                  <button className="secondary-button" type="button" onClick={closeVk}>
-                    Закрыть
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
-
-      {botOpen && (
-        <div className="cp-modal-overlay" onClick={closeBot}>
-          <div
-            className="cp-modal cp-bot-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Подключить бота"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="cp-modal-head">
-              <div className="cp-modal-heading">
-                <span className="cp-modal-icon">
-                  <Bot size={20} />
-                </span>
-                <div>
-                  <h3>Свой Telegram-бот</h3>
-                  <p className="cp-modal-subtitle">
-                    Публикует в ваши каналы. Вы контролируете доступ и можете отозвать токен.
-                  </p>
-                </div>
-              </div>
-              <button className="cp-icon-button" type="button" aria-label="Закрыть" onClick={closeBot}>
-                <X size={16} />
-              </button>
-            </div>
-            <ol className="cp-bot-steps">
-              <li>
-                Откройте{' '}
-                <a href="https://t.me/BotFather" target="_blank" rel="noreferrer">
-                  @BotFather
-                </a>{' '}
-                и отправьте <code>/newbot</code>.
-              </li>
-              <li>Придумайте имя и username бота.</li>
-              <li>
-                Скопируйте токен вида <code>123456:ABC…</code>.
-              </li>
-              <li>Вставьте сюда. Потом добавьте бота в канал администратором с правом «Публиковать сообщения».</li>
-            </ol>
-            {meta.telegramBot.configured && (
-              <div className="cp-current-bot">
-                <i className="cp-dot telegram" />
-                <span>
-                  Сейчас подключён{' '}
-                  <a href={meta.telegramBot.url} target="_blank" rel="noreferrer">
-                    @{meta.telegramBot.username}
-                  </a>
-                </span>
-                <a href={meta.telegramBot.url} target="_blank" rel="noreferrer">
-                  Открыть
-                </a>
-              </div>
-            )}
-            {meta.telegramBot.configured && (
-              <p className="cp-bot-note">Новый токен заменит текущего бота; каналы нужно будет проверить.</p>
-            )}
-            <label className="cp-field">
-              <span>Токен бота</span>
-              <div className="cp-token-wrap">
-                <input
-                  type={showBotToken ? 'text' : 'password'}
-                  value={botToken}
-                  onChange={(event) => setBotToken(event.target.value)}
-                  placeholder="123456:ABC…"
-                  autoComplete="off"
-                  spellCheck={false}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') void saveBot();
-                  }}
-                />
-                <button
-                  className="cp-token-toggle"
-                  type="button"
-                  aria-label={showBotToken ? 'Скрыть токен' : 'Показать токен'}
-                  aria-pressed={showBotToken}
-                  title={showBotToken ? 'Скрыть токен' : 'Показать токен'}
-                  onClick={() => setShowBotToken((value) => !value)}
-                >
-                  {showBotToken ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-            </label>
-            <p className="cp-bot-note">
-              Токен хранится зашифрованным и не показывается после сохранения. Отозвать его можно в BotFather.
-            </p>
-            {botError && <div className="cp-error">{botError}</div>}
-            <div className="cp-modal-actions">
-              {meta.telegramBot.configured && (
-                <button className="cp-danger" type="button" disabled={botSaving} onClick={() => void disconnectBot()}>
-                  Отключить бота
-                </button>
-              )}
-              <button className="secondary-button" type="button" disabled={botSaving} onClick={closeBot}>
-                Отмена
-              </button>
-              <button
-                className="primary-button"
-                type="button"
-                disabled={botSaving || !botToken.trim()}
-                onClick={() => void saveBot()}
-              >
-                {botSaving ? 'Проверяем…' : meta.telegramBot.configured ? 'Сохранить' : 'Подключить'}
-              </button>
-            </div>
-          </div>
         </div>
       )}
 

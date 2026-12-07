@@ -1,0 +1,693 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Пошаговое создание · Socstat</title><style>
+:root{--ink:#292929;--muted:#646464;--line:#e2e2e2;--primary:#585858;--soft:#f0f0f0;--paper:#fff;--bg:#f2f2f2;--accent:#e8b56f;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:var(--ink);font-size:14px;line-height:1.5;font-synthesis:none}*{box-sizing:border-box}body{margin:0;background:var(--bg)}button,input,select,textarea{font:inherit}button,a,input,select,textarea{ -webkit-tap-highlight-color:transparent}button{cursor:pointer}button:disabled{cursor:default;opacity:.45}button:focus-visible,a:focus-visible{outline:3px solid #959595;outline-offset:3px}input:focus,select:focus,textarea:focus{outline:2px solid #959595;outline-offset:1px}a{color:var(--primary);text-decoration:none}button{border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);padding:10px 15px;font-weight:600;display:inline-flex;gap:8px;align-items:center;justify-content:center;white-space:normal}button:hover{background:#f4f4f4}.primary{background:var(--primary);color:white;border-color:var(--primary)}.primary:hover{background:#454545}.quiet{border-color:transparent;background:transparent}.soft-button{background:var(--soft);border-color:var(--soft);color:var(--primary)}.small-button{font-size:12px;padding:6px 10px}.icon-button{width:36px;height:36px;padding:0}.muted{color:var(--muted)}.small{font-size:12px}h1,h2,h3,p{margin:0}h1{font-size:22px;letter-spacing:-.65px;font-weight:650}h2{font-size:19px;letter-spacing:-.3px}h3{font-size:14px;font-weight:650}.row{display:flex;align-items:center;gap:12px;min-width:0}.spread{justify-content:space-between}.wrap{flex-wrap:wrap}.stack{display:flex;flex-direction:column;gap:16px}.grow{flex:1;min-width:0}.topbar{height:64px;padding:0 4%;border-bottom:1px solid #e1e1e1;display:flex;align-items:center;justify-content:space-between;background:#fafafa}.brand{font-size:20px;font-weight:750;letter-spacing:-.8px;display:flex;gap:10px;align-items:center}.brand-mark{width:25px;height:25px;border-radius:8px;background:var(--primary);display:flex;align-items:end;justify-content:center;gap:3px;padding:6px}.brand-mark i{width:3px;background:#fff;border-radius:1px}.brand-mark i:nth-child(1){height:6px}.brand-mark i:nth-child(2){height:13px}.brand-mark i:nth-child(3){height:10px}.nav{display:flex;gap:26px;color:var(--muted);font-size:13px}.nav .active{color:var(--primary);font-weight:650}.avatar{border-radius:50%;width:30px;height:30px;background:#ebebeb;color:#5a5a5a;display:grid;place-items:center;font-size:11px;font-weight:650}.stage{max-width:1200px;margin:0 auto;padding:30px 28px 38px}.breadcrumb{font-size:12px;color:var(--muted);margin-bottom:16px}.window{background:var(--paper);border:1px solid var(--line);border-radius:18px;box-shadow:0 14px 45px #29292912;overflow:hidden}.window-head{padding:22px 26px;border-bottom:1px solid var(--line)}.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--primary);font-weight:650;margin-bottom:6px}.window-body{padding:24px 26px}.footer{padding:18px 26px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:16px;background:#fff}.footer small{display:block;color:var(--muted);font-size:11px;margin-top:3px}.field{display:flex;flex-direction:column;gap:7px;min-width:0}.field>label,.label{font-size:12px;font-weight:650}.field input,.field select,.field textarea{width:100%;border:1px solid var(--line);border-radius:9px;background:#fff;padding:11px 12px;color:var(--ink);min-width:0}.field textarea{resize:vertical;min-height:95px;line-height:1.6}.channel-select{border:1px solid var(--line);background:#fff;padding:9px 34px 9px 12px;border-radius:8px;max-width:100%;color:var(--ink);font-weight:550}.pill{font-size:11px;border-radius:6px;background:var(--soft);color:var(--primary);padding:5px 8px;display:inline-flex;gap:5px;align-items:center}.dot{width:6px;height:6px;background:#737373;border-radius:50%;display:inline-block}.toolbar{display:flex;align-items:center;gap:3px;padding:8px 10px;border-bottom:1px solid var(--line);background:#f9f9f9;flex-wrap:wrap}.toolbar button{border:0;border-radius:5px;padding:5px 8px;background:transparent;min-width:28px}.toolbar button:hover{background:#eeeeee}.toolbar .divider{height:18px;width:1px;background:var(--line);margin:0 5px}.editor-box{border:1px solid var(--line);border-radius:12px;overflow:hidden}.post-text{width:100%;border:0;background:transparent;padding:21px 22px;resize:vertical;min-height:248px;color:var(--ink);line-height:1.8;display:block;outline-offset:-3px!important}.post-text::placeholder{color:#6d6d6d}.editor-bottom{border-top:1px solid var(--line);padding:11px 14px;display:flex;align-items:center;gap:8px;justify-content:space-between}.attachment{border:1px dashed #d0d0d0;border-radius:10px;display:flex;align-items:center;gap:12px;padding:13px 15px;background:#fdfdfd}.attachment-symbol{width:36px;height:36px;border-radius:8px;background:var(--soft);display:grid;place-items:center;font-size:20px;color:var(--primary)}details{border:1px solid var(--line);border-radius:9px;padding:11px 12px;background:#fff;font-size:12px}summary{cursor:pointer;color:#545454;font-weight:550}details p{margin-top:10px;color:var(--muted)}.preview-area{background:#f4f4f4;border-radius:12px;padding:20px;align-self:stretch;min-width:0}.preview-label{font-size:11px;text-transform:uppercase;letter-spacing:1.1px;color:#636363;margin-bottom:14px}.telegram-card{background:#fff;border:1px solid #e4e4e4;border-radius:12px;overflow:hidden;box-shadow:0 5px 12px #29292906}.telegram-head{display:flex;gap:10px;padding:16px 17px;align-items:center}.tg-avatar{width:34px;height:34px;flex-shrink:0;background:#e6e6e6;border-radius:50%;color:#535353;display:grid;place-items:center;font-size:18px}.telegram-head b{font-size:12px}.telegram-head small{font-size:10px;color:#6f6f6f;display:block}.preview-text{white-space:pre-wrap;font-size:13px;line-height:1.7;padding:0 17px 18px;overflow-wrap:anywhere}.preview-text:empty:before{content:'Текст поста появится здесь';color:#717171}.post-meta{padding:0 17px 13px;color:#6f6f6f;text-align:right;font-size:10px}.preview-note{font-size:11px;line-height:1.7;color:#686868;margin-top:16px}.ai-panel{padding:18px;background:#f5f5f5;border-top:1px solid var(--line)}.ai-panel .field textarea{min-height:74px}.ai-panel .row{margin-top:12px}.tabs{display:flex;gap:4px;background:#f2f2f2;padding:4px;border-radius:9px;width:fit-content}.tabs button{font-size:12px;padding:6px 13px;border:0;background:transparent;color:var(--muted)}.tabs button.selected{background:#fff;color:var(--ink);box-shadow:0 1px 4px #29292910}.chips{display:flex;gap:7px;flex-wrap:wrap}.chip{font-size:11px;padding:6px 10px;border-radius:20px;font-weight:400}.sheet{margin-top:12px;padding:16px;border:1px solid var(--line);border-radius:12px;background:#fafafa}.sheet input{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;margin-top:6px;color:var(--ink)}.alert{font-size:12px;color:#895c28;background:#fff7e9;border:1px solid #f0dec5;border-radius:9px;padding:12px;display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap}.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#292929;color:#fff;border-radius:10px;padding:12px 20px;box-shadow:0 8px 25px #29292928;z-index:20;max-width:calc(100% - 30px);font-size:13px}.demo-banner{text-align:center;font-size:11px;color:#6c6c6c;padding:12px 15px;background:#f7f7f7;border-bottom:1px solid var(--line)}[hidden]{display:none!important}.compact-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,1fr);gap:24px}.compact .preview-area{min-height:390px}.compact .post-text{min-height:230px}.compact .channel-row{margin-bottom:20px}.compact .attachment{margin-top:14px}.compact .editor-label{margin-bottom:9px}.studio .window-head{padding:20px 26px}.studio-grid{display:grid;grid-template-columns:330px minmax(0,1fr)}.assistant{background:#f7f7f7;border-right:1px solid var(--line);padding:24px;display:flex;flex-direction:column;gap:20px}.assistant h2{font-size:18px}.assistant .field textarea{min-height:120px}.assistant .assist-actions{margin-top:auto;padding-top:8px}.studio-work{padding:24px 28px;min-width:0}.studio-work .post-text{min-height:300px}.studio-work .preview-area{margin-top:18px;max-width:440px;margin-left:auto;margin-right:auto}.studio-work .attachment{margin-top:18px}.studio .pill{background:#eeeeee}.assistant-divider{height:1px;background:#e6e6e6}.wizard{max-width:1000px;margin:0 auto}.wizard .window-head{border-bottom:0;padding-bottom:14px}.steps{display:flex;gap:10px;align-items:center;padding:0 30px 24px;border-bottom:1px solid var(--line)}.step{display:flex;align-items:center;gap:8px;font-size:12px;color:#6e6e6e;white-space:nowrap}.step span{width:25px;height:25px;border:1px solid #dfdfdf;display:grid;place-items:center;border-radius:50%;font-size:11px}.step.active{color:var(--primary);font-weight:650}.step.active span{background:var(--primary);color:white;border-color:var(--primary)}.step.done{color:var(--primary)}.step.done span{background:var(--soft);border-color:var(--soft)}.step-line{height:1px;flex:1;background:#e5e5e5;min-width:10px}.wizard-content{padding:30px}.wizard-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(215px,1fr);gap:36px}.wizard-title{font-size:27px;letter-spacing:-.8px;margin-bottom:8px;font-weight:650}.wizard-intro{font-size:13px;color:var(--muted);margin-bottom:24px;max-width:450px}.wizard .idea-input{min-height:160px;background:#fff;font-size:15px;line-height:1.7}.wizard-side{background:#f7f7f7;padding:23px;border-radius:12px;align-self:start}.wizard-side .flower{width:42px;height:42px;border-radius:12px;background:#ececec;display:grid;place-items:center;font-size:24px;margin-bottom:15px}.wizard-side h3{font-size:15px;margin-bottom:7px}.wizard-side p{font-size:12px;color:var(--muted);line-height:1.75}.wizard-side .separate{margin-top:18px;padding-top:17px;border-top:1px solid #e5e5e5}.wizard .editor-box{margin-top:20px}.wizard .post-text{min-height:255px}.wizard .preview-area{max-width:390px}.review-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:28px}.date-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.mock-photo{height:150px;background:linear-gradient(140deg,#dddddd,#ababab);position:relative;overflow:hidden;margin-bottom:12px}.mock-photo:before{content:'';position:absolute;width:100px;height:100px;border-radius:50%;background:#ecddc0;bottom:-25px;left:22%;box-shadow:95px -12px 0 12px #e5c6a5}.mock-photo:after{content:'☕';position:absolute;left:40%;top:20px;font-size:54px;transform:rotate(-12deg)}.image-placeholder{border-radius:9px;padding:10px;background:#f1f1f1;font-size:12px;display:flex;justify-content:space-between;align-items:center;margin-top:10px}.date-label{font-size:11px;color:var(--muted)}.count{font-size:11px;color:var(--muted);white-space:nowrap}.flow-hint{font-size:12px;color:var(--muted);margin-top:12px}.close-link{font-size:12px;color:var(--muted);padding:6px}.upload-input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}.checkline{font-size:12px;display:flex;gap:8px;align-items:center}.rule-sheet .field{margin:12px 0}.rule-sheet textarea{min-height:70px}.generation-note{font-size:11px;color:var(--muted);margin-top:8px}.draft-status{font-size:11px;color:var(--muted)}
+@media(min-width:1400px){.stage{padding-top:45px}}@media(max-width:900px){.stage{padding:20px 18px}.compact-grid{grid-template-columns:minmax(0,1.4fr) minmax(230px,1fr);gap:16px}.studio-grid{grid-template-columns:290px minmax(0,1fr)}.studio-work{padding:20px}.assistant{padding:20px}.wizard-grid{gap:22px}.window-head,.window-body{padding:20px}.footer{padding:16px 20px}}@media(max-width:700px){.nav{display:none}.topbar{height:54px}.stage{padding:14px 10px}.breadcrumb{margin-bottom:10px}.window{border-radius:13px}.compact-grid,.studio-grid,.wizard-grid,.review-grid{grid-template-columns:1fr}.compact .preview-area{min-height:0}.window-head,.window-body,.wizard-content{padding:18px}.window-head .row{flex-wrap:wrap}.footer{flex-wrap:wrap;padding:16px 18px}.footer>.row{flex-wrap:wrap;flex:1;justify-content:flex-end}.footer .date-toggle{font-size:12px}.assistant{border-right:0;border-bottom:1px solid var(--line)}.studio-work{padding:18px}.wizard-side{display:none}.wizard-title{font-size:23px}.steps{padding:0 18px 18px;gap:6px}.step{gap:5px;font-size:11px}.step span{width:22px;height:22px}.channel-row{gap:10px}.channel-row>.row{flex-wrap:wrap}.compact .post-text,.studio .post-text{min-height:220px}.count{font-size:10px}.editor-bottom{flex-wrap:wrap}.attachment{flex-wrap:wrap}.footer small{display:none}.footer .primary{flex-grow:1}button{min-height:38px}.wizard .window-head{padding-bottom:15px}.channel-select{width:100%}}
+
+.wizard .primary:disabled{opacity:1;background:#eaeaea;border-color:#eaeaea;color:#666666}
+
+.writing-rules{margin-top:20px;border:1px solid #e3e3e3;border-radius:12px;background:#fff;padding:0;color:var(--ink)}
+.writing-rules summary{display:flex;align-items:center;gap:10px;list-style:none;padding:13px 14px;color:var(--ink)}
+.writing-rules summary::-webkit-details-marker{display:none}
+.rules-symbol{display:grid;place-items:center;width:33px;height:33px;background:var(--soft);color:var(--primary);border-radius:8px;font-size:17px;flex:none}
+.rules-heading{flex:1;min-width:0}
+.rules-heading strong{display:block;font-size:13px}
+.rules-heading small{color:var(--muted);font-size:11px;font-weight:400}
+.rules-chevron{color:var(--primary);font-size:16px}
+.writing-rules[open] .rules-chevron{transform:rotate(180deg)}
+.rules-content{border-top:1px solid var(--line);padding:14px;display:grid;gap:13px}
+.tone-group{margin:0;padding:0;border:0;display:flex;flex-wrap:wrap;gap:6px}
+.tone-group legend{padding:0;margin-bottom:7px;font-weight:650}
+.tone-group label{position:relative;cursor:pointer}
+.tone-group input{position:absolute;opacity:0}
+.tone-group span{display:block;padding:6px 11px;border:1px solid var(--line);border-radius:8px}
+.tone-group input:checked+span{border-color:#a8a8a8;background:var(--soft);color:var(--primary)}
+.tone-group input:focus-visible+span{outline:2px solid var(--primary);outline-offset:2px}
+.rule-options{display:grid;gap:6px}
+.rule-option{display:flex;gap:9px;align-items:center;padding:6px 0;cursor:pointer}
+.rule-option input{accent-color:var(--primary);width:16px;height:16px;margin:0;flex:none}
+.rule-option span{flex:1}
+.rule-origin{color:var(--muted);font-size:10px;font-weight:400;text-align:right}
+.applied-rules{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#f7f7f7;border:1px solid var(--line);border-radius:9px;padding:8px 11px;margin-top:14px;color:var(--muted);font-size:12px}
+.applied-rules strong{color:var(--ink)}
+@media(max-width:420px){.rule-origin{max-width:80px}.rules-content{padding:12px}}
+
+.custom-rules{display:grid;gap:9px;border-top:1px solid var(--line);padding-top:12px}
+.custom-rules h3{font-size:12px}
+.custom-rules-list{display:grid;gap:6px;padding:0;margin:0;list-style:none}
+.custom-rule-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:6px;background:#f7f7f7;border-radius:8px;padding:5px 7px 5px 9px}
+.custom-rule-row label{display:flex;align-items:baseline;gap:8px;overflow-wrap:anywhere}
+.custom-rule-row input{accent-color:var(--primary);margin:0;flex:none}
+.custom-rule-row small{display:block;color:var(--muted)}
+.custom-rule-form{display:grid;gap:8px}
+.custom-rule-form textarea{min-height:62px}
+.custom-rule-form select{flex:1;min-width:0}
+
+.wizard button.primary{background:#4caf50;border-color:#4caf50;color:#fff}
+.wizard button.primary:hover:not(:disabled){background:#43a047;border-color:#43a047}
+.wizard button.primary:disabled{background:#4caf50;border-color:#4caf50;color:#fff;opacity:.6}
+.wizard button:not(.primary):not(.quiet):not([data-format]){background:#fff;border-color:#cfe3d3;color:#2b8a3e}
+.wizard button:not(.primary):not(.quiet):not([data-format]):hover{background:#e8f5e9;border-color:#4caf50}
+.photo-menu{position:relative}.photo-menu .upload-input{top:0;left:0}.image-workbench{display:grid;gap:12px}
+.image-stage{display:block;height:210px;margin:0;border-radius:9px}
+.image-stage::before,.image-stage::after,.mock-photo::before,.mock-photo::after{transition:opacity .15s}
+.mock-photo[data-look="light"]{background:linear-gradient(140deg,#fffaf2,#e9ddca)}
+.mock-photo[data-look="dark"]{background:linear-gradient(140deg,#614b4c,#292929)}
+.mock-photo[data-look="warm"]{background:linear-gradient(140deg,#f5dfba,#c38b71)}
+.mock-photo[data-look="cool"]{background:linear-gradient(140deg,#e6e6e6,#9b9b9b)}
+.mock-photo[data-look="minimal"]::before,.mock-photo[data-look="uploaded"]::before,.mock-photo[data-look="uploaded"]::after{display:none}
+.wizard button.version-choice[aria-pressed="true"]{background:#e8f5e9;border-color:#4caf50}
+.image-note{overflow-wrap:anywhere}
+.image-workbench .field textarea{min-height:66px}
+
+.wizard .step.active{color:#292929}
+.wizard .step.active span{background:#292929;border-color:#292929}
+.wizard .step.done span{background:#eeeeee;border-color:#eeeeee}
+.wizard .step:not(.active):not(.done){color:#666}
+.wizard h2{font-size:23px}
+.wizard button:not(.primary):not(.quiet):not([data-format]){color:#333;border-color:#d8d8d8;background:#fff}
+.wizard button:not(.primary):not(.quiet):not([data-format]):hover{background:#f3f3f3;border-color:#999}
+.wizard button.version-choice[aria-pressed="true"]{color:#252525;background:#ebebeb;border-color:#828282}
+.wizard .compose-post{margin-top:14px}
+.compose-media{position:relative;background:#f8f8f8;border-bottom:1px solid var(--line)}
+.compose-media-header{padding:16px 18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.compose-media-header h3{font-size:14px}
+.compose-media-header .optional{font-weight:400;color:var(--muted);font-size:11px;margin-left:5px}
+.compose-media-header .image-tools{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.image-tools button,.composer-title button{min-height:36px}
+.image-tools svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.compose-media .upload-input{top:0;left:0}
+.compose-media .photo-menu{padding:0 18px 16px}
+.compose-media .image-brief,.compose-media .image-workbench{margin:0;padding:14px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.compose-media .attached-preview{height:clamp(150px,27vw,235px);margin:0;background-size:cover;background-position:center}
+.compose-media .attached-preview[data-look="uploaded"]{background-color:#eee;background-size:contain;background-repeat:no-repeat}
+.compose-media .image-placeholder{margin:0;padding:7px 14px;border-radius:0;background:transparent;border-top:1px solid var(--line);flex-wrap:wrap;gap:4px}
+.compose-media .image-name{flex:1;min-width:100px;overflow-wrap:anywhere}
+.compose-post .toolbar{background:#fff;padding-inline:13px}
+.compose-post .post-text{min-height:195px}
+.wizard .applied-rules{background:transparent;border:0;padding:0;margin:10px 0 0}
+.wizard .applied-rules button{padding-inline:4px}
+@media(max-width:520px){.compose-media-header{padding:13px}.compose-media-header .image-tools{width:100%;margin-left:0}.compose-media .photo-menu{padding:0 12px 12px}.compose-post .post-text{padding:15px;min-height:175px}}
+
+:root{--ink:#35483e;--muted:#607367;--line:#e0e8e0;--primary:#365e49;--soft:#eef5ed;--bg:#f1f5f0}
+body{background:var(--bg)}
+.topbar,.demo-banner{background:#f7faf6}
+.wizard .step.active{color:#315940}
+.wizard .step.active span{background:#e1f0e1;border-color:#abcdb0;color:#305b3f}
+.wizard .step.done span{background:#eef6ee;border-color:#deebdf;color:#477354}
+.wizard .step:not(.active):not(.done){color:#64786a}
+.wizard .step-line{background:#dfe9df}
+.wizard .window-head,.wizard-content{background:#fff}
+.wizard button:not(.primary):not(.quiet):not([data-format]){color:#355842;border-color:#d1e2d4;background:#fff}
+.wizard button:not(.primary):not(.quiet):not([data-format]):hover{background:#eaf4eb;border-color:#a3bea8}
+.wizard button.version-choice[aria-pressed="true"]{color:#30553c;background:#e9f4e9;border-color:#a8c4ab}
+.composer-title{margin-bottom:20px}
+.composer-label{display:block;font-size:12px;font-weight:650;margin-bottom:8px}
+.compose-layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,1fr);gap:22px;align-items:start}
+.compose-copy,.compose-media{min-width:0}
+.wizard .compose-post{margin-top:0}
+.compose-post .toolbar{background:#f8faf7}
+.compose-post .post-text{min-height:254px}
+.compose-media{background:#f4f8f2;border:1px solid #dfe9de;border-radius:13px;overflow:hidden}
+.compose-media-header{display:block;padding:15px}
+.compose-media-header .image-tools{margin:13px 0 0;width:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.image-tools button{white-space:nowrap;padding-inline:7px}
+.media-empty{display:grid;place-items:center;align-content:center;gap:7px;margin:0 15px 15px;min-height:118px;border:1px dashed #c9d9cb;border-radius:9px;color:var(--muted);background:#f9fbf8}
+.media-placeholder-icon{display:grid;place-items:center;background:#e8f2e8;color:#618369;width:37px;height:37px;border-radius:10px}
+.media-placeholder-icon svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round}
+.compose-media:has(.attached-preview:not([hidden])) .media-empty,.compose-media:has(.photo-menu:not([hidden])) .media-empty{display:none}
+.compose-media .photo-menu{padding:0 12px 12px}
+.compose-media .image-stage{height:175px}
+.compose-media .attached-preview{height:180px}
+.compose-media .image-placeholder{background:#f9fbf8}
+.wizard .applied-rules{margin-top:8px}
+.wizard .wizard-side,.wizard .preview-area{background:#f4f8f2}
+@media(max-width:700px){.compose-layout{grid-template-columns:1fr;gap:16px}.composer-title{margin-bottom:15px}.compose-post .post-text{min-height:165px}.compose-media .attached-preview{height:165px}}
+
+/* Group the composer by surfaces and spacing. */
+.wizard.window,.wizard .compose-post,.wizard .compose-media,.wizard .media-empty,
+.wizard .writing-rules,.wizard .applied-custom-rules,.wizard .sheet,.wizard .telegram-card{border:0}
+.wizard .window-head,.wizard .steps,.wizard .footer,.wizard .toolbar,.wizard .editor-bottom,
+.wizard .image-placeholder,.wizard .rules-content{border-color:transparent}
+.wizard .compose-post,.wizard .media-empty,.wizard .applied-custom-rules{background:#f7f9f6}
+.wizard .compose-post .toolbar{background:#eff4ef}
+.wizard .media-empty{margin-top:2px}
+.wizard button:not(.primary):not([data-format]){border-color:transparent}
+.wizard button:not(.primary):not(.quiet):not([data-format]){background:#edf3ec}
+.wizard button:not(.primary):not(.quiet):not([data-format]):hover{border-color:transparent;background:#e2eee1}
+.wizard .field textarea,.wizard .field input,.wizard select{border:0;background:#f0f4f0}
+.wizard .step span{border:0}
+.image-studio{border:0;border-radius:18px;padding:0;width:min(900px,calc(100% - 28px));max-width:none;max-height:calc(100dvh - 30px);color:var(--ink);background:white;box-shadow:0 22px 80px #293f373b;overflow:hidden}
+.image-studio[open]{display:flex;flex-direction:column}
+.image-studio::backdrop{background:#253c326b}
+.studio-head,.studio-foot{padding:16px 22px}
+.studio-head h2{font-size:19px}
+.studio-head .icon-button{font-size:21px}
+.studio-scroll{overflow:auto;min-height:0;padding:0 22px 18px}
+.studio-columns{display:grid;grid-template-columns:minmax(240px,.85fr) minmax(0,1.15fr);gap:18px;align-items:start}
+.studio-settings,.studio-output{display:grid;gap:13px;min-width:0}
+.studio-rules{padding:13px;background:#f5f8f3;border-radius:11px}
+.studio-rules h3{font-size:13px}
+.image-rule-list{display:grid;gap:5px;list-style:none;padding:0;margin:5px 0 0}
+.image-rule-list li{display:flex;gap:5px;align-items:center;justify-content:space-between}
+.image-rule-list label{display:flex;gap:8px;padding:6px 0;min-width:0;align-items:baseline;cursor:pointer}
+.image-rule-list input{margin:0;accent-color:#3c7a4d}
+.image-rule-text{min-width:0;overflow-wrap:anywhere}
+.image-rule-text small{display:block;color:var(--muted)}
+#image-rule-form{margin-top:10px}
+.image-studio .image-rule-list .quiet{padding-inline:5px}
+.studio-generate{justify-self:start}
+.image-empty{display:grid;text-align:center;align-content:center;gap:4px;min-height:240px;background:#f4f8f2;color:var(--muted);border-radius:12px;font-size:13px}
+.image-empty span{font-size:26px}
+.image-workbench{gap:9px}
+.mock-photo.image-minimal::before{display:none}.image-stage{height:clamp(157px,27vh,255px);width:100%;margin:0}
+.image-applied{border:0;padding:0;background:transparent}
+.image-applied ul{margin:5px 0 0;padding-left:18px;overflow-wrap:anywhere}
+.image-revision{padding-top:8px}
+.studio-foot{background:#f5f8f3}
+@media(max-width:640px){.studio-columns{grid-template-columns:1fr}.studio-head,.studio-foot{padding:12px 14px}.studio-scroll{padding:0 14px 12px}.image-empty{min-height:100px}.studio-foot .primary{margin-left:auto}}
+
+.wizard .wizard-manual,.wizard .wizard-next{min-height:44px}
+.wizard .wizard-footer-actions button.wizard-manual{
+  gap:9px;padding:10px 15px;border:0;border-radius:9px;
+  background:#f3f6f2;color:#364d40;
+}
+.wizard .wizard-footer-actions button.wizard-manual:hover{background:#e7efe6;color:#274b35}
+.wizard-manual svg{
+  width:17px;height:17px;flex:none;fill:none;stroke:currentColor;
+  stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;
+}
+@media(max-width:700px){
+ .wizard .wizard-footer-actions{min-width:100%}
+ .wizard .wizard-footnote{width:100%}
+ .wizard .wizard-footer-actions button{flex:1 1 130px}
+}
+
+/* Button states use fill. The outline is reserved for keyboard focus. */
+.wizard button,
+.wizard .tone-group span{
+  border-style:none;
+}
+.wizard .tone-group span{background:#edf3ec}
+.wizard .tone-group input:checked+span{background:#dcebdd;color:#254c35}
+</style></head><body data-variant="wizard"><div class="demo-banner">Интерактивный макет · действия демонстрационные, публикаций и запросов к ИИ нет</div><nav class="topbar" aria-label="Socstat"><div class="brand"><span class="brand-mark"><i></i><i></i><i></i></span>socstat<span class="muted" style="font-weight:400;font-size:13px;letter-spacing:0;margin-left:14px">Контент-план</span></div><div class="nav"><span class="active">Календарь</span><span>Публикации</span><span>Каналы и доступ</span></div><span class="avatar">ТА</span></nav><main class="stage"><div class="breadcrumb">Контент-план &nbsp; / &nbsp; Новая публикация</div>
+<section class="window wizard"><header class="window-head row spread"><h1>Новая публикация</h1><a class="close-link" href="index.html">Все варианты ↗</a></header><div class="steps"><div class="step active" data-step="1"><span>1</span>Идея</div><div class="step-line"></div><div class="step" data-step="2"><span>2</span>Пост</div><div class="step-line"></div><div class="step" data-step="3"><span>3</span>Публикация</div></div>
+<div class="wizard-content"><section class="wizard-page" data-page="1"><div class="wizard-grid"><div><div class="eyebrow">Начнём с главного</div><h2 class="wizard-title">Что расскажем подписчикам?</h2><p class="wizard-intro">Опишите идею в двух словах или добавьте детали. Поможем превратить её в готовый текст.</p><div class="field"><label>Куда публикуем</label><select class="channel-select" aria-label="Канал публикации"><option>☕ Зёрна · Telegram</option><option>☕ Зёрна · ВКонтакте</option></select></div><div class="field" style="margin-top:18px"><label>Идея поста</label><textarea class="topic idea-input" placeholder="Например: пригласить на дегустацию кофе в субботу"></textarea></div><div class="chips" style="margin-top:12px"><button class="chip" data-topic="Приглашаем на бесплатный каппинг 28 ноября в 12:00. Три сорта кофе, можно без опыта. Запись в личных сообщениях.">Анонс события ↗</button><button class="chip" data-topic="Расскажите три простых способа сделать домашний кофе вкуснее без дорогого оборудования.">Полезный совет ↗</button><button class="chip" data-topic="Познакомьте подписчиков с нашей кофейней: уютное место для разговоров и знакомства с кофе.">Знакомство ↗</button></div>
+<details class="writing-rules" id="writing-rules">
+ <summary><span class="rules-symbol" aria-hidden="true">☷</span><span class="rules-heading"><strong>Как написать этот пост</strong><small class="rules-summary"></small></span><span class="rules-chevron" aria-hidden="true">⌄</span></summary>
+ <div class="rules-content">
+  <fieldset class="tone-group"><legend>Тон обращения</legend>
+   <label><input type="radio" name="tone" value="warm"><span>Тепло</span></label>
+   <label><input type="radio" name="tone" value="neutral"><span>Нейтрально</span></label>
+   <label><input type="radio" name="tone" value="lively"><span>Бодро</span></label>
+  </fieldset>
+  <div class="rule-options" aria-label="Правила для этого поста">
+   <label class="rule-option"><input type="checkbox" data-rule="short"><span>Покороче, только по делу</span><small class="rule-origin"></small></label>
+   <label class="rule-option"><input type="checkbox" data-rule="emoji"><span>Поставить эмодзи в заголовке</span><small class="rule-origin"></small></label>
+   <label class="rule-option"><input type="checkbox" data-rule="cta"><span>Закончить понятным действием</span><small class="rule-origin"></small></label>
+  </div>
+  <section class="custom-rules" aria-label="Свои правила">
+   <div class="row spread wrap"><h3>Свои правила</h3><button type="button" class="soft-button small-button" data-action="open-custom-rule" aria-expanded="false" aria-controls="custom-rule-form">+ Добавить правило</button></div>
+   <ul class="custom-rules-list" aria-live="polite"></ul>
+   <form class="custom-rule-form" id="custom-rule-form" hidden>
+    <div class="field"><label for="custom-rule-text">Какое правило добавить?</label><textarea id="custom-rule-text" rows="2" maxlength="300" placeholder="Например, без восклицательных знаков" required></textarea></div>
+    <div class="row wrap"><select class="channel-select custom-rule-scope" aria-label="Где применять своё правило"><option value="post">Только этот пост</option><option value="channel">Для выбранного канала</option><option value="all">Для всех каналов</option></select><button type="submit" class="primary small-button">Добавить</button></div>
+   </form>
+  </section>
+  <div class="row spread wrap"><span class="small muted">Переключатели меняют правила только для этого поста.</span><button type="button" class="quiet small-button" data-action="reset-rules">Вернуть настройки канала</button></div>
+ </div>
+</details></div><aside class="wizard-side"><div class="flower">✦</div><h3>От идеи до публикации</h3><p>Сначала текст, затем фото и время выхода. На каждом шаге можно вернуться и всё изменить.</p><p class="separate">Текст всегда остаётся вашим: его можно написать самостоятельно или полностью изменить предложенный вариант.</p></aside></div></section>
+<section class="wizard-page" data-page="2" hidden>
+<div class="row spread wrap composer-title"><h2>Соберите пост</h2><button class="quiet small-button" data-action="generate">Другой вариант текста</button></div>
+<div class="compose-layout">
+ <div class="compose-copy">
+  <label class="composer-label" for="wizard-post-text">Текст публикации</label>
+  <div class="editor-box compose-post">
+<div class="toolbar" aria-label="Форматирование"><button type="button" data-format="bold" title="Жирный"><b>Ж</b></button><button type="button" data-format="italic" title="Курсив"><i>К</i></button><button type="button" data-format="quote" title="Цитата">❞</button><span class="divider"></span><button type="button" data-format="link" title="Ссылка">↗</button><span class="grow"></span><span class="count">0 / 4 096</span></div><textarea id="wizard-post-text" class="post-text" aria-label="Текст публикации" placeholder="Напишите свой пост…"></textarea><div class="editor-bottom" hidden><button class="quiet small-button learn" data-action="learn" hidden>Запомнить правку →</button></div></div><div class="applied-rules"><span><strong>Стиль текста</strong> <span class="applied-rules-summary" aria-live="polite">· Текст написан вручную</span></span><button class="quiet small-button" data-action="adjust-rules">Изменить настройки ↗</button></div><details class="applied-custom-rules" hidden style="margin-top:8px"><summary>Свои правила для варианта</summary><ul></ul><p>Макет имитирует генерацию. Из свободных правил он показывает эффект на примере «Без восклицательных знаков».</p></details>
+ </div>
+ <section class="compose-media" aria-label="Фото к посту">
+  <div class="compose-media-header">
+   <div><h3>Фото <span class="optional">необязательно</span></h3></div>
+   <div class="image-tools"><button class="small-button" data-action="upload"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>Загрузить</button><button class="small-button" data-action="image-prompt" aria-haspopup="dialog" aria-controls="photo-menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.1 6.9L21 12l-6.9 2.1L12 21l-2.1-6.9L3 12l6.9-2.1L12 3Z"/></svg>Создать с ИИ</button></div>
+  </div>
+  <div class="media-empty"><span class="media-placeholder-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="m4 16 4.5-4.5a1.5 1.5 0 0 1 2 0l2 2 2.5-2.5a1.5 1.5 0 0 1 2 0l3.5 3.5"/><circle cx="15.5" cy="8.5" r="1"/></svg></span><small>JPEG или PNG до 5 МБ</small></div>
+  <div class="mock-photo attached-preview" role="img" aria-label="Фото к посту" hidden></div>
+  <div class="image-placeholder" hidden><span class="image-name"></span><button class="quiet small-button" data-action="reopen-image" hidden>Уточнить фото</button><button class="quiet small-button" data-action="remove-image">Удалить</button></div>
+  <input class="upload-input" type="file" accept="image/jpeg,image/png" aria-label="Загрузить фото" tabindex="-1">
+ </section>
+</div>
+<div class="alert replace-alert" hidden><span>Заменить текущий текст?</span><button class="small-button" data-action="confirm-replace">Заменить</button><button class="quiet small-button" data-action="cancel-replace">Отмена</button></div><div class="sheet rule-sheet" hidden><h3>Запомнить вашу правку</h3><p class="small muted">Выберите, что применять к следующим постам. Текущий текст уже сохранит вашу правку.</p><div class="field"><label for="remember-rule">Что запомнить</label><select id="remember-rule" class="rule-input"><option value="short:on">Покороче, только по делу</option><option value="short:off">Давать больше деталей</option><option value="emoji:off">Без эмодзи в заголовке</option><option value="emoji:on">С эмодзи в заголовке</option><option value="cta:off">Без призыва в конце</option><option value="cta:on">Заканчивать понятным действием</option></select></div><div class="row wrap"><select class="channel-select rule-scope" aria-label="Где применять правило"><option value="channel">В выбранном канале</option><option value="all">Во всех каналах</option></select><button class="primary small-button" data-action="save-rule">Сохранить правило</button><button class="quiet small-button" data-action="cancel-rule">Отмена</button></div></div></section>
+<section class="wizard-page" data-page="3" hidden><div class="review-grid"><div><div class="eyebrow">Всё готово</div><h2>Проверьте и выберите время</h2><p class="wizard-intro" style="margin-top:8px">До подтверждения пост никто не увидит.</p><div class="field"><label>Канал публикации</label><div class="row pill" style="width:fit-content;padding:10px">☕ <span class="review-channel">Зёрна · Telegram</span></div></div><div class="date-row" style="margin-top:24px"><div class="field"><label>Дата</label><input type="date" class="schedule-date" value="2026-11-28"></div><div class="field"><label>Время</label><input type="time" class="schedule-time" value="12:00"></div></div><p class="small muted" style="margin-top:9px">Часовой пояс публикации — Москва, UTC+3.</p><button class="quiet small-button" style="padding-left:0;margin-top:20px" data-action="back-to-text">← Вернуться к тексту</button></div><div class="preview-area"><div class="preview-label">Так увидят подписчики</div><div class="telegram-card"><div class="telegram-head"><span class="tg-avatar">☕</span><div><b class="preview-channel">Зёрна · кофе и разговоры</b><small class="preview-platform">Telegram</small></div></div><div class="mock-photo" hidden></div><div class="preview-text"></div><div class="post-meta">◉ 1 &nbsp; 12:00</div></div><p class="preview-note">Разметка и переносы — как в публикации.<br>Пост пока виден только вам.</p></div></div></section></div>
+<dialog class="image-studio" id="photo-menu" aria-labelledby="image-studio-title">
+ <header class="row spread studio-head"><h2 id="image-studio-title">Изображение для поста</h2><button type="button" class="quiet icon-button" data-action="close-image" aria-label="Закрыть">×</button></header>
+ <div class="studio-scroll">
+  <div class="studio-columns">
+   <div class="studio-settings">
+    <div class="field"><label for="image-topic">Что должно быть на изображении?</label><textarea id="image-topic" required class="image-topic" rows="3" maxlength="1000" placeholder="Например, чашка кофе у окна"></textarea></div>
+    <section class="studio-rules" aria-labelledby="image-rules-title">
+     <div class="row spread wrap"><h3 id="image-rules-title">Правила для картинки</h3><button class="quiet small-button" data-action="new-image-rule" aria-expanded="false" aria-controls="image-rule-form">+ Своё правило</button></div>
+     <ul class="image-rule-list"></ul>
+     <form id="image-rule-form" class="field" hidden>
+      <label for="image-rule-text">Что учитывать?</label>
+      <textarea id="image-rule-text" rows="2" maxlength="300" placeholder="Например, использовать светлый фон" required></textarea>
+      <div class="row wrap"><select id="image-rule-scope" class="channel-select" aria-label="Где применять правило"><option value="post">Только этот пост</option><option value="channel">Выбранный канал</option><option value="all">Все каналы</option></select><button type="submit" class="small-button">Добавить</button></div>
+     </form>
+    </section>
+    <button type="button" class="small-button studio-generate" data-action="generate-image">Создать изображение</button>
+   </div>
+   <div class="studio-output">
+    <div class="image-empty"><span aria-hidden="true">▧</span><p>Здесь появится изображение</p></div>
+    <section class="image-workbench" aria-label="Варианты изображения" hidden>
+     <div class="mock-photo image-stage" role="img" aria-label="Демонстрационная иллюстрация с чашкой кофе"></div>
+     <div class="chips version-list" role="group" aria-label="Выбрать вариант"></div>
+     <p class="small muted image-note" aria-live="polite"></p>
+     <details class="image-applied"><summary>Правила этого варианта</summary><ul></ul></details>
+     <form class="image-revision field">
+      <label for="image-refinement">Что изменить в этом варианте?</label>
+      <textarea id="image-refinement" rows="2" maxlength="500" placeholder="Например, сделай фон светлее" required></textarea>
+      <div class="row" style="justify-content:flex-end"><button type="submit" class="small-button">Создать новый вариант</button></div>
+     </form>
+    </section>
+   </div>
+  </div>
+ </div>
+ <footer class="row spread wrap studio-foot"><span class="small muted">В макете показана демонстрационная генерация.</span><button type="button" class="primary small-button" data-action="attach-version" disabled>Прикрепить к посту</button></footer>
+</dialog>
+<footer class="footer"><button class="quiet wizard-back" data-action="wizard-back">Сохранить и выйти</button><div class="row wizard-footer-actions"><span class="small muted wizard-footnote">Осталось 4 генерации сегодня</span><button class="wizard-manual" type="button" data-action="manual"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5.5 4 4M4 20l4.3-.9L20 7.4a1.4 1.4 0 0 0 0-2L18.6 4a1.4 1.4 0 0 0-2 0L5 15.7 4 20Z"/></svg><span>Написать без ИИ</span></button><button class="primary wizard-next" data-action="wizard-next" disabled>Создать текст с ИИ →</button></div></footer></section></main><script>
+const root=document.querySelector('.window');
+const variant=document.body.dataset.variant;
+let step=1, previous='', inserted='', proposal='', pending='', photos=false, used=0;
+const $=s=>root.querySelector(s), $$=s=>[...root.querySelectorAll(s)];
+const editor=$('.post-text');
+const imageVersions = [];
+const imageRules = [
+  { id: 'simple', text: 'Простая композиция', scope: 'all', look: 'minimal' },
+  { id: 'warm', text: 'Тёплая палитра', scope: 'channel', channel: 0, look: 'warm' },
+  { id: 'cool', text: 'Прохладная палитра', scope: 'channel', channel: 1, look: 'cool' }
+];
+const imageRuleDisabled = new Map();
+let nextImageRule = 0;
+const imageStudio = $('#photo-menu');
+const imageRuleForm = $('#image-rule-form');
+function toggleImageRuleForm(open) {
+  imageRuleForm.hidden = !open;
+  $('[data-action="new-image-rule"]').setAttribute('aria-expanded', String(open));
+  if (open) $('#image-rule-text').focus();
+}
+function visibleImageRules() {
+  return imageRules.filter(rule => rule.scope === 'all' || rule.channel === channel.selectedIndex);
+}
+function renderImageRules() {
+  const disabled = imageRuleDisabled.get(channel.selectedIndex);
+  $('.image-rule-list').replaceChildren(...visibleImageRules().map(rule => {
+    const row = document.createElement('li');
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = !disabled?.has(rule.id);
+    input.dataset.imageRule = rule.id;
+    const text = document.createElement('span');
+    text.className = 'image-rule-text';
+    text.textContent = rule.text;
+    const scope = document.createElement('small');
+    scope.textContent = ruleScopes[rule.scope];
+    text.append(scope);
+    label.append(input, text);
+    row.append(label);
+    if (rule.custom) {
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'quiet small-button';
+      remove.dataset.removeImageRule = rule.id;
+      remove.textContent = 'Удалить';
+      remove.setAttribute('aria-label', 'Удалить правило: ' + rule.text);
+      row.append(remove);
+    }
+    return row;
+  }));
+}
+imageRuleForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const input = $('#image-rule-text');
+  const text = input.value.trim();
+  if (!text) { input.focus(); return; }
+  imageRules.push({ id: 'custom-' + ++nextImageRule, text, scope: $('#image-rule-scope').value,
+    channel: channel.selectedIndex, look: imageLook(text), custom: true });
+  event.target.reset();
+  renderImageRules();
+  toggleImageRuleForm(false);
+  $('[data-action="new-image-rule"]').focus();
+});
+imageStudio.addEventListener('change', event => {
+  const input = event.target;
+  if (!input.dataset.imageRule) return;
+  const index = channel.selectedIndex;
+  const disabled = imageRuleDisabled.get(index) ?? new Set();
+  if (input.checked) disabled.delete(input.dataset.imageRule);
+  else disabled.add(input.dataset.imageRule);
+  imageRuleDisabled.set(index, disabled);
+});
+function openImageStudio(refine = false) {
+  renderImageRules();
+  if (refine) selectedVersion = attachedVersion;
+  if (imageVersions.length) renderImageVersions();
+  if (!imageStudio.open) imageStudio.showModal();
+  if (refine) $('#image-refinement').focus();
+  else $('.image-topic').focus();
+}
+let selectedVersion = 0;
+let attachedVersion = null;
+let uploadedPhotoUrl;
+const postPhotos = () => $$('.mock-photo:not(.image-stage)');
+function imageLook(note) {
+  const choices = [
+    [/светл|белый|белым/i, 'light'],
+    [/темн|тёмн/i, 'dark'],
+    [/тепл|тёпл|золот/i, 'warm'],
+    [/холод|сини|голуб/i, 'cool'],
+    [/минимал|убери лишн/i, 'minimal']
+  ];
+  return choices.find(([pattern]) => pattern.test(note))?.[1];
+}
+function renderImageVersions() {
+  const version = imageVersions[selectedVersion];
+  $('.image-stage').dataset.look = version.look;
+  $('.image-stage').classList.toggle('image-minimal', version.minimal);
+  $('.image-empty').hidden = true;
+  $('[data-action="attach-version"]').disabled = false;
+  const applied = $('.image-applied');
+  applied.hidden = !version.rules.length;
+  applied.querySelector('ul').replaceChildren(...version.rules.map(text => {
+    const item = document.createElement('li');
+    item.textContent = text;
+    return item;
+  }));
+  $('.image-note').textContent = version.parent === null
+    ? 'Исходное описание: ' + version.note
+    : 'Уточнение к варианту ' + (version.parent + 1) + ': ' + version.note;
+  const list = $('.version-list');
+  list.replaceChildren(...imageVersions.map((item, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'small-button version-choice';
+    button.dataset.version = index;
+    button.setAttribute('aria-pressed', String(index === selectedVersion));
+    button.textContent = 'Вариант ' + (index + 1);
+    return button;
+  }));
+  $('.image-workbench').hidden = false;
+}
+function addImageVersion(note, parent = null) {
+  const disabled = imageRuleDisabled.get(channel.selectedIndex);
+  const rules = visibleImageRules().filter(rule => !disabled?.has(rule.id));
+  const ruleLook = [...rules].reverse().find(rule => rule.look && rule.look !== 'minimal')?.look;
+  const requestedLook = imageLook(note);
+  const base = parent === null ? null : imageVersions[parent];
+  const ruleTexts = rules.map(rule => rule.text);
+  const sameRules = base && JSON.stringify(base.rules) === JSON.stringify(ruleTexts);
+  const look = (requestedLook === 'minimal' ? null : requestedLook) ??
+    (sameRules ? base.look : ruleLook) ?? base?.look ?? 'cool';
+  const minimal = requestedLook === 'minimal' || rules.some(rule => rule.look === 'minimal');
+  imageVersions.push({ note, parent, look, minimal, rules: ruleTexts });
+  selectedVersion = imageVersions.length - 1;
+  renderImageVersions();
+}
+$('.image-revision').addEventListener('submit', event => {
+  event.preventDefault();
+  const input = $('#image-refinement');
+  if (!input.value.trim()) { input.focus(); return; }
+  addImageVersion(input.value.trim(), selectedVersion);
+  input.value = '';
+  input.focus();
+});
+function attachImageVersion() {
+  if (uploadedPhotoUrl) URL.revokeObjectURL(uploadedPhotoUrl);
+  uploadedPhotoUrl = undefined;
+  attachedVersion = selectedVersion;
+  photos = true;
+  postPhotos().forEach(photo => {
+    photo.style.backgroundImage = '';
+    photo.style.backgroundSize = '';
+    photo.dataset.look = imageVersions[attachedVersion].look;
+    photo.classList.toggle('image-minimal', imageVersions[attachedVersion].minimal);
+    photo.hidden = false;
+  });
+  $('.image-placeholder').hidden = false;
+  $('.image-name').textContent = 'Прикреплён вариант ' + (attachedVersion + 1);
+  $('[data-action="reopen-image"]').hidden = false;
+  imageStudio.close();
+  $('[data-action="reopen-image"]').focus();
+}
+function toast(message){let el=document.querySelector('.toast');if(!el){el=document.createElement('div');el.className='toast';el.setAttribute('role','status');document.body.append(el)}el.textContent=message;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.remove(),3200)}
+function sync(){const text=editor.value;$$('.preview-text').forEach(el=>el.textContent=text);$$('.count').forEach(el=>el.textContent=text.length.toLocaleString('ru-RU')+' / 4 096');$$('.publish').forEach(el=>el.disabled=!text.trim());const canLearn=Boolean(inserted&&text!==inserted&&text.trim());$('.learn').hidden=!canLearn;$('.editor-bottom').hidden=!canLearn;if(variant==='wizard'){$('.wizard-next').disabled=step===1?!$('.topic').value.trim():!text.trim()}}
+function setText(text){previous=editor.value;editor.value=text;inserted=text;sync();if($('.undo'))$('.undo').hidden=false;}
+function page(n){step=n;$('.wizard-manual').hidden=n!==1;$$('.wizard-page').forEach(el=>el.hidden=Number(el.dataset.page)!==n);$$('.step').forEach(el=>{el.classList.toggle('active',Number(el.dataset.step)===n);el.classList.toggle('done',Number(el.dataset.step)<n)});$('.wizard-next').textContent=n===1?'Создать текст с ИИ →':n===2?'К публикации →':'Запланировать →';$('.wizard-back').textContent=n===1?'Сохранить и выйти':'← Назад';$('.wizard-footnote').textContent=n===1?'Осталось '+Math.max(0,4-used)+' генерации сегодня':n===2?'Предпросмотр и время':'Пост выйдет в выбранное время';sync()}
+function replace(text){if(editor.value.trim()){pending=text;$('.replace-alert').hidden=false;}else{setText(text);if(variant==='studio')$('.proposal').hidden=true;}}
+const toneLabels = { warm: 'Тепло', neutral: 'Нейтрально', lively: 'Бодро' };
+const channelSettings = [
+  { tone: 'warm', emoji: true },
+  { tone: 'neutral', short: true, emoji: false }
+];
+const sharedSettings = { short: false, emoji: true, cta: true };
+const channel = $('.wizard-page .channel-select');
+const overrides = new Map();
+const customRules = [];
+let nextRuleId = 0;
+const ruleScopes = { post: 'Этот пост', channel: 'Канал', all: 'Все каналы' };
+function visibleCustomRules() {
+  return customRules.filter(rule => rule.scope === 'all' || rule.channel === channel.selectedIndex);
+}
+function renderCustomRules() {
+  const list = $('.custom-rules-list');
+  list.replaceChildren(...visibleCustomRules().map(rule => {
+    const row = document.createElement('li');
+    row.className = 'custom-rule-row';
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.dataset.customRule = rule.id;
+    input.checked = !rule.disabledIn.has(channel.selectedIndex);
+    const name = document.createElement('span');
+    name.textContent = rule.text;
+    const scope = document.createElement('small');
+    scope.textContent = ruleScopes[rule.scope];
+    name.append(scope);
+    label.append(input, name);
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'quiet small-button';
+    remove.textContent = 'Удалить';
+    remove.setAttribute('aria-label', 'Удалить правило: ' + rule.text);
+    remove.dataset.removeRule = rule.id;
+    row.append(label, remove);
+    return row;
+  }));
+}
+function toggleCustomForm(open) {
+  $('#custom-rule-form').hidden = !open;
+  $('[data-action="open-custom-rule"]').setAttribute('aria-expanded', String(open));
+  if (open) $('#custom-rule-text').focus();
+}
+$('#custom-rule-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const input = $('#custom-rule-text');
+  const text = input.value.trim();
+  if (!text) {
+    input.focus();
+    return;
+  }
+  const scope = $('.custom-rule-scope').value;
+  customRules.push({ id: String(++nextRuleId), text, scope, channel: channel.selectedIndex, disabledIn: new Set() });
+  event.target.reset();
+  toggleCustomForm(false);
+  $('[data-action="open-custom-rule"]').focus();
+  renderRules();
+});
+let appliedStyle = '';
+let pendingStyle = '';
+let appliedCustom = [];
+let pendingCustom = [];
+function channelDefaults() {
+  return { ...sharedSettings, ...channelSettings[channel.selectedIndex] };
+}
+function renderRules() {
+  const defaults = channelDefaults();
+  const current = { ...defaults, ...overrides.get(channel.selectedIndex) };
+  $$('[name="tone"]').forEach(input => { input.checked = input.value === current.tone; });
+  $$('[data-rule]').forEach(input => {
+    const key = input.dataset.rule;
+    input.checked = current[key];
+    input.closest('label').querySelector('.rule-origin').textContent =
+      current[key] !== defaults[key] ? 'Этот пост' :
+      Object.hasOwn(channelSettings[channel.selectedIndex], key) ? 'Канал' : 'Все каналы';
+  });
+  $('.rules-summary').textContent = toneLabels[current.tone] + ' · ' +
+    $$('[data-rule]:checked').length + ' из 3 правил включено';
+  const customCount = visibleCustomRules().filter(rule => !rule.disabledIn.has(channel.selectedIndex)).length;
+  if (customCount) $('.rules-summary').textContent += ' · Свои правила: ' + customCount;
+  renderCustomRules();
+}
+function showApplied() {
+  $('.applied-rules-summary').textContent = appliedStyle ? '· ' + appliedStyle : '· Текст написан вручную';
+  const box = $('.applied-custom-rules');
+  box.hidden = !appliedCustom.length;
+  box.querySelector('ul').replaceChildren(...appliedCustom.map(text => {
+    const item = document.createElement('li');
+    item.textContent = text;
+    return item;
+  }));
+}
+function generate() {
+  const idea = $('.topic');
+  const source = idea.value.trim();
+  if (!source) {
+    page(1);
+    toast('Сначала опишите идею поста');
+    idea.focus();
+    return;
+  }
+  const tone = $('[name="tone"]:checked').value;
+  const settings = Object.fromEntries($$('[data-rule]').map(input => [input.dataset.rule, input.checked]));
+  const isEvent = /каппинг|дегустац/i.test(source);
+  const titles = isEvent
+    ? { warm: 'В субботу замедляемся', neutral: 'Открытый каппинг в «Зёрна»', lively: 'Три сорта, одна встреча!' }
+    : { warm: 'Хотим поделиться с вами', neutral: 'Новости «Зёрна»', lively: 'Есть что рассказать!' };
+  const title = titles[tone] + (settings.emoji ? ' ☕' : '');
+  const cta = /запись|запис/i.test(source) ? 'Чтобы записаться, напишите нам в личные сообщения.' : 'Поделитесь своим мнением в комментариях.';
+  const detail = isEvent ? 'Разберёмся, как замечать разные вкусы в чашке.' : 'Будем рады обсудить это с вами.';
+  const custom = visibleCustomRules().filter(rule => !rule.disabledIn.has(channel.selectedIndex)).map(rule => rule.text);
+  const draft = [title, source, settings.short ? '' : detail, settings.cta ? cta : ''].filter(Boolean).join('\n\n');
+  const text = custom.some(rule => /(?:без|не используй(?:те)?) восклицательн/iu.test(rule))
+    ? draft.replace(/!+/g, '.')
+    : draft;
+  const style = [toneLabels[tone], settings.short ? 'коротко' : 'с деталями',
+    settings.emoji ? 'с эмодзи' : 'без эмодзи',
+    settings.cta ? 'с действием в конце' : 'без призыва'].join(' · ');
+  used++;
+  page(2);
+  if (editor.value.trim()) {
+    pending = text;
+    pendingStyle = style;
+    pendingCustom = custom;
+    $('.replace-alert').hidden = false;
+  } else {
+    setText(text);
+    appliedStyle = style;
+    appliedCustom = custom;
+    showApplied();
+  }
+}
+root.addEventListener('change', event => {
+  const input = event.target;
+  if (input === channel) {
+    renderRules();
+    return;
+  }
+  if (input.matches('[data-custom-rule]')) {
+    const rule = customRules.find(item => item.id === input.dataset.customRule);
+    if (input.checked) rule.disabledIn.delete(channel.selectedIndex);
+    else rule.disabledIn.add(channel.selectedIndex);
+    const count = visibleCustomRules().filter(item => !item.disabledIn.has(channel.selectedIndex)).length;
+    $('.rules-summary').textContent = $('.rules-summary').textContent.split(' · Свои правила:')[0] +
+      (count ? ' · Свои правила: ' + count : '');
+    return;
+  }
+  if (!input.matches('[data-rule], [name="tone"]')) return;
+  const key = input.dataset.rule ?? 'tone';
+  const index = channel.selectedIndex;
+  const current = { ...overrides.get(index) };
+  current[key] = key === 'tone' ? input.value : input.checked;
+  overrides.set(index, current);
+  renderRules();
+});
+root.addEventListener('input',e=>{if(e.target===editor||e.target.matches('.topic'))sync()});
+root.addEventListener('change',e=>{if(e.target.matches('.channel-select')&&e.target.closest('.rule-sheet')===null){const vk=e.target.value.includes('ВКонтакте');$$('.preview-platform').forEach(el=>el.textContent=vk?'ВКонтакте':'Telegram');$$('.review-channel').forEach(el=>el.textContent=e.target.value.replace('☕ ',''))}if(e.target.type==='file'&&e.target.files[0]){const file=e.target.files[0];if(file.size>5*1024*1024||!['image/jpeg','image/png'].includes(file.type)){toast('Выберите JPEG или PNG до 5 МБ');return}if(uploadedPhotoUrl) URL.revokeObjectURL(uploadedPhotoUrl);uploadedPhotoUrl=URL.createObjectURL(file);photos=true;$$('.image-placeholder').forEach(el=>el.hidden=false);$$('.image-name').forEach(el=>el.textContent=file.name);attachedVersion=null;$('[data-action=reopen-image]').hidden=true;postPhotos().forEach(el=>{el.hidden=false;el.dataset.look='uploaded';el.style.backgroundImage='url('+uploadedPhotoUrl+')';el.style.backgroundSize='contain';el.style.backgroundPosition='center'});e.target.value='';toast('Фото прикреплено в макете')}});
+root.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.removeImageRule){
+  const index = imageRules.findIndex(rule => rule.id === b.dataset.removeImageRule && rule.custom);
+  if (index >= 0) imageRules.splice(index, 1);
+  renderImageRules();
+  $('[data-action="new-image-rule"]').focus();
+  return;
+}if(b.dataset.version !== undefined){
+  selectedVersion = Number(b.dataset.version);
+  renderImageVersions();
+  $('[data-version="' + selectedVersion + '"]').focus();
+  return;
+}if(b.dataset.removeRule){
+  const index = customRules.findIndex(rule => rule.id === b.dataset.removeRule);
+  if (index >= 0) customRules.splice(index, 1);
+  renderRules();
+  $('[data-action="open-custom-rule"]').focus();
+  return;
+}if(b.dataset.topic){$('.topic').value=b.dataset.topic;sync();$('.topic').focus();return}if(b.dataset.format){const start=editor.selectionStart,end=editor.selectionEnd;if(start===end){toast('Выделите фрагмент текста в редакторе');editor.focus();return}const kind=b.dataset.format;const marker=kind==='bold'?'**':kind==='italic'?'_':kind==='quote'?'> ':'';const value=editor.value.slice(start,end);editor.setRangeText(kind==='link'?'['+value+'](https://example.com)':marker+value+(kind==='quote'?'':marker),start,end,'select');sync();return}switch(b.dataset.action){
+case 'toggle-ai':$('.ai-panel').hidden=!$('.ai-panel').hidden;if(!$('.ai-panel').hidden)$('.topic').focus();break;
+case 'generate':generate();break;
+case 'confirm-replace':setText(pending);appliedStyle=pendingStyle;appliedCustom=pendingCustom;showApplied();pending='';$('.replace-alert').hidden=true;break;
+case 'cancel-replace':$('.replace-alert').hidden=true;pending='';break;
+case 'undo':editor.value=previous;inserted='';b.hidden=true;sync();break;
+case 'toggle-preview':{const panel=$('.preview-area');panel.hidden=!panel.hidden;$('.compact-grid').style.gridTemplateColumns=panel.hidden?'1fr':'';b.textContent=panel.hidden?'Показать предпросмотр':'Скрыть предпросмотр';break;}
+case 'upload':$('.upload-input').click();break;
+case 'image-prompt':openImageStudio();break;
+case 'close-image':imageStudio.close();break;
+case 'new-image-rule':toggleImageRuleForm(imageRuleForm.hidden);break;
+case 'generate-image': {
+  const input = $('.image-topic');
+  if (!input.value.trim()) { input.reportValidity(); input.focus(); return; }
+  addImageVersion(input.value.trim());
+  $('#image-refinement').focus();
+  break;
+}
+case 'attach-version':attachImageVersion();break;
+case 'reopen-image':openImageStudio(true);break;
+case 'remove-image':
+  if (uploadedPhotoUrl) URL.revokeObjectURL(uploadedPhotoUrl);
+  uploadedPhotoUrl = undefined;
+  photos=false;
+  attachedVersion=null;
+  $('.image-placeholder').hidden=true;
+  postPhotos().forEach(photo=>photo.hidden=true);
+  break;
+case 'open-custom-rule':toggleCustomForm($('#custom-rule-form').hidden);break;
+case 'reset-rules':overrides.delete(channel.selectedIndex);customRules.forEach(rule => rule.disabledIn.delete(channel.selectedIndex));renderRules();break;
+case 'adjust-rules':page(1);$('#writing-rules').open=true;$('#writing-rules summary').focus();break;
+case 'learn': {
+  const emoji = /\p{Extended_Pictographic}/u;
+  const firstLine = text => text.split('\n')[0];
+  if (emoji.test(firstLine(inserted)) !== emoji.test(firstLine(editor.value))) {
+    $('.rule-input').value = emoji.test(firstLine(editor.value)) ? 'emoji:on' : 'emoji:off';
+  } else {
+    $('.rule-input').value = editor.value.length > inserted.length ? 'short:off' : 'short:on';
+  }
+  $('.rule-sheet').hidden=false;
+  $('.rule-input').focus();
+  break;
+}
+case 'cancel-rule':$('.rule-sheet').hidden=true;break;
+case 'save-rule': {
+  const [key, value] = $('.rule-input').value.split(':');
+  const shared = $('.rule-scope').value === 'all';
+  const destination = shared ? sharedSettings : channelSettings[channel.selectedIndex];
+  destination[key] = value === 'on';
+  if (shared) channelSettings.forEach(config => { delete config[key]; });
+  overrides.forEach(config => { delete config[key]; });
+  renderRules();
+  $('.rule-sheet').hidden = true;
+  inserted = editor.value;
+  sync();
+  toast(shared ? 'Правило запомнили для всех каналов в макете' : 'Правило запомнили для выбранного канала в макете');
+  break;
+}
+case 'date':$('.schedule-sheet').hidden=!$('.schedule-sheet').hidden;$('.schedule-sheet').scrollIntoView({behavior:'smooth',block:'nearest'});break;
+case 'apply-date':{const value=$('.schedule-date').value;if(!value||!$('.schedule-time').value){toast('Выберите дату и время');return}const date=new Date(value+'T12:00:00');$$('.date-toggle').forEach(el=>el.textContent='▦ '+date.toLocaleDateString('ru-RU',{day:'numeric',month:'short'})+', '+$('.schedule-time').value);$('.schedule-sheet').hidden=true;break;}
+case 'save':toast('Демонстрация: черновик сохранён');break;
+case 'publish':toast('Демонстрация: пост запланирован. Ничего не отправлено.');break;
+case 'view-editor':case 'view-preview':{const show=b.dataset.action==='view-preview';$('.studio-editor').hidden=show;$('.studio-preview').hidden=!show;$$('.tabs button').forEach(el=>el.classList.toggle('selected',el===b));break;}
+case 'insert-proposal':replace(proposal);break;
+case 'discard-proposal':$('.proposal').hidden=true;break;
+case 'wizard-next':if(step===1)generate();else if(step===2)page(3);else if(!$('.schedule-date').value||!$('.schedule-time').value)toast('Выберите дату и время');else toast('Демонстрация: пост запланирован. Ничего не отправлено.');break;
+case 'wizard-back':if(step===1)toast('Демонстрация: идея сохранена как черновик');else page(step-1);break;
+case 'manual':page(2);editor.focus();break;
+case 'back-to-text':page(2);break;
+}});
+renderRules();
+sync();
+</script></body></html>

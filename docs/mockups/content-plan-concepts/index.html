@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Три концепции контент-плана · Socstat</title>
+<style>
+:root{--ink:#17211b;--ink2:#3a463d;--muted:#6f7b73;--faint:#9aa49c;--line:#e1e6df;--line2:#eef1ec;--bg:#fff;--accent:#1f6b46;--soft:#f6f8f3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+h1,h2,h3,p{margin:0}
+b{font-weight:600}
+.top{display:flex;align-items:center;justify-content:space-between;padding:18px 40px;border-bottom:1px solid var(--line)}
+.brand{font-size:16px;font-weight:650;letter-spacing:-.03em}
+.brand span{font-weight:400;color:var(--faint);font-size:11px;letter-spacing:.02em;margin-left:10px}
+.top-meta{font-size:11px;color:var(--faint)}
+main{max-width:1240px;margin:0 auto;padding:52px 40px 80px}
+.overline{font-size:9.5px;font-weight:600;letter-spacing:.15em;text-transform:uppercase;color:var(--faint)}
+h1{margin-top:12px;font-size:54px;line-height:1.02;letter-spacing:-.045em;font-weight:600;max-width:760px}
+.lead{margin-top:20px;max-width:680px;font-size:14px;line-height:1.7;color:var(--muted)}
+.principles{display:grid;grid-template-columns:repeat(4,1fr);gap:24px;margin-top:34px;padding-top:22px;border-top:1px solid var(--line)}
+.principles div{font-size:11.5px;line-height:1.6;color:var(--ink2)}
+.principles b{display:block;margin-bottom:5px;font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--faint);font-weight:600}
+.concept{display:grid;grid-template-columns:330px minmax(0,1fr);align-items:start;gap:48px;padding:46px 0;border-top:1px solid var(--line)}
+.concept:first-of-type{border-top:0}
+.c-kicker{display:flex;align-items:center;gap:9px;font-size:9.5px;font-weight:600;letter-spacing:.15em;text-transform:uppercase;color:var(--faint)}
+.c-kicker i{width:18px;height:1px;background:var(--ink);display:inline-block}
+h2{margin-top:10px;font-size:29px;line-height:1.1;letter-spacing:-.03em;font-weight:600}
+.c-text p{margin-top:12px;font-size:12.5px;line-height:1.7;color:var(--muted)}
+.c-text ul{margin:16px 0 0;padding:0;list-style:none}
+.c-text li{position:relative;padding:7px 0 7px 16px;border-top:1px solid var(--line2);font-size:11.5px;color:var(--ink2)}
+.c-text li::before{content:"";position:absolute;left:0;top:14px;width:4px;height:4px;border-radius:50%;background:var(--accent)}
+.c-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:16px}
+.c-tags span{font-size:9.5px;color:var(--muted);border:1px solid var(--line);border-radius:3px;padding:3px 7px}
+.open{display:inline-flex;align-items:center;gap:6px;margin-top:18px;font-size:11.5px;color:var(--accent);border-bottom:1px solid #c6d9cd;padding-bottom:1px}
+.open:hover{border-color:var(--accent)}
+.shot{display:block;border:1px solid var(--line);border-radius:3px;overflow:hidden;background:#fafbf8;line-height:0}
+.shot img{display:block;width:100%;height:auto}
+.shot:hover{border-color:#b9c6bb}
+.compare{margin-top:56px;padding-top:28px;border-top:1px solid var(--line)}
+.compare h2{font-size:22px}
+table{width:100%;border-collapse:collapse;margin-top:20px;font-size:11.5px}
+th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line2);vertical-align:top}
+th{font-size:9px;letter-spacing:.13em;text-transform:uppercase;color:var(--faint);font-weight:600;border-bottom:1px solid var(--line)}
+td:first-child{color:var(--muted);white-space:nowrap}
+td b{font-weight:550}
+.rec{margin-top:44px;display:grid;grid-template-columns:330px minmax(0,1fr);gap:48px;padding:26px 0 0;border-top:1px solid var(--line)}
+.rec h2{font-size:22px;margin-top:0}
+.rec p{font-size:12.5px;line-height:1.75;color:var(--ink2)}
+.rec p+p{margin-top:10px}
+.rec .note{margin-top:14px;font-size:11px;color:var(--faint);line-height:1.6}
+@media(max-width:980px){h1{font-size:38px}main{padding:34px 22px 60px}.concept,.rec{grid-template-columns:1fr;gap:24px}.principles{grid-template-columns:1fr 1fr}}
+</style></head>
+<body>
+<header class="top"><div class="brand">socstat<span>дизайн-макеты</span></div><div class="top-meta">30 ноября 2026 · раздел «Контент-план»</div></header>
+<main>
+  <div class="overline">Раздел «Контент-план» · три направления</div>
+  <h1>Три концепции одного раздела</h1>
+  <p class="lead">Плоский минимализм: белый лист, тонкие линии, крупная типографика и один акцент. Ни теней, ни градиентов, ни цветных плашек. Три разных ответа на вопрос «что здесь главное».</p>
+  <div class="principles">
+    <div><b>Общее</b>Данные и сценарии те же: 3 канала, 16 публикаций, 2 черновика без даты.</div>
+    <div><b>Стиль</b>Inter, чернильный текст, волосяные линии, зелёный только в действиях и статусах.</div>
+    <div><b>Чего нет</b>Теней, скруглений больше 6 px, иконок-украшений и правой колонки с карточками.</div>
+    <div><b>Ориентир</b>Плотность и воздух SMM Planner: сетка как основа, текст вместо коробок.</div>
+  </div>
+<section class="concept">
+  <div class="c-text">
+    <div class="c-kicker"><i></i>Концепция A</div>
+    <h2>«Лист»</h2>
+    <p>Месяц на одном белом листе. Публикация — строка текста с временем, а не плашка. Никаких карточек, колонок и теней: только сетка, даты и тонкие линии.</p>
+    <ul><li>Весь месяц виден сразу, без скролла и правой колонки</li><li>Легко заметить пустые дни и перекос по каналам</li><li>Больше всего похоже на SMM Planner: плотная сетка, цвет только в служебных метках</li></ul>
+    <div class="c-tags"><span>месяц</span><span>полная ширина</span><span>плотно</span></div>
+    <a class="open" href="concept-a-paper.html">Открыть интерактивный макет →</a>
+  </div>
+  <a class="shot" href="concept-a-paper.html" aria-label="Открыть концепцию A"><img src="screens/concept-a-paper.png" alt="Макет концепции A — «Лист»"></a>
+</section>
+<section class="concept">
+  <div class="c-text">
+    <div class="c-kicker"><i></i>Концепция B</div>
+    <h2>«Ритм»</h2>
+    <p>Неделя по каналам: строка — канал, столбец — день. Видно не отдельные посты, а частоту и ритм публикаций; пустой слот можно заполнить в один клик.</p>
+    <ul><li>Сразу видно, какой канал простаивает</li><li>Свободные слоты и плотность недели — часть экрана</li><li>Черновики без даты всегда на виду</li></ul>
+    <div class="c-tags"><span>неделя</span><span>по каналам</span><span>процесс</span></div>
+    <a class="open" href="concept-b-week.html">Открыть интерактивный макет →</a>
+  </div>
+  <a class="shot" href="concept-b-week.html" aria-label="Открыть концепцию B"><img src="screens/concept-b-week.png" alt="Макет концепции B — «Ритм»"></a>
+</section>
+<section class="concept">
+  <div class="c-text">
+    <div class="c-kicker"><i></i>Концепция C</div>
+    <h2>«Поток»</h2>
+    <p>Список публикаций и фокус на одном посте. Слева — очередь по дням, справа — сам пост: текст, канал, правила, действия. Календаря нет вообще.</p>
+    <ul><li>Самый быстрый путь «найти пост и доделать его»</li><li>Текст поста — главный объект, а не ячейка календаря</li><li>Подходит для ежедневной работы, хуже показывает месяц целиком</li></ul>
+    <div class="c-tags"><span>список</span><span>фокус</span><span>ежедневно</span></div>
+    <a class="open" href="concept-c-inbox.html">Открыть интерактивный макет →</a>
+  </div>
+  <a class="shot" href="concept-c-inbox.html" aria-label="Открыть концепцию C"><img src="screens/concept-c-inbox.png" alt="Макет концепции C — «Поток»"></a>
+</section>
+  <section class="compare">
+    <h2>Как выбрать</h2>
+    <table>
+      <thead><tr><th>Критерий</th><th>A · Лист</th><th>B · Ритм</th><th>C · Поток</th></tr></thead>
+      <tbody>
+        <tr><td>Месяц целиком</td><td><b>Сразу виден</b></td><td>Только неделя</td><td>Нет</td></tr>
+        <tr><td>Ритм по каналам</td><td>Читается по цветным меткам</td><td><b>Главное на экране</b></td><td>Только в списке</td></tr>
+        <tr><td>Работа с текстом</td><td>Через редактор</td><td>Через редактор</td><td><b>Встроена в экран</b></td></tr>
+        <tr><td>Черновики без даты</td><td>Только в подписи снизу</td><td>Полоса под сеткой</td><td>Полноценная группа</td></tr>
+        <tr><td>Главный риск</td><td>Мелкий текст в ячейках</td><td>Не видно месяца</td><td>Не видно картины месяца</td></tr>
+      </tbody>
+    </table>
+  </section>
+  <section class="rec">
+    <h2>Рекомендация</h2>
+    <div>
+      <p>Как основа — <b>«Лист»</b>: он ближе всего к ориентиру и лучше всего отвечает на вопрос «что у меня с контентом в этом месяце». Дни без публикаций и провалы по каналам видны без кликов.</p>
+      <p>Панель выбранного поста из <b>«Потока»</b> стоит перенести в «Лист» по клику на публикацию — получится календарь, из которого можно быстро доделать пост, не уходя со страницы.</p>
+      <p class="note">Макеты статичные: данные вымышленные, публикаций и запросов к API нет. Правки в приложение не вносились — только после выбора концепции и согласования.</p>
+    </div>
+  </section>
+</main>
+</body></html>

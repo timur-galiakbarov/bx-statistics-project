@@ -8,3 +8,5 @@
 - @.agents/rules/push-to-master.md — никогда не пушить в `master` без согласия: пуш сразу уходит на прод.
 - @.agents/rules/server-access.md — не заходить на сервер (SSH, `docker exec`) без явного согласия.
 - @.agents/rules/socstat-status.md — на вопросы о состоянии сервиса отвечать по свежей выгрузке аналитики.
+- @.agents/rules/interface-interactions.md — не подсвечивать рамки цветом при наведении и нажатии.
+- @.agents/rules/external-services.md — отдельно согласовывать доступ к внешним сервисам и каждое изменение их настроек.

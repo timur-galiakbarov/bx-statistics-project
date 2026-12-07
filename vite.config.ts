@@ -67,7 +67,13 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': 'http://localhost:4000',
+      '/api': {
+        target: 'http://localhost:4000',
+        // Этот общий модуль импортируется фронтендом: его должен преобразовать Vite.
+        bypass(req) {
+          if (req.url?.split('?')[0] === '/api/src/services/telegramRichText.ts') return req.url;
+        }
+      },
       '/controllers': 'http://localhost:4000'
     }
   }

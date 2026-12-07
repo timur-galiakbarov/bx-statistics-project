@@ -70,11 +70,11 @@ export function GenerationRules({ common, channel, channelId, excluded, onToggle
   ];
 
   return <div className="cp-generation-rules">
-    {groups.map(({ key, label, items }) => items.length > 0 && <div key={key}>
+    {groups.map(({ key, label, items }) => items.length > 0 && <div key={key} className="cp-rule-group">
       <small>{label}</small>
       {items.map(value => <div key={value} className="cp-rule-row">
         <label className="cp-rule-check">
-          <input type="checkbox" checked={!excluded[key].includes(value)} disabled={disabled || saving}
+          <input type="checkbox" role="switch" checked={!excluded[key].includes(value)} disabled={disabled || saving}
             onChange={() => onToggle(key, value)} />
           <span>{value}</span>
         </label>

@@ -65,7 +65,6 @@ function PostTextGenerator({ platform, caption, disabled, text, channel, commonR
   const [open, setOpen] = useState(false);
   const active = useRef(false);
   const [tone, setTone] = useState('Тепло');
-  const [preferences, setPreferences] = useState<string[]>([]);
   const [excluded, setExcluded] = useState<Record<RuleScope, string[]>>({ common: [], channel: [] });
   const [topic, setTopic] = useState('');
   const [postNote, setPostNote] = useState('');
@@ -115,10 +114,10 @@ function PostTextGenerator({ platform, caption, disabled, text, channel, commonR
     try {
       const response = await apiPost<TextQuota & { text: string }>(endpoint, {
         topic, platform, caption, channelId: channel?.id, postNote,
-        tone, preferences, excludeCommonRules: excluded.common, excludeChannelRules: excluded.channel
+        tone, excludeCommonRules: excluded.common, excludeChannelRules: excluded.channel
       });
       if (!active.current) return;
-      const style = [tone, ...preferences];
+      const style = [tone];
       if (text.trim()) setProposal({ text: response.text, caption, style });
       else applyProposal(response.text, style);
       setQuota(response);
@@ -211,12 +210,6 @@ function PostTextGenerator({ platform, caption, disabled, text, channel, commonR
             className="secondary-button" aria-pressed={tone === value} disabled={busy || disabled}
             onClick={() => setTone(value)}>{value}</button>)}
         </fieldset>
-        {['Покороче, только по делу', 'Добавить эмодзи в заголовок', 'Закончить понятным действием'].map(value =>
-          <label className="cp-rule-check" key={value}>
-            <input type="checkbox" checked={preferences.includes(value)} disabled={busy || disabled}
-              onChange={() => setPreferences(current => current.includes(value) ? current.filter(item => item !== value) : [...current, value])} />{value}
-          </label>
-        )}
         <GenerationRules common={commonRules} channel={channel?.writingRules ?? ''} channelId={channel?.id}
           excluded={excluded} disabled={busy || disabled} onSave={onSaveRules}
           onToggle={(scope, value) => setExcluded(current => ({

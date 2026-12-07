@@ -30,7 +30,20 @@ jobs:
           install -m 700 -d ~/.ssh
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan -p "$DEPLOY_PORT" -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
+          for attempt in 1 2 3; do
+            echo "Получение ключа SSH-сервера: попытка $attempt из 3."
+            if ssh-keyscan -T 30 -p "$DEPLOY_PORT" -H "$DEPLOY_HOST" > ~/.ssh/known_hosts.tmp 2>/dev/null && [ -s ~/.ssh/known_hosts.tmp ]; then
+              mv ~/.ssh/known_hosts.tmp ~/.ssh/known_hosts
+              break
+            fi
+            rm -f ~/.ssh/known_hosts.tmp
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::Не удалось получить ключ SSH-сервера за три попытки. Проверьте доступность сервера из GitHub Actions, DEPLOY_HOST, DEPLOY_PORT и правила сетевого доступа. Загрузка приложения не начиналась."
+              exit 1
+            fi
+            echo "Ключ не получен. Повтор через 5 секунд."
+            sleep 5
+          done
 
       - name: Upload application
         run: |

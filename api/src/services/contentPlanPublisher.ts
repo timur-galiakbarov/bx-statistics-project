@@ -1,6 +1,6 @@
 import type { PublishProgress } from './contentPlanProgress.js';
 import { MAX_VK_PHOTOS, postMediaIds } from './contentPlanAttachments.js';
-import { discardMedia, mediaReadUrl } from './contentPlanMedia.js';
+import { createPostThumbnail, discardMedia, mediaReadUrl } from './contentPlanMedia.js';
 import mongoose from 'mongoose';
 import { DomainError } from '../errors/domainError.js';
 import { ContentPlanBotModel } from '../models/ContentPlanBot.js';
@@ -82,6 +82,11 @@ async function sendAndUpdate(post: any): Promise<ContentPlanPostDto> {
 
     if (mediaIds.length > (post.platform === 'vk' ? MAX_VK_PHOTOS : 1) || new Set(mediaIds).size !== mediaIds.length) {
       throw new DomainError('Проверьте количество и порядок фото в посте.', { status: 422, code: 'CONTENT_PLAN_MEDIA_INVALID' });
+    }
+    if (mediaIds[0]) {
+      const thumbnailId = await createPostThumbnail(String(post.userId), mediaIds[0]);
+      await ContentPlanPostModel.updateOne({ _id: post._id, status: 'publishing' }, { $set: { thumbnailId } });
+      post.thumbnailId = thumbnailId;
     }
     if (post.platform === 'vk') {
       const token = await getVkTokenForChannel(channel);

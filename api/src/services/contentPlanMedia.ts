@@ -2,6 +2,7 @@ import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { Schema, model } from 'mongoose';
 import { DomainError } from '../errors/domainError.js';
 import { ContentPlanPostModel } from '../models/ContentPlanPost.js';
+import sharp from 'sharp';
 
 const host = 'storage.yandexcloud.net';
 const maxBytes = 5 * 1024 * 1024;
@@ -13,7 +14,8 @@ const uploads = model('ContentPlanMedia', new Schema({
   type: { type: String, required: true },
   writableUntil: { type: Date, required: true },
   cleanupAt: { type: Date, required: true, index: true },
-  deleting: { type: Boolean, default: false }
+  deleting: { type: Boolean, default: false },
+  thumbnail: { type: Boolean, default: false }
 }));
 
 function settings() {
@@ -34,7 +36,7 @@ function signing() {
   return { ...config, date, scope, credential: config.access + '/' + scope, sign: (value: string) => hmac(key, value).toString('hex') };
 }
 
-function signedUrl(method: 'GET' | 'HEAD' | 'DELETE', key: string) {
+function signedUrl(method: 'GET' | 'HEAD' | 'DELETE' | 'PUT', key: string) {
   const auth = signing();
   const path = '/' + auth.bucket + '/' + key;
   const query = new URLSearchParams({
@@ -72,6 +74,38 @@ export async function createMediaUpload(userId: string, type: unknown) {
 }
 
 export const mediaReadUrl = (id: string) => signedUrl('GET', id);
+
+/** Сохраняет отдельное превью первого кадра до отправки поста в соцсеть. */
+export async function createPostThumbnail(userId: string, sourceId: string): Promise<string> {
+  const source = await uploads.findOne({ _id: sourceId, userId, deleting: false }).lean();
+  if (!source) throw new DomainError('Изображение не найдено. Загрузите его снова.', { status: 404, code: 'MEDIA_NOT_FOUND' });
+  try {
+    const response = await fetch(mediaReadUrl(sourceId), { signal: AbortSignal.timeout(10_000) });
+    if (!response.ok || !response.body) throw new Error('Thumbnail source unavailable');
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for await (const chunk of response.body) {
+      size += chunk.length;
+      if (size > maxBytes) throw new Error('Thumbnail source too large');
+      chunks.push(chunk);
+    }
+    const image = await sharp(Buffer.concat(chunks), { limitInputPixels: 40_000_000 })
+      .rotate().resize({ width: 640, height: 640, fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 75 }).toBuffer();
+    // Каждый запуск пишет новый объект: очистка старого превью не заденет новую загрузку.
+    const id = 'content-plan-thumbnails/' + randomUUID();
+    await uploads.create({ _id: id, userId, type: 'image/webp', thumbnail: true,
+      writableUntil: new Date(), cleanupAt: new Date(Date.now() + day) });
+    const saved = await fetch(signedUrl('PUT', id), { method: 'PUT', body: new Uint8Array(image),
+      headers: { 'Content-Type': 'image/webp' }, signal: AbortSignal.timeout(10_000) });
+    if (!saved.ok) throw new Error('Thumbnail upload failed');
+    return id;
+  } catch {
+    throw new DomainError('Не удалось сохранить миниатюру. Попробуйте опубликовать пост ещё раз.', {
+      status: 503, code: 'MEDIA_THUMBNAIL_FAILED'
+    });
+  }
+}
 
 export async function confirmMedia(userId: string, id: unknown) {
   if (typeof id !== 'string' || !/^content-plan\/[a-f0-9-]{36}$/.test(id)) {
@@ -111,8 +145,9 @@ export async function cleanupMedia() {
   const now = new Date();
   for (const media of await uploads.find({ cleanupAt: { $lte: now } }).sort({ cleanupAt: 1 }).limit(5).lean()) {
     if (!media._id) continue;
-    const post = await ContentPlanPostModel.findOne({ $or: [{ mediaId: media._id }, { mediaIds: media._id }] }).select('status updatedAt').lean();
-    const keep = post && ['draft', 'scheduled', 'publishing'].includes(post.status);
+    const post = await ContentPlanPostModel.findOne(media.thumbnail ? { thumbnailId: media._id }
+      : { $or: [{ mediaId: media._id }, { mediaIds: media._id }] }).select('status updatedAt').lean();
+    const keep = post && (media.thumbnail || ['draft', 'scheduled', 'publishing'].includes(post.status));
     const retry = post?.status === 'failed' && now.getTime() - post.updatedAt.getTime() < 7 * day;
     if ((keep || retry) && !media.deleting) {
       await uploads.updateOne({ _id: media._id, cleanupAt: media.cleanupAt }, { cleanupAt: new Date(now.getTime() + day) });

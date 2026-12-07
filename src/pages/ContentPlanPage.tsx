@@ -42,7 +42,7 @@ function PlatformIcon({ platform }: { platform: 'vk' | 'telegram' }) {
 }
 
 function PostThumbnail({ post }: { post: PlanPost }) {
-  const url = postPhotos(post)[0]?.url;
+  const url = post.thumbnailPreviewUrl ?? postPhotos(post)[0]?.url;
   const [failedUrl, setFailedUrl] = useState<string>();
   if (!url || url === failedUrl) return null;
   return <img className="cp-post-thumbnail" src={url} alt="Превью изображения поста" loading="lazy" onError={() => setFailedUrl(url)} />;
@@ -350,6 +350,7 @@ function PostChannelPicker({ channels, selectedId, disabled, onSelect, onConnect
 }
 
 type PlanPost = {
+  thumbnailPreviewUrl?: string;
   id: string;
   channelId: string;
   platform: 'vk' | 'telegram';

@@ -14,6 +14,7 @@ const schema = new Schema(
     platform: { type: String, enum: ['vk', 'telegram'], required: true },
     mediaId: { type: String },
     mediaIds: { type: [String], default: undefined },
+    thumbnailId: { type: String, index: true },
     telegramHtml: String,
     title: { type: String, default: '' },
     text: { type: String, required: true },

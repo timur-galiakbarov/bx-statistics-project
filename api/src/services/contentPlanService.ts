@@ -37,6 +37,7 @@ export type ContentPlanPostDto = {
   mediaPreviewUrls?: string[];
   telegramHtml?: string;
   mediaPreviewUrl?: string;
+  thumbnailPreviewUrl?: string;
   platform: 'vk' | 'telegram';
   title: string;
   text: string;
@@ -103,6 +104,7 @@ export function toPostDto(doc: any): ContentPlanPostDto {
     text: doc.text,
     telegramHtml: doc.telegramHtml,
     ...(previews.length ? { mediaId: ids[0], mediaPreviewUrl: previews[0], mediaIds: ids, mediaPreviewUrls: previews } : {}),
+    ...(doc.status === 'published' && doc.thumbnailId && mediaEnabled() ? { thumbnailPreviewUrl: mediaReadUrl(doc.thumbnailId) } : {}),
     status: doc.status,
     scheduledAt: doc.scheduledAt ? new Date(doc.scheduledAt).toISOString() : null,
     timeZone: doc.timeZone ?? 'UTC',

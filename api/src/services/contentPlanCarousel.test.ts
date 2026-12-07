@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import mongoose from 'mongoose';
+import sharp from 'sharp';
 import { env } from '../config/env.js';
 import { DomainError } from '../errors/domainError.js';
 import { ContentPlanPostModel } from '../models/ContentPlanPost.js';
@@ -103,12 +104,19 @@ function publishing(t: TestContext, failPhoto = 0, legacy = false, transientFail
   t.mock.method(media(), 'findById', () => ({ lean: async () => ({ writableUntil: new Date(0) }) }));
   t.mock.method(media(), 'updateOne', async () => ({}));
   t.mock.method(media(), 'deleteOne', async () => ({}));
+  t.mock.method(media(), 'findOne', () => ({ lean: async () => ({ userId }) }));
+  t.mock.method(media(), 'create', async () => ({}));
   let current = '';
   const uploaded: string[] = [];
   let wall: URLSearchParams | undefined;
   let wallCalls = 0;
   t.mock.method(globalThis, 'fetch', async (target: any, init: any) => {
     const url = String(target);
+    if (!init?.method && url.includes('storage.yandexcloud.net')) {
+      const png = await sharp({ create: { width: 20, height: 10, channels: 3, background: 'red' } }).png().toBuffer();
+      return new Response(new Uint8Array(png));
+    }
+    if (init?.method === 'PUT') return new Response();
     if (url.endsWith('photos.getWallUploadServer')) return Response.json({ response: { upload_url: 'https://upload.vk.com/photo' } });
     if (url.includes('photos.getWallUploadServer?')) return Response.json({ response: { upload_url: 'https://upload.vk.com/photo' } });
     if (url === process.env.CONTENT_PLAN_VK_PHOTO_RELAY_URL) {
@@ -141,10 +149,22 @@ test('manual VK publication uploads every image in order, requests carousel mode
   const f = publishing(t);
   const result = await publishNow(userId, postId);
   assert.equal(result.status, 'published');
+  assert.ok(result.thumbnailPreviewUrl?.includes('/content-plan-thumbnails/'));
   assert.deepEqual(f.uploaded, [ids[2], ids[0], ids[1]]);
   assert.equal(f.wall?.get('attachments'), 'photo-123_3,photo-123_1,photo-123_2');
   assert.equal(f.wall?.get('primary_attachments_mode'), 'carousel');
   assert.deepEqual(f.erased, f.uploaded);
+});
+
+test('thumbnail storage failure prevents publication and preserves original images', async t => {
+  const f = publishing(t);
+  const fetch = globalThis.fetch;
+  t.mock.method(globalThis, 'fetch', async (target: any, init: any) => init?.method === 'PUT'
+    ? new Response(null, { status: 503 }) : fetch(target, init));
+  await assert.rejects(publishNow(userId, postId), /Не удалось сохранить миниатюру/);
+  assert.equal(f.wallCalls, 0);
+  assert.equal(f.published.mock.calls.length, 0);
+  assert.deepEqual(f.erased, []);
 });
 
 test('a failed image prevents wall.post and preserves every image for a retry', async (t) => {

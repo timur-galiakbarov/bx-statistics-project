@@ -69,9 +69,10 @@ export default defineConfig({
     proxy: {
       '/api': {
         target: 'http://localhost:4000',
-        // Этот общий модуль импортируется фронтендом: его должен преобразовать Vite.
+        // Общие модули импортируются фронтендом: их должен преобразовать Vite.
         bypass(req) {
-          if (req.url?.split('?')[0] === '/api/src/services/telegramRichText.ts') return req.url;
+          const path = req.url?.split('?')[0];
+          if (path === '/api/src/services/telegramRichText.ts' || path === '/api/src/models/contentPlanActivity.ts') return req.url;
         }
       },
       '/controllers': 'http://localhost:4000'

@@ -593,7 +593,6 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
   const trackedPostId = activePublishPostId ?? (viewedPost?.status === 'publishing' ? viewedPost.id : null);
   const [toast, setToast] = useState('');
   const toastTimer = useRef<number | undefined>(undefined);
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const filteredVkGroups = vkGroups.filter(group =>
     `${group.name} ${group.screenName} ${group.id}`.toLocaleLowerCase().includes(vkSearch.trim().toLocaleLowerCase()),
@@ -1220,39 +1219,6 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
     } finally {
       setSaving(false);
     }
-  };
-
-  const applyMarkdown = (kind: 'bold' | 'italic' | 'link' | 'list' | 'quote' | 'code') => {
-    const textarea = textareaRef.current;
-    if (!textarea || !editor || saving) return;
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    const selected = textarea.value.slice(start, end);
-    if (kind === 'list' || kind === 'quote') {
-      const prefix = kind === 'list' ? '- ' : '> ';
-      const lines = (selected || 'текст')
-        .split('\n')
-        .map((line) => prefix + line)
-        .join('\n');
-      textarea.setRangeText(lines, start, end, 'end');
-      textarea.focus();
-      setEditor({ ...editor, text: textarea.value });
-      return;
-    }
-    const [before, after, fallback] =
-      kind === 'bold'
-        ? ['**', '**', 'текст']
-        : kind === 'italic'
-          ? ['_', '_', 'текст']
-          : kind === 'code'
-            ? ['`', '`', 'код']
-            : ['[', '](https://)', 'текст'];
-    const value = selected || fallback;
-    textarea.setRangeText(before + value + after, start, end, 'end');
-    textarea.focus();
-    textarea.selectionStart = start + before.length;
-    textarea.selectionEnd = start + before.length + value.length;
-    setEditor({ ...editor, text: textarea.value });
   };
 
   const backToConnections = () => {
@@ -2383,31 +2349,16 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
                   </div>
                   {!isVkEditor ? <TelegramPostEditor key={editor.postId || 'new'}
                     text={editor.text} html={editor.telegramHtml} disabled={saving}
-                    onChange={(text, telegramHtml) => setEditor((current) => current ? { ...current, text, telegramHtml } : current)} /> : <>
-                    <div className="cp-md-toolbar">
-                      <button disabled={saving} type="button" title="Жирный" onClick={() => applyMarkdown('bold')}>
-                        <b>B</b>
-                      </button>
-                      <button disabled={saving} type="button" title="Курсив" onClick={() => applyMarkdown('italic')}>
-                        <i>I</i>
-                      </button>
-                      <button disabled={saving} type="button" title="Ссылка" onClick={() => applyMarkdown('link')}>
-                        ↗
-                      </button>
-                      <button disabled={saving} type="button" title="Список" onClick={() => applyMarkdown('list')}>
-                        •
-                      </button>
-                    </div>
+                    onChange={(text, telegramHtml) => setEditor((current) => current ? { ...current, text, telegramHtml } : current)} /> : (
                     <textarea
                       disabled={saving}
                       aria-label="Текст поста"
-                      ref={textareaRef}
                       className="cp-md-textarea"
                       value={editor.text}
                       onChange={(event) => setEditor({ ...editor, text: event.target.value, telegramHtml: undefined })}
                       placeholder="Напишите пост…"
                     />
-                  </>}
+                  )}
                   </div>
                   <section className="cp-wizard-photo" aria-label="Фото к посту">
                     {editorPhotos.length > 0 && <h4>Вложения <small>{isVkEditor ? `${editorPhotos.length} / 10` : '1 фото'}</small></h4>}

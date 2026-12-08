@@ -81,7 +81,8 @@ export async function recordVisitHit(options: {
 export function trackActivity(
   req: Request | { userId: string; visitId?: string },
   type: ActivityEventType,
-  details: { platform?: unknown; label?: unknown } = {}
+  details: { platform?: unknown; label?: unknown } = {},
+  active = true
 ) {
   const userId = 'userId' in req ? req.userId : req.user?.id;
   const visitId = 'userId' in req ? req.visitId : parseVisitId(req.header('x-socstat-visit'));
@@ -94,10 +95,12 @@ export function trackActivity(
   const label = typeof details.label === 'string' ? details.label.slice(0, 120) : undefined;
 
   const now = new Date();
+  // Результат отправки — событие сервера, а не новая активность человека.
+  const passive = !active || type === 'content_plan_publish_result';
   void Promise.all([
-    ActivityEventModel.create({ userId, visitId, type, platform, label, createdAt: now }),
-    markUserActive(userId, now),
-    visitId
+    ActivityEventModel.create({ userId, visitId, type, platform, label, passive, createdAt: now }),
+    passive ? undefined : markUserActive(userId, now),
+    !passive && visitId
       ? VisitModel.updateOne({ visitId, userId }, { $inc: { actions: 1 }, $set: { lastSeenAt: now } })
       : undefined
   ]).catch((error) => console.error('Failed to track activity', error));

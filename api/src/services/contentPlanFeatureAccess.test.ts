@@ -1,3 +1,4 @@
+import { ActivityEventModel } from '../models/ActivityEvent.js';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
@@ -14,6 +15,9 @@ import { setFeatureMode, type FeatureKey, type FeatureMode } from './featureFlag
 import { redis } from './redis.js';
 
 test('переключатель изображений защищает API независимо от текста и тарифных ограничений администратора', async (t) => {
+  const tracked: any[] = [];
+  t.mock.method(ActivityEventModel, 'create', async (value: any) => { tracked.push(value); return value; });
+  t.mock.method(UserModel, 'updateOne', async () => ({}));
   const modes = new Map<FeatureKey, FeatureMode>();
   let user = { id: 'user-a', isAdmin: false, enforceAccessRestrictions: false };
   t.mock.method(FeatureFlagModel, 'findOne', ((filter: { key: FeatureKey }) => ({
@@ -72,10 +76,14 @@ test('переключатель изображений защищает API н�
           assert.equal(lookup.mock.calls.length, before, 'Выключение проверяется до тарифных лимитов');
         }
         // Пустой запрос проверяет допуск к генератору без обращения к OpenAI.
+        const eventsBefore = tracked.length;
         const generation = await fetch(base + '/ai/image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
         assert.equal(generation.status, allowed ? 400 : 403);
         assert.equal((await generation.json() as { error: string }).error,
           allowed ? 'CONTENT_PLAN_AI_INVALID_IMAGE_PROMPT' : 'FEATURE_OFF');
+        assert.deepEqual(tracked.slice(eventsBefore).map(event => [event.type, event.label, event.passive]),
+          allowed ? [['content_plan_ai_image', 'start', false], ['content_plan_ai_image', 'error', true]] : [],
+          'Выключенный генератор не создаёт события попыток и не обращается к ИИ');
         assert.equal((await fetch(base + '/ai/text')).status, 200, 'Текст доступен независимо от переключателя изображений');
       }
     }

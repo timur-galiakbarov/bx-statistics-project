@@ -1,3 +1,4 @@
+import { trackActivity } from './activityTracking.js';
 import type { PublishProgress } from './contentPlanProgress.js';
 import { MAX_VK_PHOTOS, postMediaIds } from './contentPlanAttachments.js';
 import { createPostThumbnail, discardMedia, mediaReadUrl } from './contentPlanMedia.js';
@@ -160,6 +161,22 @@ async function sendAndUpdate(post: any): Promise<ContentPlanPostDto> {
   }
 }
 
+/** Результат пишется один раз после захвата поста. Неудачный захват не является новой отправкой. */
+async function publishClaimedPost(post: any, mode: 'manual' | 'auto') {
+  try {
+    const result = await sendAndUpdate(post);
+    trackActivity({ userId: String(post.userId) }, 'content_plan_publish_result', { platform: post.platform, label: `${mode}_success` });
+    return result;
+  } catch (error) {
+    const code = (error as { code?: string } | null)?.code;
+    const retryable = code === 'TELEGRAM_RATE_LIMITED' || code === 'VK_RATE_LIMITED';
+    if (mode === 'manual' || !retryable || post.attempts >= MAX_AUTO_ATTEMPTS) {
+      trackActivity({ userId: String(post.userId) }, 'content_plan_publish_result', { platform: post.platform, label: `${mode}_error` });
+    }
+    throw error;
+  }
+}
+
 /** Ручная публикация: разрешена для черновика, запланированного и упавшего поста. */
 export async function publishNow(userId: string, postId: string): Promise<ContentPlanPostDto> {
   if (!mongoose.isValidObjectId(postId)) {
@@ -177,7 +194,7 @@ export async function publishNow(userId: string, postId: string): Promise<Conten
     }
     throw new DomainError('Пост уже публикуется или опубликован.', { status: 409, code: 'CONTENT_PLAN_POST_LOCKED' });
   }
-  return sendAndUpdate(post);
+  return publishClaimedPost(post, 'manual');
 }
 
 /** Вызывается планировщиком: атомарно забирает созревший пост и отправляет. */
@@ -195,5 +212,5 @@ export async function publishDuePost(postId: string): Promise<ContentPlanPostDto
     { new: true }
   );
   if (!post) return null;
-  return sendAndUpdate(post);
+  return publishClaimedPost(post, 'auto');
 }

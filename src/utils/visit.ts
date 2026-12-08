@@ -1,3 +1,4 @@
+import { contentPlanUiLabels } from '../../api/src/models/contentPlanActivity';
 import { apiPost } from '../api/client';
 import { getVisitId } from './visitId';
 
@@ -59,4 +60,10 @@ export function startVisitHeartbeat() {
     window.clearInterval(interval);
     interactionEvents.forEach((name) => window.removeEventListener(name, markInteraction));
   };
+}
+
+export function trackContentPlanEvent<T extends keyof typeof contentPlanUiLabels>(
+  event: T, label: typeof contentPlanUiLabels[T][number]
+) {
+  apiPost('/api/account/ui-event', { event, label }).catch(() => undefined);
 }

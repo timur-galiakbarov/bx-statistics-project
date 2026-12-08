@@ -1,3 +1,4 @@
+import { trackContentPlanEvent } from '../../utils/visit';
 import { Sparkles, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ApiError, apiGet, apiPost } from '../../api/client';
@@ -25,6 +26,7 @@ export function PostImageGenerator({ disabled, hasPhoto, channelId, commonRules,
   onAttach: (image: StagedImage) => void;
 }) {
   const id = useId();
+  const limitTracked = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [prompt, setPrompt] = useState('');
@@ -53,7 +55,12 @@ export function PostImageGenerator({ disabled, hasPhoto, channelId, commonRules,
   async function refreshQuota() {
     setChecking(true);
     try {
-      setQuota(await apiGet<ImageQuota>(endpoint));
+      const result = await apiGet<ImageQuota>(endpoint);
+      setQuota(result);
+      if (result.remaining === 0 && !limitTracked.current) {
+        limitTracked.current = true;
+        trackContentPlanEvent('content_plan_ai_image', 'blocked');
+      }
     } catch (reason) {
       setQuota(undefined);
       setError(reason instanceof ApiError ? reason.message : 'Не удалось проверить лимит.');
@@ -121,6 +128,7 @@ export function PostImageGenerator({ disabled, hasPhoto, channelId, commonRules,
         ? await apiPost<StagedImage>('/api/content-plan/media/confirm', { id: version.staged.id })
         : await stage(selected, version);
       onAttach(media);
+      trackContentPlanEvent('content_plan_ai_insert', 'image');
       dialog.current?.close();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Не удалось прикрепить фото.');
@@ -134,6 +142,7 @@ export function PostImageGenerator({ disabled, hasPhoto, channelId, commonRules,
       aria-haspopup="dialog" onClick={() => {
         setError('');
         setConfirmReplace(false);
+        limitTracked.current = false;
         dialog.current?.showModal();
         void refreshQuota();
       }}><Sparkles size={16} aria-hidden="true" /> {versions.length ? 'Варианты и уточнения' : 'Создать с ИИ'}</button>

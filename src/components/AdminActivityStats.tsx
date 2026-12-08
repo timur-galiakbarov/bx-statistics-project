@@ -1,3 +1,5 @@
+import { AdminContentPlanStats } from './AdminContentPlanStats';
+import { contentPlanActionLabels } from '../../api/src/models/contentPlanActivity';
 import { Download, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -29,6 +31,7 @@ const chartSeries: Record<ChartMode, Array<{ key: string; name: string; color: s
 };
 
 export const actionLabels: Record<string, string> = {
+  ...contentPlanActionLabels,
   login: 'Вход через VK',
   registration: 'Регистрация',
   source_search: 'Искал источник',
@@ -68,6 +71,7 @@ export const pageLabels: Record<string, string> = {
   '/placements': 'Подбор площадок',
   '/ad-check': 'Проверка канала',
   '/content': 'Контент',
+  '/content-plan': 'Контент-план',
   '/account': 'Профиль и оплата',
   '/admin': 'Админка'
 };
@@ -835,6 +839,7 @@ export function AdminActivityStats() {
           )}
         </div>
 
+        {stats.contentPlan && <AdminContentPlanStats stats={stats.contentPlan} days={stats.days} />}
         <PushStatsPanel days={stats.days} />
         <VkReportStatsPanel days={stats.days} />
         <PlacementStatsPanel days={stats.days} />

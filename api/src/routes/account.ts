@@ -1,3 +1,4 @@
+import { contentPlanUiLabels } from '../models/contentPlanActivity.js';
 import { Router, type Request } from 'express';
 import { getServerMetrics } from '../services/serverMetrics.js';
 import { isValidObjectId } from 'mongoose';
@@ -227,7 +228,8 @@ accountRouter.post('/activity', requireUser, async (req, res, next) => {
 });
 
 // События интерфейса, которые не порождают серверного запроса. Метки — из закрытого списка.
-const uiEventLabels: Partial<Record<ActivityEventType, string[]>> = {
+const uiEventLabels: Partial<Record<ActivityEventType, readonly string[]>> = {
+  ...contentPlanUiLabels,
   competitors_widget: ['open', 'add', 'other', 'expand', 'teaser'],
   preview_unlock: ['banner', 'kpi', 'chart', 'insights', 'posts', 'section', 'period', 'refresh', 'compare', 'posts_page'],
   access_lock: ['youtube', 'telegram'],
@@ -253,7 +255,8 @@ accountRouter.post('/ui-event', requireUser, async (req, res, next) => {
         await ActivityEventModel.create({ userId: req.user!.id, type: event, label });
       }
     } else {
-      trackActivity(req, event as ActivityEventType, { label });
+      const passive = (event === 'content_plan_ai_text' || event === 'content_plan_ai_image') && label === 'blocked';
+      trackActivity(req, event as ActivityEventType, { label }, !passive);
     }
     res.json({ success: true });
   } catch (error) {

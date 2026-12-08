@@ -1,3 +1,4 @@
+import { trackContentPlanEvent } from '../utils/visit';
 import { PostPhotoOrder } from '../components/contentPlan/PostPhotoOrder';
 import { uploadPostMedia } from '../utils/uploadPostMedia';
 import { publishingProgressView, type PublishingProgressResult } from '../utils/contentPlanProgress';
@@ -64,6 +65,7 @@ function PostTextGenerator({ platform, caption, disabled, text, channel, commonR
   const id = useId();
   const [open, setOpen] = useState(false);
   const active = useRef(false);
+  const limitTracked = useRef(false);
   const [tone, setTone] = useState('Тепло');
   const [excluded, setExcluded] = useState<Record<RuleScope, string[]>>({ common: [], channel: [] });
   const [topic, setTopic] = useState('');
@@ -91,13 +93,18 @@ function PostTextGenerator({ platform, caption, disabled, text, channel, commonR
     return () => { active.current = false; };
   }, []);
   useEffect(() => {
-    if (open) void refreshQuota();
+    if (open) { limitTracked.current = false; void refreshQuota(); }
   }, [open]);
 
   async function refreshQuota() {
     setChecking(true);
     try {
-      setQuota(await apiGet<TextQuota>(endpoint));
+      const result = await apiGet<TextQuota>(endpoint);
+      setQuota(result);
+      if (result.remaining === 0 && !limitTracked.current) {
+        limitTracked.current = true;
+        trackContentPlanEvent('content_plan_ai_text', 'blocked');
+      }
     } catch (reason) {
       setQuota(undefined);
       setError(reason instanceof ApiError ? reason.message : 'Не удалось проверить лимит.');
@@ -137,6 +144,7 @@ function PostTextGenerator({ platform, caption, disabled, text, channel, commonR
     setProposal(undefined);
     setConfirmReplace(false);
     onInsert(value);
+    trackContentPlanEvent('content_plan_ai_insert', 'text');
     setOpen(false);
   }
 
@@ -511,6 +519,7 @@ const STATUS_LABELS: Record<PlanPost['status'], string> = {
 };
 
 export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boolean; userId: string }) {
+  const viewTracked = useRef(false);
   const [meta, setMeta] = useState<Meta | null>(null);
   const [error, setError] = useState('');
   const [month, setMonth] = useState(() => startOfMonth(new Date()));
@@ -686,6 +695,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
           ? withPostPhotos(current, postPhotos(current).map((item) => item.id === photo.id ? { ...item, url: previewUrl } : item)) : current);
       }).catch(() => setEditorError('Не удалось открыть фото. Попробуйте загрузить его заново.'));
     }
+    trackContentPlanEvent('content_plan_editor', backup && backup.postId === value.postId ? 'resume' : value.postId ? 'edit' : 'new');
     editorBaseline.current = JSON.stringify(value);
     setEditor(value);
     setPreviewOpen(false);
@@ -699,9 +709,18 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
   };
 
   useEffect(() => {
+    let current = true;
     apiGet<Meta>('/api/content-plan')
-      .then(setMeta)
+      .then((data) => {
+        if (!current) return;
+        setMeta(data);
+        if (!viewTracked.current) {
+          viewTracked.current = true;
+          trackContentPlanEvent('content_plan_view', 'open');
+        }
+      })
       .catch((reason) => {
+        if (!current) return;
         setError(
           reason instanceof ApiError && reason.status === 403
             ? 'Раздел пока недоступен. Включите его в «Админке → Настройки → Фичи».'
@@ -710,6 +729,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
               : 'Не удалось загрузить контент-план.',
         );
       });
+    return () => { current = false; };
   }, []);
 
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
@@ -970,6 +990,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
       setViewedPostError('');
       setPublishProgress(null);
       setProgressUnavailable(false);
+      trackContentPlanEvent('content_plan_editor', 'published');
       setViewedPostId(post.id);
       return;
     }
@@ -1000,6 +1021,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
           setEditorError('Не удалось сохранить текст на устройстве. Подключите канал и сохраните черновик на сервере.');
           return;
         }
+        trackContentPlanEvent('content_plan_post_save', 'local_draft');
         setEditor(null);
         showToast('Черновик сохранён на этом устройстве. Подключите канал для публикации.');
       } else setEditorError('Выберите канал с доступом к публикации. Подключения доступны в разделе «Каналы».');
@@ -1173,7 +1195,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
     if (!editor || saving) return;
     if (!editor.postId) {
       if (!window.confirm('Удалить незавершённый пост с этого устройства?')) return;
-      persistDraft(null);
+      if (persistDraft(null)) trackContentPlanEvent('content_plan_post_delete', 'local_draft');
       setEditor(null);
       return;
     }
@@ -1520,7 +1542,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
               <ShieldCheck size={13} /> Только для админов
             </span>
           )}
-          <button className="secondary-button" type="button" onClick={() => setChannelsOpen(true)}>
+          <button className="secondary-button" type="button" onClick={() => { trackContentPlanEvent('content_plan_channels', 'open'); setChannelsOpen(true); }}>
             <Settings2 size={16} /> Каналы <span className="cp-count">{meta.channels.length}</span>
           </button>
           <button className="primary-button" type="button" onClick={() => openNew(todayKey)}>
@@ -1543,7 +1565,9 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
             type="button"
             aria-label="Удалить незавершённый пост"
             onClick={() => {
-              if (window.confirm('Удалить незавершённый пост с этого устройства?')) persistDraft(null);
+              if (window.confirm('Удалить незавершённый пост с этого устройства?') && persistDraft(null)) {
+                trackContentPlanEvent('content_plan_post_delete', 'local_draft');
+              }
             }}
           >
             <Trash2 size={16} />
@@ -1570,6 +1594,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
               className="secondary-button"
               type="button"
               onClick={() => {
+                if (view !== 'list') trackContentPlanEvent('content_plan_view_mode', 'list');
                 setView('list');
                 setStatusFilter('failed');
                 setSearch('');
@@ -1579,7 +1604,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
             </button>
           )}
           {brokenChannels.length > 0 && (
-            <button className="secondary-button" type="button" onClick={() => setChannelsOpen(true)}>
+            <button className="secondary-button" type="button" onClick={() => { trackContentPlanEvent('content_plan_channels', 'open'); setChannelsOpen(true); }}>
               Проверить каналы
             </button>
           )}
@@ -1593,6 +1618,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
             aria-pressed={view === 'calendar'}
             className={view === 'calendar' ? 'active' : ''}
             onClick={() => {
+              if (view !== 'calendar') trackContentPlanEvent('content_plan_view_mode', 'calendar');
               setView('calendar');
               setStatusFilter('all');
               setSearch('');
@@ -1605,6 +1631,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
             aria-pressed={view === 'list'}
             className={view === 'list' ? 'active' : ''}
             onClick={() => {
+              if (view !== 'list') trackContentPlanEvent('content_plan_view_mode', 'list');
               setView('list');
               setStatusFilter('all');
             }}
@@ -1616,6 +1643,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
             aria-pressed={view === 'drafts'}
             className={view === 'drafts' ? 'active' : ''}
             onClick={() => {
+              if (view !== 'drafts') trackContentPlanEvent('content_plan_view_mode', 'drafts');
               setView('drafts');
               setStatusFilter('all');
             }}
@@ -1704,7 +1732,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
             <strong>Подключите канал для первой публикации</strong>
             <p>Выберите Telegram или ВКонтакте. Написать черновик можно уже сейчас.</p>
           </div>
-          <button className="secondary-button" type="button" onClick={() => setChannelsOpen(true)}>
+          <button className="secondary-button" type="button" onClick={() => { trackContentPlanEvent('content_plan_channels', 'open'); setChannelsOpen(true); }}>
             Выбрать площадку
           </button>
         </div>
@@ -2320,7 +2348,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
                   <div className="cp-editor-note">
                     <AlertCircle size={16} aria-hidden="true" />
                     <span>У выбранной площадки нет доступа к публикации.</span>
-                    <button type="button" className="cp-bot-action" disabled={saving} onClick={() => setChannelsOpen(true)}>
+                    <button type="button" className="cp-bot-action" disabled={saving} onClick={() => { trackContentPlanEvent('content_plan_channels', 'open'); setChannelsOpen(true); }}>
                       Исправить доступ
                     </button>
                   </div>

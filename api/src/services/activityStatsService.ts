@@ -1,3 +1,5 @@
+import { contentPlanEventTypes, type ContentPlanStats } from '../models/contentPlanActivity.js';
+import { summarizeContentPlanActivity } from './contentPlanActivityStats.js';
 import { Types } from 'mongoose';
 import { ActivityEventModel, type ActivityEventType } from '../models/ActivityEvent.js';
 import { PaymentModel } from '../models/Payment.js';
@@ -59,6 +61,7 @@ export type AdminActivityFeedItem = {
 };
 
 export type AdminActivityStats = {
+  contentPlan: ContentPlanStats;
   days: number;
   trackingSince: string | null;
   vkManagement: { total: number; managers: number; nonManagers: number; unknown: number; managerShare: number | null };
@@ -344,9 +347,9 @@ export async function getAdminUserActivity(
       .limit(USER_ACTIVITY_EVENT_LIMIT)
       .select({ userId: 1, type: 1, platform: 1, label: 1, createdAt: 1 })
       .lean<EventRow[]>(),
-    ActivityEventModel.countDocuments({ userId: userObjectId, type: noDayPlanOffer, createdAt: { $gte: periodStart } }),
+    ActivityEventModel.countDocuments({ userId: userObjectId, passive: { $ne: true }, type: noDayPlanOffer, createdAt: { $gte: periodStart } }),
     ActivityEventModel.aggregate<{ count: number; lastActionAt: Date | null }>([
-      { $match: { userId: userObjectId, type: noDayPlanOffer } },
+      { $match: { userId: userObjectId, passive: { $ne: true }, type: noDayPlanOffer } },
       { $group: { _id: null, count: { $sum: 1 }, lastActionAt: { $max: '$createdAt' } } }
     ]),
     PaymentModel.find({ userId: userObjectId })
@@ -447,11 +450,11 @@ export async function getAdminActivityStats(requestedDays: unknown, now = new Da
   const adminIds = await UserModel.distinct('_id', { isAdmin: true }) as Types.ObjectId[];
   const notAdmin = { $nin: adminIds };
 
-  const [visits, events, activeUsers, registrations, groups, payments, firstVisit, feed] = await Promise.all([
+  const [visits, events, activeUsers, registrations, groups, payments, firstVisit, feed, contentPlanEvents] = await Promise.all([
     VisitModel.find({ startedAt: { $gte: windowStart }, userId: notAdmin })
       .select({ userId: 1, startedAt: 1, lastSeenAt: 1, pageViews: 1, actions: 1, entryPath: 1, paths: 1, device: 1 })
       .lean<VisitRow[]>(),
-    ActivityEventModel.find({ createdAt: { $gte: windowStart }, userId: notAdmin, type: { $ne: 'day_plan_offer_shown' } })
+    ActivityEventModel.find({ createdAt: { $gte: windowStart }, userId: notAdmin, passive: { $ne: true }, type: { $ne: 'day_plan_offer_shown' } })
       .select({ userId: 1, type: 1, platform: 1, createdAt: 1 })
       .lean<EventRow[]>(),
     UserModel.find({ isAdmin: { $ne: true }, lastActivityAt: { $gte: windowStart } })
@@ -480,7 +483,9 @@ export async function getAdminActivityStats(requestedDays: unknown, now = new Da
       .select({ userId: 1, amount: 1, paidAt: 1 })
       .lean<Array<{ userId: Types.ObjectId; amount: number; paidAt: Date }>>(),
     VisitModel.findOne().sort({ startedAt: 1 }).select({ startedAt: 1 }).lean<{ startedAt: Date }>(),
-    getAdminActivityFeed(undefined, adminIds, STATS_FEED_LIMIT)
+    getAdminActivityFeed(undefined, adminIds, STATS_FEED_LIMIT),
+    ActivityEventModel.find({ createdAt: { $gte: rangeStart, $lt: tomorrowStart }, userId: notAdmin, type: { $in: contentPlanEventTypes } })
+      .select({ userId: 1, type: 1, platform: 1, label: 1, createdAt: 1 }).lean<EventRow[]>()
   ]);
 
   // Дни активности по пользователям: визиты, действия, регистрация и «последняя активность»
@@ -694,6 +699,7 @@ export async function getAdminActivityStats(requestedDays: unknown, now = new Da
 
   return {
     days,
+    contentPlan: summarizeContentPlanActivity(contentPlanEvents),
     vkManagement,
     trackingSince: firstVisit?.startedAt.toISOString() ?? null,
     periods,

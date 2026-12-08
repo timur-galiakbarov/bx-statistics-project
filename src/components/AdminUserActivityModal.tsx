@@ -2,7 +2,7 @@ import { RefreshCw, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { apiGet } from '../api/client';
 import type { AdminUserActivity } from '../api/types';
-import { formatActivityDuration } from '../utils/activityFormat';
+import { formatActivityDuration, formatActivityLabel } from '../utils/activityFormat';
 import { actionLabels, pageLabels, platformLabels } from './AdminActivityStats';
 
 const periodOptions = [7, 30, 90] as const;
@@ -195,7 +195,7 @@ export function AdminUserActivityModal({ userId, fallbackName, onClose }: Props)
                         <time dateTime={event.at}>{formatDateTime(event.at)}</time>
                         <strong>{actionLabels[event.type] ?? event.type}</strong>
                         {event.platform && <small>{platformLabels[event.platform] ?? event.platform}</small>}
-                        {event.label && <small>{event.label}</small>}
+                        {event.label && <small>{formatActivityLabel(event.type, event.label)}</small>}
                       </li>
                     ))}
                   </ul>

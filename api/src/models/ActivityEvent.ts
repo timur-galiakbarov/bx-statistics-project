@@ -1,6 +1,8 @@
 import { Schema, model } from 'mongoose';
+import { contentPlanEventTypes } from './contentPlanActivity.js';
 
 export const activityEventTypes = [
+  ...contentPlanEventTypes,
   'login',
   'source_search',
   'group_added',
@@ -55,6 +57,8 @@ const activityEventSchema = new Schema(
     type: { type: String, enum: activityEventTypes, required: true },
     platform: { type: String },
     label: { type: String },
+    // Серверный результат операции: не считается действием человека.
+    passive: { type: Boolean },
     createdAt: { type: Date, default: Date.now }
   },
   { versionKey: false }

@@ -1,3 +1,4 @@
+import { formatActivityLabel } from '../utils/activityFormat';
 import { ChevronDown, RefreshCw, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { apiGet } from '../api/client';
@@ -30,7 +31,7 @@ function groupFeed(feed: AdminActivityFeedItem[]) {
 
 function details(group: FeedGroup) {
   const { first, items } = group;
-  const labels = [...new Set(items.map((item) => item.label).filter(Boolean))];
+  const labels = [...new Set(items.map((item) => item.label ? formatActivityLabel(item.type, item.label) : undefined).filter(Boolean))];
   return [
     first.platform ? platformLabels[first.platform] ?? first.platform : null,
     labels.length > 3 ? `${labels.slice(0, 3).join(', ')}…` : labels.join(', '),

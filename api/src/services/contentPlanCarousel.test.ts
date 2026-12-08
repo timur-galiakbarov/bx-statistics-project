@@ -1,3 +1,4 @@
+import { ActivityEventModel } from '../models/ActivityEvent.js';
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import mongoose from 'mongoose';
@@ -89,6 +90,7 @@ test('editing can reorder and remove all photos without leaving a stale legacy a
 
 function publishing(t: TestContext, failPhoto = 0, legacy = false, transientFailures = 0) {
   settings(t);
+  const activity = t.mock.method(ActivityEventModel, 'create', async () => ({}));
   const post: any = { _id: postId, channelId, userId, platform: 'vk', status: 'publishing', text: 'Порядок',
     ...(legacy ? { mediaId: ids[0] } : { mediaId: ids[2], mediaIds: [ids[2], ids[0], ids[1]] }) };
   t.mock.method(console, 'error', () => undefined);
@@ -142,7 +144,7 @@ function publishing(t: TestContext, failPhoto = 0, legacy = false, transientFail
     }
     throw new Error('Unexpected request');
   });
-  return { uploaded, erased, fail, published, get wall() { return wall; }, get wallCalls() { return wallCalls; } };
+  return { uploaded, erased, fail, published, activity, get wall() { return wall; }, get wallCalls() { return wallCalls; } };
 }
 
 test('manual VK publication uploads every image in order, requests carousel mode and cleans all images', async (t) => {
@@ -154,6 +156,7 @@ test('manual VK publication uploads every image in order, requests carousel mode
   assert.equal(f.wall?.get('attachments'), 'photo-123_3,photo-123_1,photo-123_2');
   assert.equal(f.wall?.get('primary_attachments_mode'), 'carousel');
   assert.deepEqual(f.erased, f.uploaded);
+  assert.deepEqual(f.activity.mock.calls.map(call => (call.arguments[0] as any).label), ['manual_success']);
 });
 
 test('thumbnail storage failure prevents publication and preserves original images', async t => {
@@ -181,6 +184,7 @@ test('scheduled single-photo legacy publication remains supported without carous
   await publishDuePost(postId);
   assert.equal(f.wall?.get('attachments'), 'photo-123_1');
   assert.equal(f.wall?.get('primary_attachments_mode'), null);
+  assert.deepEqual(f.activity.mock.calls.map(call => (call.arguments[0] as any).label), ['auto_success']);
 });
 
 test('cleanup retains all carousel images while a post is scheduled', async (t) => {
@@ -206,6 +210,7 @@ test('temporary failure retries only the current frame and publishes once after 
   assert.deepEqual(waits, [2000, 5000]);
   assert.deepEqual(f.uploaded, [ids[2], ids[0], ids[0], ids[0], ids[1]]);
   assert.equal(f.wallCalls, 1);
+  assert.deepEqual(f.activity.mock.calls.map(call => (call.arguments[0] as any).label), ['manual_success']);
   assert.equal(f.wall?.get('attachments'), 'photo-123_3,photo-123_1,photo-123_2');
   const snapshots = f.fail.mock.calls.map(call => (call.arguments[1] as any).$set.publishProgress).filter(Boolean);
   assert.ok(snapshots.some(p => p.phase === 'retrying' && p.current === 2 && p.completed === 1 && p.attempt === 2));

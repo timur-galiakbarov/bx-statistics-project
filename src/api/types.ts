@@ -1,3 +1,4 @@
+import type { ContentPlanStats } from '../../api/src/models/contentPlanActivity';
 export type User = {
   id?: string;
   vkId?: string;
@@ -651,6 +652,7 @@ export type AdminActivityFeedItem = {
 };
 
 export type AdminActivityStats = {
+  contentPlan: ContentPlanStats;
   days: number;
   trackingSince: string | null;
   vkManagement: { total: number; managers: number; nonManagers: number; unknown: number; managerShare: number | null };

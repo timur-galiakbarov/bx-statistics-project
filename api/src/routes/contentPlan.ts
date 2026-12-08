@@ -1,3 +1,5 @@
+import { trackActivity } from '../services/activityTracking.js';
+import { trackContentPlanOperation } from '../services/contentPlanActivity.js';
 import { getPostPublishProgress } from '../services/contentPlanProgress.js';
 import { generateContentPlanImage } from '../services/contentPlanImageGeneration.js';
 import { generateContentPlanText, getContentPlanTextAvailability, suggestContentPlanWritingRule } from '../services/contentPlanTextGeneration.js';
@@ -52,7 +54,7 @@ contentPlanRouter.get('/ai/text', async (req, res, next) => {
 
 contentPlanRouter.post('/ai/text', async (req, res, next) => {
   try {
-    res.json({ success: true, data: await generateContentPlanText(req.user!.id, req.body) });
+    res.json({ success: true, data: await trackContentPlanOperation(req, 'content_plan_ai_text', () => generateContentPlanText(req.user!.id, req.body)) });
   } catch (error) {
     next(error);
   }
@@ -109,7 +111,7 @@ contentPlanRouter.get('/ai/image', async (req, res, next) => {
 contentPlanRouter.post('/ai/image', async (req, res, next) => {
   try {
     res.set('Cache-Control', 'no-store');
-    res.json({ success: true, data: await generateContentPlanImage(req.user!.id, req.body) });
+    res.json({ success: true, data: await trackContentPlanOperation(req, 'content_plan_ai_image', () => generateContentPlanImage(req.user!.id, req.body), { refinement: Boolean(req.body?.sourceMediaId) }) });
   } catch (error) {
     next(error);
   }
@@ -133,7 +135,7 @@ contentPlanRouter.post('/media/confirm', async (req, res, next) => {
 
 contentPlanRouter.post('/bot/telegram', async (req, res, next) => {
   try {
-    res.json({ success: true, data: await connectBot(req.user!.id, req.body?.token) });
+    res.json({ success: true, data: await trackContentPlanOperation(req, 'content_plan_connection', () => connectBot(req.user!.id, req.body?.token), { platform: 'telegram', prefix: 'bot' }) });
   } catch (error) {
     next(error);
   }
@@ -142,6 +144,7 @@ contentPlanRouter.post('/bot/telegram', async (req, res, next) => {
 contentPlanRouter.delete('/bot/telegram', async (req, res, next) => {
   try {
     await disconnectBot(req.user!.id);
+    trackActivity(req, 'content_plan_connection', { platform: 'telegram', label: 'bot_disconnect' });
     res.json({ success: true });
   } catch (error) {
     next(error);
@@ -158,7 +161,7 @@ contentPlanRouter.get('/vk/groups', async (req, res, next) => {
 
 contentPlanRouter.post('/channels/vk', async (req, res, next) => {
   try {
-    const channel = await connectVkGroup(req.user!.id, req.body?.groupId, req.body?.token);
+    const channel = await trackContentPlanOperation(req, 'content_plan_connection', () => connectVkGroup(req.user!.id, req.body?.groupId, req.body?.token), { platform: 'vk', prefix: 'channel' });
     const { writingRules, imageRules } = await getOwnedChannel(req.user!.id, channel.id);
     res.json({ success: true, data: { ...channel, writingRules: writingRules ?? '', imageRules: imageRules ?? '' } });
   } catch (error) {
@@ -177,7 +180,7 @@ contentPlanRouter.get('/channels', async (req, res, next) => {
 contentPlanRouter.post('/channels/telegram', async (req, res, next) => {
   try {
     const ref = req.body && typeof req.body.ref === 'string' ? req.body.ref : '';
-    res.json({ success: true, data: await connectTelegramChannel(req.user!.id, ref) });
+    res.json({ success: true, data: await trackContentPlanOperation(req, 'content_plan_connection', () => connectTelegramChannel(req.user!.id, ref), { platform: 'telegram', prefix: 'channel' }) });
   } catch (error) {
     next(error);
   }
@@ -185,7 +188,9 @@ contentPlanRouter.post('/channels/telegram', async (req, res, next) => {
 
 contentPlanRouter.delete('/channels/:id', async (req, res, next) => {
   try {
+    const channel = await getOwnedChannel(req.user!.id, req.params.id);
     await deleteChannel(req.user!.id, req.params.id);
+    trackActivity(req, 'content_plan_connection', { platform: channel.platform, label: 'channel_disconnect' });
     res.json({ success: true });
   } catch (error) {
     next(error);
@@ -194,7 +199,9 @@ contentPlanRouter.delete('/channels/:id', async (req, res, next) => {
 
 contentPlanRouter.post('/posts', async (req, res, next) => {
   try {
-    res.json({ success: true, data: await createPost(req.user!.id, req.body ?? {}) });
+    const post = await createPost(req.user!.id, req.body ?? {});
+    trackActivity(req, 'content_plan_post_save', { platform: post.platform, label: post.status });
+    res.json({ success: true, data: post });
   } catch (error) {
     next(error);
   }
@@ -202,7 +209,9 @@ contentPlanRouter.post('/posts', async (req, res, next) => {
 
 contentPlanRouter.patch('/posts/:id', async (req, res, next) => {
   try {
-    res.json({ success: true, data: await updatePost(req.user!.id, req.params.id, req.body ?? {}) });
+    const post = await updatePost(req.user!.id, req.params.id, req.body ?? {});
+    trackActivity(req, 'content_plan_post_save', { platform: post.platform, label: post.status });
+    res.json({ success: true, data: post });
   } catch (error) {
     next(error);
   }
@@ -211,6 +220,7 @@ contentPlanRouter.patch('/posts/:id', async (req, res, next) => {
 contentPlanRouter.delete('/posts/:id', async (req, res, next) => {
   try {
     await deletePost(req.user!.id, req.params.id, req.query.scope);
+    trackActivity(req, 'content_plan_post_delete', { label: req.query.scope === 'all' ? 'all' : 'local' });
     res.json({ success: true });
   } catch (error) {
     next(error);
@@ -226,6 +236,7 @@ contentPlanRouter.get('/posts/:id/progress', async (req, res, next) => {
 
 contentPlanRouter.post('/posts/:id/publish', async (req, res, next) => {
   try {
+    trackActivity(req, 'content_plan_publish', { label: 'start' });
     res.json({ success: true, data: await publishNow(req.user!.id, req.params.id) });
   } catch (error) {
     next(error);

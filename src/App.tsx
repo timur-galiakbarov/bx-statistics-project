@@ -290,7 +290,7 @@ export function App() {
             <NavLink key={item.to} to={item.to} onClick={closeMobileMenu}>
               <item.icon size={18} />
               <span className="nav-text">
-                <span>{item.label}</span>
+                <span className="nav-label">{item.label}{item.feature === 'contentPlan' && <span className="beta-badge">Beta</span>}</span>
                 {item.description && <small>{item.description}</small>}
               </span>
               {showAdminBadge(item) && <span className="nav-admin-badge" title="Только для администратора" aria-label="Только для администратора"><ShieldCheck size={15} aria-hidden="true" /></span>}

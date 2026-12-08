@@ -1507,7 +1507,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
           <div className="cp-eyebrow">
             <CalendarClock size={14} /> Публикации
           </div>
-          <h2>Контент-план</h2>
+          <h2>Контент-план <span className="beta-badge">Beta</span></h2>
         </div>
         <div className="cp-actions">
           {adminOnly && (

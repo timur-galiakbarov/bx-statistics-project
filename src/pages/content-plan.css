@@ -1646,12 +1646,12 @@
 .cp-view-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid #dfe5e1; padding-bottom: 10px; }
 .cp-view-tabs button { align-items: center; display: inline-flex; gap: 8px; min-height: 40px; padding: 9px 15px; border: 0; border-radius: 8px; background: transparent; color: #65716c; font-size: 14px; }
 .cp-view-tabs button:hover { background: #f0f1f3; color: #344154; }
-.cp-view-tabs button.active { background: #1a6a4d; color: #fff; font-weight: 600; }
+.cp-view-tabs button.active { background: #344154; color: #fff; font-weight: 600; }
 .cp-page .cp-view-tabs button:focus-visible,
 .cp-page .cp-toolbar button:focus-visible,
 .cp-page .cp-recovery button:focus-visible { outline: 2px solid #74808d; outline-offset: 3px; }
 .cp-view-tabs button span { padding: 1px 6px; background: #fff; border-radius: 5px; font-size: 12px; }
-.cp-view-tabs button.active span { color: #1a6a4d; }
+.cp-view-tabs button.active span { color: #344154; }
 .cp-toolbar { gap: 12px; }
 .cp-search { min-width: 160px; flex: 1; max-width: 320px; }
 .cp-search input { width: 100%; }
@@ -1692,7 +1692,7 @@
 .cp-status-label { align-items: center; display: inline-flex; justify-self: start; gap: 5px; font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 5px; color: #59665e; background: #f0f3f1; white-space: nowrap; }
 .cp-status-label.draft { color: #8a651e; background: #fff6df; }
 .cp-status-label.scheduled { color: #3d61a8; background: #edf3ff; }
-.cp-status-label.published { color: #344154; background: #eef0f2; }
+.cp-status-label.published { color: #276545; background: #e6f4ea; }
 .cp-status-label.failed { color: #a43c32; background: #fff0ee; }
 .cp-status-label.publishing { color: #59665e; background: #f0f3f1; }
 .cp-empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 56px 22px; text-align: center; border: 1px dashed #dce1e5; border-radius: 12px; background: #f8f9fa; color: #66717e; }

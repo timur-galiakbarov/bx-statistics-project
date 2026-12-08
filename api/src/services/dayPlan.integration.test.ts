@@ -16,7 +16,6 @@ import { accountRouter } from '../routes/account.js';
 import { paymentsRouter } from '../routes/payments.js';
 import { DAY_PLAN_DURATION_MS, DAY_PLAN_PERIOD, dayPlanGroup } from './dayPlan.js';
 import { setFeatureMode } from './featureFlags.js';
-import { getLegacyPricingUserIds, hasLegacyPricing } from './legacyPricing.js';
 
 type Intent = { paymentId: string; fields: { label: string; sum: string } };
 
@@ -163,7 +162,6 @@ test('дневной тариф: группы, оплата, повтор уве
   assert.equal(user.activeTo.getTime() - paid.paidAt!.getTime(), DAY_PLAN_DURATION_MS);
   assert.equal(user.pendingGoals.length, 1);
   assert.equal(hasActiveAccess(accountUser(user)), true);
-  assert.equal(await hasLegacyPricing(buyerId), false);
   const month = await call<Intent>('/create', buyerId, { planId: 'month' });
   assert.equal(month.data.fields.sum, '699');
 
@@ -180,23 +178,47 @@ test('дневной тариф: группы, оплата, повтор уве
   assert.equal(hasActiveAccess(accountUser(upgraded)), true);
   const monthPaid = await PaymentModel.findById(month.data.paymentId).orFail().lean();
   assert.ok(monthPaid.paidAt && monthPaid.paidAt >= now && monthPaid.paidAt.getTime() <= Date.now());
-  assert.equal(await hasLegacyPricing(buyerId), false);
   assert.equal(await monthPrice(buyerId), 699);
   assert.equal((await call<Intent>('/create', buyerId, { planId: 'month' })).data.fields.sum, '699');
 
   assert.equal(await monthPrice(olderUserId), 699);
   await PaymentModel.create({ userId: olderUserId, provider: 'yoomoney', amount: 249, period: DAY_PLAN_PERIOD, status: 'paid' });
-  assert.equal(await hasLegacyPricing(olderUserId), false);
   const firstOlderPayment = await call<Intent>('/create', olderUserId, { planId: 'month' });
   assert.equal(firstOlderPayment.data.fields.sum, '699');
-  assert.equal(await hasLegacyPricing(olderUserId), false);
   assert.equal((await confirm(notification(firstOlderPayment.data))).data.status, 'paid');
-  assert.equal(await monthPrice(olderUserId), 499);
-  assert.equal((await call<Intent>('/create', olderUserId, { planId: 'month' })).data.fields.sum, '499');
-  assert.deepEqual(await getLegacyPricingUserIds([buyerId, olderUserId]), new Set([olderUserId.toString()]));
+  assert.equal(await monthPrice(olderUserId), 699);
+  assert.equal((await call<Intent>('/create', olderUserId, { planId: 'month' })).data.fields.sum, '699');
+
+  // Возраст аккаунта и успешная оплата больше не меняют ни одну из цен.
+  for (const actor of [buyerId, olderUserId]) {
+    const listed = (await call<{ id: string; priceRub: number }[]>('/plans', actor)).data;
+    assert.deepEqual(listed.filter((plan) => ['month', 'quarter', 'year'].includes(plan.id))
+      .map(({ id, priceRub }) => ({ id, priceRub })), [
+      { id: 'month', priceRub: 699 },
+      { id: 'quarter', priceRub: 1490 },
+      { id: 'year', priceRub: 3990 }
+    ]);
+    for (const [planId, amount] of [['quarter', 1490], ['year', 3990]] as const) {
+      const created = await call<Intent>('/create', actor, { planId });
+      assert.equal(created.status, 201);
+      assert.equal(created.data.fields.sum, String(amount));
+      assert.equal((await PaymentModel.findById(created.data.paymentId).orFail().lean()).amount, amount);
+    }
+  }
+
+  // Платежи, созданные до перехода, принимаются по зафиксированной сумме.
+  for (const [period, amount] of [['1 месяц', 499], ['3 месяца', 899], ['1 год', 1999]] as const) {
+    const pending = await PaymentModel.create({ userId: olderUserId, provider: 'yoomoney', amount, period, status: 'pending' });
+    const intent = { paymentId: pending.id, fields: { label: `socstat-payment:${pending.id}`, sum: String(amount) } };
+    assert.equal((await confirm(notification(intent))).data.status, 'paid');
+    const paid = await PaymentModel.findById(pending.id).orFail().lean();
+    assert.equal(paid.amount, amount);
+    assert.equal(paid.status, 'paid');
+    assert.equal(await monthPrice(olderUserId), 699);
+  }
 
   for (let attempt = 0; attempt < 20; attempt += 1) {
-    if (await ActivityEventModel.countDocuments({ type: 'payment_started' }) === 6) return;
+    if (await ActivityEventModel.countDocuments({ type: 'payment_started' }) === 10) return;
     await setTimeout(10);
   }
   assert.fail('Не все события начала оплаты записаны');

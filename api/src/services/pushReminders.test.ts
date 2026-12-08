@@ -24,13 +24,13 @@ test('isWithinSendWindow uses Moscow time', () => {
   assert.equal(isWithinSendWindow(new Date('2026-10-08T18:00:00.000Z')), false);
 });
 
-test('expiryReminderMessage keeps the old price for past payers', () => {
+test('expiryReminderMessage shows the current price for paid and trial access', () => {
   const activeTo = new Date('2026-10-11T09:00:00.000Z');
-  const returning = expiryReminderMessage('expiry_before', { activeTo, isTrial: false, isReturning: true });
+  const returning = expiryReminderMessage('expiry_before', { activeTo, isTrial: false });
   assert.equal(returning.title, 'Доступ к socstat заканчивается 11 октября');
-  assert.match(returning.body, /Ваша цена сохранена: 499 ₽/);
+  assert.match(returning.body, /Месяц — 699 ₽/);
 
-  const trial = expiryReminderMessage('expiry_today', { activeTo, isTrial: true, isReturning: false });
+  const trial = expiryReminderMessage('expiry_today', { activeTo, isTrial: true });
   assert.equal(trial.title, 'Пробный доступ закончился');
   assert.match(trial.body, /Месяц — 699 ₽/);
 });

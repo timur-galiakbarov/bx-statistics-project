@@ -126,7 +126,6 @@ export type WeeklyReportMessageOptions = {
   sources: ReportSourceWeek[];
   siteUrl: string;
   monthPriceRub: number;
-  isReturning: boolean;
 };
 
 const reportLinkMarks = 'utm_source=vk_msg&utm_medium=messenger&utm_campaign=weekly';
@@ -153,9 +152,7 @@ export function weeklyReportMessage(options: WeeklyReportMessageOptions) {
 
   lines.push('');
   if (options.variant === 'locked') {
-    const price = options.isReturning
-      ? `Ваша цена сохранена: ${options.monthPriceRub} ₽ за месяц.`
-      : `Месяц — ${options.monthPriceRub} ₽.`;
+    const price = `Месяц — ${options.monthPriceRub} ₽.`;
     lines.push(
       `Лучшие посты недели и сравнение с конкурентами — с доступом. ${price}`,
       `Продлить: ${options.siteUrl}/app/account?${reportLinkMarks}`

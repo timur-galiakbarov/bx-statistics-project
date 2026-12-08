@@ -8,7 +8,6 @@ import { PaymentModel } from '../models/Payment.js';
 import { UserModel } from '../models/User.js';
 import { hasTrialAccess } from '../repositories/accountRepository.js';
 import { publishAccountUpdated } from '../services/accountEvents.js';
-import { hasLegacyPricing } from '../services/legacyPricing.js';
 import { trackActivity } from '../services/activityTracking.js';
 import { DAY_PLAN_PERIOD, dayPlanAccessEnd, dayPlanGroup } from '../services/dayPlan.js';
 import { getFeatureMode } from '../services/featureFlags.js';
@@ -30,12 +29,6 @@ export const plans: PaymentPlan[] = [
   { id: 'quarter', title: '3 месяца', months: 3, priceRub: 1490, monthlyPriceRub: 497 },
   { id: 'year', title: '1 год', months: 12, priceRub: 3990, monthlyPriceRub: 333 }
 ];
-// Старые цены для тех, кто зарегистрировался до повышения и уже платил.
-export const returningCustomerPlans: PaymentPlan[] = [
-  { id: 'month', title: '1 месяц', months: 1, priceRub: 499, monthlyPriceRub: 499 },
-  { id: 'quarter', title: '3 месяца', months: 3, priceRub: 899, monthlyPriceRub: 300 },
-  { id: 'year', title: '1 год', months: 12, priceRub: 1999, monthlyPriceRub: 167 }
-];
 export const dayPlan: PaymentPlan = {
   id: 'day',
   title: DAY_PLAN_PERIOD,
@@ -52,15 +45,14 @@ const adminTestPlan: PaymentPlan = {
 };
 
 async function plansForUser(user: NonNullable<Express.Request['user']>, offer?: unknown) {
-  const [legacyPricing, dayPlanMode] = await Promise.all([hasLegacyPricing(user.id), getFeatureMode('dayPlan')]);
-  const basePlans = legacyPricing ? returningCustomerPlans : plans;
+  const dayPlanMode = await getFeatureMode('dayPlan');
   const canBuyDay = Boolean(env.yoomoneyReceiver) && !hasActiveAccess(user) && !hasTrialAccess(user);
   if (user.isAdmin && user.enforceAccessRestrictions) {
-    const testPlans = [...basePlans, adminTestPlan];
+    const testPlans = [...plans, adminTestPlan];
     return dayPlanMode !== 'off' && canBuyDay ? [...testPlans, dayPlan] : testPlans;
   }
-  if (dayPlanMode !== 'all' || !canBuyDay || user.isAdmin || legacyPricing) {
-    return basePlans;
+  if (dayPlanMode !== 'all' || !canBuyDay || user.isAdmin) {
+    return plans;
   }
 
   const group = dayPlanGroup(user.id);
@@ -70,7 +62,7 @@ async function plansForUser(user: NonNullable<Express.Request['user']>, offer?: 
       { $set: { dayPlanExperiment: { group, shownAt: new Date() } } }
     );
   }
-  return group === 'offer' ? [...basePlans, dayPlan] : basePlans;
+  return group === 'offer' ? [...plans, dayPlan] : plans;
 }
 
 function allPlans() {

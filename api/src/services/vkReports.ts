@@ -6,11 +6,10 @@ import { NotificationDeliveryModel } from '../models/NotificationDelivery.js';
 import { PostSnapshotModel } from '../models/PostSnapshot.js';
 import { SavedGroupModel } from '../models/SavedGroup.js';
 import { UserModel } from '../models/User.js';
-import { plans, returningCustomerPlans } from '../routes/payments.js';
+import { plans } from '../routes/payments.js';
 import { publishAccountUpdated } from './accountEvents.js';
 import { storedCompetitors } from './competitorUtils.js';
 import { getFeatureMode, isFeatureEnabledFor } from './featureFlags.js';
-import { hasLegacyPricing } from './legacyPricing.js';
 import { isWithinSendWindow } from './pushReminders.js';
 import { normalizeSourceId, type SnapshotPlatform } from './snapshotService.js';
 import { snapshotDateKey, type SubscriberPoint } from './snapshotUtils.js';
@@ -147,8 +146,7 @@ export async function buildWeeklyReport(user: ReportUser, reportDateKey: string,
     }
   }
 
-  const isReturning = !isFull && await hasLegacyPricing(user._id);
-  const monthPlan = (isReturning ? returningCustomerPlans : plans).find((plan) => plan.id === 'month')!;
+  const monthPlan = plans.find((plan) => plan.id === 'month')!;
 
   return {
     variant: isFull ? 'full' as const : 'locked' as const,
@@ -162,8 +160,7 @@ export async function buildWeeklyReport(user: ReportUser, reportDateKey: string,
         competitors: places.get(sourceKey(source)) ?? null
       })),
       siteUrl: env.webOrigin,
-      monthPriceRub: monthPlan.priceRub,
-      isReturning
+      monthPriceRub: monthPlan.priceRub
     })
   };
 }

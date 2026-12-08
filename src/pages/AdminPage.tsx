@@ -737,7 +737,6 @@ export function AdminPage({ user, onAccountChanged }: Props) {
                   >
                     <strong>{activeUser.name}</strong>
                   </button>
-                  {activeUser.hasLegacyPricing && <span className="admin-pricing-badge" title="Платил раньше: на странице оплаты видит 499 / 899 / 1 999 ₽">Старые цены</span>}
                 </span>
                 <span data-label="VK ID">{activeUser.vkId ?? '—'}</span>
                 <VkManagementCell user={activeUser} />
@@ -802,7 +801,6 @@ export function AdminPage({ user, onAccountChanged }: Props) {
                   >
                     <strong>{user.name}</strong>
                   </button>
-                  {user.hasLegacyPricing && <span className="admin-pricing-badge" title="Платил раньше: на странице оплаты видит 499 / 899 / 1 999 ₽">Старые цены</span>}
                 </span>
                 <VkManagementCell user={user} />
                 <span data-label="Последняя активность">{formatAdminDateTime(user.lastActivityAt)}</span>

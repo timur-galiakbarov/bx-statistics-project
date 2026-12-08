@@ -4,8 +4,8 @@ import { env } from '../config/env.js';
 import { PushDeliveryModel } from '../models/PushDelivery.js';
 import { PushSubscriptionModel } from '../models/PushSubscription.js';
 import { UserModel } from '../models/User.js';
-import { plans, returningCustomerPlans } from '../routes/payments.js';
-import { getLegacyPricingUserIds } from './legacyPricing.js';
+import { plans } from '../routes/payments.js';
+import { getPaidUserIds } from './paidUsers.js';
 
 const DAY_MS = 86_400_000;
 const TICK_INTERVAL_MS = 15 * 60_000;
@@ -35,9 +35,9 @@ function formatDayMonth(date: Date) {
   return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'Europe/Moscow' });
 }
 
-export function expiryReminderMessage(kind: ExpiryReminderKind, options: { activeTo: Date; isTrial: boolean; isReturning: boolean }) {
-  const monthPrice = (options.isReturning ? returningCustomerPlans : plans).find((plan) => plan.id === 'month')!.priceRub;
-  const priceNote = options.isReturning ? `Ваша цена сохранена: ${monthPrice} ₽ за месяц.` : `Месяц — ${monthPrice} ₽.`;
+export function expiryReminderMessage(kind: ExpiryReminderKind, options: { activeTo: Date; isTrial: boolean }) {
+  const monthPrice = plans.find((plan) => plan.id === 'month')!.priceRub;
+  const priceNote = `Месяц — ${monthPrice} ₽.`;
   const access = options.isTrial ? 'Пробный доступ' : 'Доступ к socstat';
 
   if (kind === 'expiry_before') {
@@ -113,7 +113,7 @@ export async function sendExpiryReminders(now = new Date()) {
   ).lean();
   if (!users.length) return 0;
 
-  const returningUserIds = await getLegacyPricingUserIds(users.map((user) => user._id));
+  const paidUserIds = await getPaidUserIds(users.map((user) => user._id));
   let sent = 0;
 
   for (const user of users) {
@@ -132,9 +132,8 @@ export async function sendExpiryReminders(now = new Date()) {
       continue;
     }
 
-    const isReturning = returningUserIds.has(user._id.toString());
-    const isTrial = !isReturning && Boolean(user.trialEndsAt);
-    const message = expiryReminderMessage(kind, { activeTo: user.activeTo, isTrial, isReturning });
+    const isTrial = !paidUserIds.has(user._id.toString()) && Boolean(user.trialEndsAt);
+    const message = expiryReminderMessage(kind, { activeTo: user.activeTo, isTrial });
     const delivered = await sendPushToUser(user._id, {
       ...message,
       url: `/app/account?from=push_${kind}`,

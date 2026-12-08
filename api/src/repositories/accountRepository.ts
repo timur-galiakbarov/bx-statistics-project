@@ -8,7 +8,7 @@ import { UserModel } from '../models/User.js';
 import { VkTokenModel } from '../models/VkToken.js';
 import type { SavedGroup } from '../store/types.js';
 import { DomainError } from '../errors/domainError.js';
-import { getLegacyPricingUserIds, getPaidUserIds } from '../services/legacyPricing.js';
+import { getPaidUserIds } from '../services/paidUsers.js';
 import { env } from '../config/env.js';
 import type { ReportPassRecord } from '../services/reportPass.js';
 
@@ -65,8 +65,6 @@ export type RecentAdminUser = {
   vkId?: string;
   name: string;
   hasActiveAccess: boolean;
-  /** На странице оплаты видит старые цены. */
-  hasLegacyPricing: boolean;
   registeredAt: string;
   lastLoginAt: string;
   lastActivityAt: string;
@@ -554,7 +552,6 @@ export async function getRecentAdminUsers(limit = 300): Promise<RecentAdminUser[
   ]);
 
   const now = new Date();
-  const legacyPricingUserIds = await getLegacyPricingUserIds(users.map((user) => user._id));
 
   return users.map((user) => ({
     id: user._id.toString(),
@@ -562,7 +559,6 @@ export async function getRecentAdminUsers(limit = 300): Promise<RecentAdminUser[
     vkId: user.vkId,
     name: [user.firstName, user.lastName].filter(Boolean).join(' ') || 'Без имени',
     hasActiveAccess: user.activeTo > now,
-    hasLegacyPricing: legacyPricingUserIds.has(user._id.toString()),
     registeredAt: user.createdAt.toISOString(),
     lastLoginAt: (user.lastLoginAt ?? user.lastActivityAt ?? user.createdAt).toISOString(),
     lastActivityAt: (user.lastActivityAt ?? user.lastLoginAt ?? user.createdAt).toISOString(),
@@ -603,10 +599,7 @@ export async function getActiveAdminUsers(limit = 300): Promise<AdminActiveUsers
     UserModel.find(activeAccessQuery).select({ _id: 1 }).lean<Array<{ _id: Types.ObjectId }>>()
   ]);
   const activeUserIds = activeUserRecords.map((user) => user._id);
-  const [paidUserIdSet, legacyPricingUserIds] = await Promise.all([
-    getPaidUserIds(activeUserIds),
-    getLegacyPricingUserIds(users.map((user) => user._id))
-  ]);
+  const paidUserIdSet = await getPaidUserIds(activeUserIds);
 
   return {
     total: activeUserIds.length,
@@ -618,7 +611,6 @@ export async function getActiveAdminUsers(limit = 300): Promise<AdminActiveUsers
       vkId: user.vkId,
       name: [user.firstName, user.lastName].filter(Boolean).join(' ') || 'Без имени',
       hasActiveAccess: true,
-      hasLegacyPricing: legacyPricingUserIds.has(user._id.toString()),
       hasPaidPayment: paidUserIdSet.has(user._id.toString()),
       registeredAt: user.createdAt.toISOString(),
       lastLoginAt: (user.lastLoginAt ?? user.lastActivityAt ?? user.createdAt).toISOString(),

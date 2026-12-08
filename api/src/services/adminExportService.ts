@@ -2,7 +2,7 @@ import type { Types } from 'mongoose';
 import { PaymentModel } from '../models/Payment.js';
 import { UserModel } from '../models/User.js';
 import { acquisitionSource, type Acquisition } from '../repositories/accountRepository.js';
-import { dayPlan, plans, returningCustomerPlans } from '../routes/payments.js';
+import { dayPlan, plans } from '../routes/payments.js';
 import { getAdminActivityStats, mskDayKey, mskDayStart } from './activityStatsService.js';
 import { summarizeDayPlanExperiment } from './dayPlan.js';
 import { getFeatureMode } from './featureFlags.js';
@@ -192,13 +192,12 @@ export async function getAdminExport(requestedDays: unknown, now = new Date()) {
         'placements — подбор площадок VK за periodDays: mode — переключатель фичи; users/searches — кто и сколько раз подбирал, repeatUsers — подбирали в 2+ разных дня, cityShare — доля подборов с городом (местный бизнес), остальные — по всей России; groupShare — доля подборов от своей группы (ссылка или выбор из списка); sizeMatchOpenShare — какую долю открытий площадок дают сопоставимые по размеру со своей группой; thinResults — подборы с выдачей меньше 5 строк, rulesSearches — подборы, где DeepSeek не помог и сработали запасные правила; topCities («без города» — подборы по всей России); openUsers/selectUsers/priceUsers/filterUsers — открыли сообщество или контакт, отметили «в подборку», ввели цену, включили фильтр (sizeFilters: small до 50 тыс., medium 50–500 тыс., large больше 500 тыс., sells — только продающие рекламу); limitUsers — упёрлись в дневной лимит, paywallClicks — нажали на тариф под закрытыми строками (rows) и в сообщении о лимите (limit); paidAfterFirstSearch/paidAfterLimit — оплаты после первого подбора и после первого упора в лимит. shortlist — подборки на момент выгрузки, не за период: у скольких пользователей есть подборка, сколько в них площадок, сколько с ценой, statuses — площадки по статусам (new — добавлена, contacted — написал, answered — ответили, agreed — договорились, published — реклама вышла, declined — отказ). ai — счётчики DeepSeek из Redis по новым (не из кэша) подборам, включая админов: fallbacks — подборы, где часть работы сделали правила, calls/failed — запросы к DeepSeek и неудачные, tokens, avgSeconds — среднее время запроса.',
         'monthly — последние 12 месяцев: регистрации по источникам, платежи, выручка, плательщики и впервые заплатившие.',
         'recentPayments — платежи за periodDays, новые сверху; userKey одинаков у одного пользователя внутри выгрузки.',
-        'pricing.newCustomers — действующие цены. pricing.returningCustomers — старые цены для зарегистрированных до 8 октября 2026 года, 00:00 МСК, с успешной оплатой тарифа кроме суток.',
+        'pricing.newCustomers — единые действующие цены для всех пользователей.',
         'dayPlanExperiment — сравнение двух групп по первым 30 суткам после первого показа тарифов. Выручка и покупки включают только пользователей, для которых этот срок прошёл.'
       ]
     },
     pricing: {
       newCustomers: plans.map(({ id, priceRub, monthlyPriceRub }) => ({ id, priceRub, monthlyPriceRub })),
-      returningCustomers: returningCustomerPlans.map(({ id, priceRub, monthlyPriceRub }) => ({ id, priceRub, monthlyPriceRub })),
       dayPlan: { priceRub: dayPlan.priceRub, hours: 24, mode: dayPlanMode }
     },
     totals: {

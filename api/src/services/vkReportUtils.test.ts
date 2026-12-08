@@ -85,7 +85,7 @@ const sources = [{
 }];
 
 test('full report has growth, best post and competitors', () => {
-  const text = weeklyReportMessage({ reportDateKey: monday, variant: 'full', sources, siteUrl: 'https://socstat.ru', monthPriceRub: 699, isReturning: false });
+  const text = weeklyReportMessage({ reportDateKey: monday, variant: 'full', sources, siteUrl: 'https://socstat.ru', monthPriceRub: 699 });
   assert.match(text, /итоги недели 19–25 октября/);
   assert.match(text, /Подписчики: 125 430 \(\+312 за неделю, \+0,25%\)/);
   assert.match(text, /Неделей раньше: \+280/);
@@ -96,11 +96,11 @@ test('full report has growth, best post and competitors', () => {
 });
 
 test('locked report shows only subscribers and the price', () => {
-  const text = weeklyReportMessage({ reportDateKey: monday, variant: 'locked', sources, siteUrl: 'https://socstat.ru', monthPriceRub: 499, isReturning: true });
+  const text = weeklyReportMessage({ reportDateKey: monday, variant: 'locked', sources, siteUrl: 'https://socstat.ru', monthPriceRub: 699 });
   assert.match(text, /\+312 за неделю/);
   assert.doesNotMatch(text, /Лучший пост/);
   assert.doesNotMatch(text, /место из/);
-  assert.match(text, /Ваша цена сохранена: 499 ₽/);
+  assert.match(text, /Месяц — 699 ₽/);
   assert.match(text, /app\/account\?utm_source=vk_msg/);
 });
 

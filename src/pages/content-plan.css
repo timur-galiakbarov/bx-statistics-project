@@ -2734,3 +2734,54 @@
 
 .cp-page .cp-compact-composer .cp-wizard-copy .cp-md-textarea { background: #fff; border: 0; border-radius: 0; }
 .cp-page .cp-channel-dialog .cp-field input { border: 1px solid #dce1e5; background: #fff; }
+
+/* Удаление опубликованного поста: спокойный вход и явный выбор последствий. */
+.cp-view-post-actions { justify-content: flex-start; }
+.cp-page .cp-delete-trigger,
+.cp-page .cp-delete-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 10px 16px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  box-shadow: none;
+}
+.cp-page .cp-delete-trigger { background: #f3f4f5; color: #48515c; }
+.cp-page .cp-delete-trigger:hover:not(:disabled) { background: #e9ebed; }
+.cp-page .cp-delete-submit { background: #bd3b32; color: #fff; }
+.cp-page .cp-delete-submit:hover:not(:disabled) { background: #a9322a; }
+.cp-page .cp-delete-submit:disabled { background: #f0f1f2; color: #8a9098; cursor: default; }
+.cp-delete-options { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.cp-delete-options legend { margin-bottom: 14px; padding: 0; color: #66717e; font-size: 14px; }
+.cp-delete-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #e3e6e9;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.cp-delete-option:hover { background: #f6f7f8; }
+.cp-delete-option:has(input:checked) { background: #f0f2f4; }
+.cp-delete-option input { flex: 0 0 auto; width: 18px; height: 18px; margin: 2px 0 0; accent-color: #59636f; }
+.cp-delete-option span { min-width: 0; }
+.cp-delete-option strong { display: block; color: #25313d; font-size: 14px; line-height: 1.5; }
+.cp-delete-option small { display: block; margin-top: 5px; color: #66717e; font-size: 13px; line-height: 1.5; }
+.cp-delete-options:disabled .cp-delete-option { cursor: default; opacity: .65; }
+.cp-page .cp-delete-actions { gap: 10px; }
+.cp-page .cp-delete-actions button { min-height: 42px; margin: 0; }
+.cp-page .cp-delete-actions .secondary-button { border-color: #e0e5e2; color: #48515c; background: #fff; }
+.cp-page .cp-delete-actions .secondary-button:hover:not(:disabled) { border-color: #e0e5e2; background: #f3f4f5; }
+.cp-page .cp-view-post :is(button, input, a):focus { box-shadow: none; outline: none; }
+.cp-page .cp-view-post :is(button, input, a):focus-visible { outline: 2px solid #74808d; outline-offset: 3px; }
+@media (max-width: 600px) {
+  .cp-delete-option { padding: 14px; }
+  .cp-page .cp-delete-actions button { flex: 1; width: auto; }
+}

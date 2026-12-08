@@ -384,6 +384,7 @@ type Meta = {
   telegramBot: TelegramBot;
   writingRules: string;
   imageRules?: string;
+  imageGenerationEnabled?: boolean;
   mediaEnabled?: boolean;
   vkPhotoEnabled?: boolean;
 };
@@ -2368,7 +2369,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
                       <button className="cp-icon-button" aria-label="Удалить фото" type="button" disabled={saving}
                         onClick={() => setEditor(withPostPhotos(editor, []))}><Trash2 size={16} /></button>
                     )}
-                      {canAttachPhoto && <PostImageGenerator key={editor.channelId} channelId={editor.channelId}
+                      {canAttachPhoto && meta.imageGenerationEnabled && <PostImageGenerator key={editor.channelId} channelId={editor.channelId}
                         disabled={saving || Boolean(isVkEditor && editorPhotos.length >= 10)} hasPhoto={!isVkEditor && Boolean(editor.mediaId)} commonRules={meta.imageRules ?? ''}
                         channelRules={editorChannel?.imageRules ?? ''} onSaveRules={saveImageRules} onStage={stagePhoto} onAttach={attachPhoto} />}
                     </div>

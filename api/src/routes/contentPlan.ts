@@ -32,7 +32,10 @@ contentPlanRouter.use(async (req, res, next) => {
 contentPlanRouter.get('/', async (req, res, next) => {
   try {
     res.set('Cache-Control', 'no-store');
-    res.json({ success: true, data: await getPlanMeta(req.user!.id) });
+    const [meta, imageGenerationEnabled] = await Promise.all([
+      getPlanMeta(req.user!.id), isFeatureEnabledFor('contentPlanImages', req.user!)
+    ]);
+    res.json({ success: true, data: { ...meta, imageGenerationEnabled } });
   } catch (error) {
     next(error);
   }
@@ -75,6 +78,20 @@ contentPlanRouter.patch('/writing-rules', async (req, res, next) => {
 contentPlanRouter.patch('/image-rules', async (req, res, next) => {
   try {
     res.json({ success: true, data: await saveWritingRules(req.user!.id, req.body ?? {}, 'image') });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Переключатель фичи действует и на администраторов без тарифных ограничений.
+contentPlanRouter.use('/ai/image', async (req, res, next) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    if (!(await isFeatureEnabledFor('contentPlanImages', req.user!))) {
+      res.status(403).json({ success: false, error: 'FEATURE_OFF', message: 'Генерация изображений пока недоступна.' });
+      return;
+    }
+    next();
   } catch (error) {
     next(error);
   }

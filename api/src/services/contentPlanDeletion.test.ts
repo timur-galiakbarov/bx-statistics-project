@@ -79,6 +79,36 @@ test('published post is removed locally only after VK confirms deletion', async 
   assert.equal(f.release.mock.calls.length, 0);
 });
 
+for (const platform of ['vk', 'telegram']) {
+  test(`local deletion of a ${platform} post does not need a connected channel or remote post ID`, async (t) => {
+    const f = fixture(t);
+    f.post.platform = platform;
+    f.post.externalPostId = '';
+    f.channel.mock.mockImplementation(async () => null as any);
+    const bot = t.mock.method(ContentPlanBotModel, 'findOne', async () => { throw new Error('Bot must not be accessed'); });
+    await deletePost(userId, postId, 'local');
+    assert.deepEqual(f.calls, ['lock', 'local-delete']);
+    assert.equal(f.channel.mock.calls.length, 0);
+    assert.equal(f.http.mock.calls.length, 0);
+    assert.equal(bot.mock.calls.length, 0);
+  });
+}
+
+test('invalid deletion scope is rejected before accessing a post', async (t) => {
+  const f = fixture(t);
+  for (const scope of ['', 'invalid', ['local'], { scope: 'local' }, null]) {
+    await assert.rejects(deletePost(userId, postId, scope), hasCode('CONTENT_PLAN_DELETE_SCOPE_INVALID'));
+  }
+  assert.deepEqual(f.calls, []);
+});
+
+test('local deletion checks ownership and blocks posts being published', async (t) => {
+  const f = fixture(t, 'publishing');
+  await assert.rejects(deletePost('507f1f77bcf86cd799439099', postId, 'local'), hasCode('CONTENT_PLAN_POST_NOT_FOUND'));
+  await assert.rejects(deletePost(userId, postId, 'local'), hasCode('CONTENT_PLAN_POST_LOCKED'));
+  assert.deepEqual(f.calls, []);
+});
+
 test('VK denial preserves published status and releases the deletion lock for a retry', async (t) => {
   const f = fixture(t);
   f.http.mock.mockImplementation(async () => Response.json({ error: { error_code: 15, error_msg: 'Access denied' } }));
@@ -111,6 +141,7 @@ test('simultaneous deletions send one request to VK', async (t) => {
   const first = deletePost(userId, postId);
   await waiting;
   await assert.rejects(deletePost(userId, postId), hasCode('CONTENT_PLAN_POST_DELETE_LOCKED'));
+  await assert.rejects(deletePost(userId, postId, 'local'), hasCode('CONTENT_PLAN_POST_DELETE_LOCKED'));
   finish(Response.json({ response: 1 }));
   await first;
   assert.equal(f.http.mock.calls.length, 1);

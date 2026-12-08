@@ -193,7 +193,7 @@ contentPlanRouter.patch('/posts/:id', async (req, res, next) => {
 
 contentPlanRouter.delete('/posts/:id', async (req, res, next) => {
   try {
-    await deletePost(req.user!.id, req.params.id);
+    await deletePost(req.user!.id, req.params.id, req.query.scope);
     res.json({ success: true });
   } catch (error) {
     next(error);

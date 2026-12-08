@@ -407,7 +407,12 @@ export async function updatePost(userId: string, id: string, input: PostInput): 
   return toPostDto(updated);
 }
 
-export async function deletePost(userId: string, id: string): Promise<void> {
+export async function deletePost(userId: string, id: string, scope: unknown = 'all'): Promise<void> {
+  if (scope !== 'all' && scope !== 'local') {
+    throw new DomainError('Выберите удаление только из Соцстата или вместе с публикацией в соцсети.', {
+      status: 400, code: 'CONTENT_PLAN_DELETE_SCOPE_INVALID'
+    });
+  }
   if (!mongoose.isValidObjectId(id)) {
     throw new DomainError('Пост не найден.', { status: 404, code: 'CONTENT_PLAN_POST_NOT_FOUND' });
   }
@@ -416,7 +421,7 @@ export async function deletePost(userId: string, id: string): Promise<void> {
     throw new DomainError('Пост не найден.', { status: 404, code: 'CONTENT_PLAN_POST_NOT_FOUND' });
   }
   if (post.status === 'published') {
-    await deletePublishedPost(userId, id);
+    await deletePublishedPost(userId, id, scope);
     return;
   }
   if (post.status === 'publishing') {
@@ -426,7 +431,7 @@ export async function deletePost(userId: string, id: string): Promise<void> {
   if (!removed.deletedCount) throw new DomainError('Пост уже отправляется или опубликован.', { status: 409, code: 'CONTENT_PLAN_POST_LOCKED' });
 }
 
-async function deletePublishedPost(userId: string, id: string): Promise<void> {
+async function deletePublishedPost(userId: string, id: string, scope: 'all' | 'local'): Promise<void> {
   const deletionToken = randomUUID();
   const now = new Date();
   const post = await ContentPlanPostModel.findOneAndUpdate(
@@ -444,6 +449,11 @@ async function deletePublishedPost(userId: string, id: string): Promise<void> {
   }
   const lock = { _id: id, userId, status: 'published' as const, deletionToken };
   try {
+    if (scope === 'local') {
+      const removed = await ContentPlanPostModel.deleteOne(lock);
+      if (!removed.deletedCount) throw new Error('Published post deletion not confirmed');
+      return;
+    }
     const channel = await ContentPlanChannelModel.findOne({ _id: post.channelId, userId, platform: post.platform });
     if (!channel) {
       throw new DomainError('Канал отключён. Удалите публикацию непосредственно в соцсети. Запись сохранена в контент-плане.', {

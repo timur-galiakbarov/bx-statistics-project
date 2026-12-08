@@ -1142,18 +1142,21 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
     }
   };
 
-  const removePublishedPost = async () => {
+  const removePublishedPost = async (scope: 'all' | 'local') => {
     if (!viewedPost || viewedPost.status !== 'published' || saving) return;
     const platform = viewedPost.platform === 'vk' ? 'ВКонтакте' : 'Telegram';
-    if (!window.confirm(`Удалить публикацию из ${platform} и контент-плана Socstat? Восстановить её через Socstat нельзя.`)) return;
+    const confirmation = scope === 'local'
+      ? `Удалить пост только из Соцстата? Публикация в ${platform} останется. Восстановить запись в Соцстате нельзя.`
+      : `Удалить публикацию из ${platform} и Соцстата? Восстановить её через Соцстат нельзя.`;
+    if (!window.confirm(confirmation)) return;
     const postId = viewedPost.id;
     setSaving(true);
     setViewedPostError('');
     try {
-      await apiDelete('/api/content-plan/posts/' + postId);
+      await apiDelete('/api/content-plan/posts/' + postId + '?scope=' + scope);
       setMeta((current) => current ? { ...current, posts: current.posts.filter((post) => post.id !== postId) } : current);
       setViewedPostId(null);
-      showToast('Публикация удалена из ' + platform + ' и контент-плана');
+      showToast(scope === 'local' ? 'Пост удалён только из Соцстата' : 'Публикация удалена из ' + platform + ' и Соцстата');
     } catch (reason) {
       setViewedPostError(reason instanceof Error ? reason.message : 'Не удалось удалить публикацию. Запись сохранена в контент-плане.');
     } finally {
@@ -2239,8 +2242,11 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
             )}
             {viewedPost.status === 'published' && (
               <div className="cp-modal-actions">
-                <button className="cp-editor-delete" type="button" disabled={saving} onClick={() => void removePublishedPost()}>
-                  <Trash2 size={16} aria-hidden="true" /> {saving ? 'Удаляем…' : 'Удалить публикацию'}
+                <button className="cp-editor-delete" type="button" disabled={saving} onClick={() => void removePublishedPost('local')}>
+                  <Trash2 size={16} aria-hidden="true" /> Удалить только из Соцстата
+                </button>
+                <button className="cp-editor-delete" type="button" disabled={saving} onClick={() => void removePublishedPost('all')}>
+                  <Trash2 size={16} aria-hidden="true" /> Удалить из Соцстата и соцсети
                 </button>
               </div>
             )}

@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronLeft, ChevronRight, GripVertical, ImagePlus, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, GripVertical, ImagePlus, Trash2, ZoomIn } from 'lucide-react';
 import { movePostPhoto, photoDropTarget, reorderPostPhoto, type PostPhoto } from '../../utils/contentPlanPhotos';
+
+import { PostPhotoViewer } from './PostPhotoCarousel';
 
 type Drop = { id: string; side: 'before' | 'after' } | null;
 type Drag = { id: string; x: number; y: number; target: Drop };
@@ -14,6 +16,7 @@ export function PostPhotoOrder({ photos, disabled, onChange }: {
   const list = useRef<HTMLOListElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const scrollFrame = useRef<number>();
+  const [viewerId, setViewerId] = useState<string>();
   const [drag, setDrag] = useState<Drag | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const photoIds = photos.map(photo => photo.id).join('\0');
@@ -108,11 +111,17 @@ export function PostPhotoOrder({ photos, disabled, onChange }: {
   }
   const draggedPhoto = photos.find(photo => photo.id === drag?.id);
   return <>
-    <p className="cp-photo-order-help" id={helpId}>Перетащите фото мышью или пальцем. Также можно использовать стрелки.</p>
+    <p className="cp-photo-order-help" id={helpId}>Нажмите на фото, чтобы рассмотреть. Для смены порядка используйте ручку или стрелки.</p>
     <ol className={'cp-photo-order' + (drag ? ' is-sorting' : '')} aria-label="Порядок фото" ref={list}>
       {photos.map((photo, index) => <li key={photo.id} data-photo-id={photo.id}
         className={drag?.id === photo.id ? 'is-dragging' : ''}
         data-drop-side={drag?.target?.id === photo.id && drag.id !== photo.id ? drag.target.side : undefined}>
+        <button type="button" className="cp-photo-open" aria-label={`Открыть фото ${index + 1} крупно`}
+          onClick={() => setViewerId(photo.id)}>
+          {photo.url ? <img src={photo.url} alt={`Кадр ${index + 1}`} draggable={false} referrerPolicy="no-referrer" /> : <ImagePlus size={32} />}
+          <span className="cp-photo-open-hint"><ZoomIn size={16} /> Открыть</span>
+        </button>
+        <span>Фото {index + 1}</span>
         <button className="cp-photo-drag-handle" type="button" disabled={disabled || photos.length < 2}
           aria-label={`Перетащить фото ${index + 1}`} aria-describedby={helpId}
           onPointerDown={event => start(event, photo.id)} onPointerMove={move} onPointerUp={drop}
@@ -125,10 +134,8 @@ export function PostPhotoOrder({ photos, disabled, onChange }: {
             const next = movePostPhoto(photos, index, offset);
             if (next !== photos) onChange(next);
           }}>
-          {photo.url ? <img src={photo.url} alt={`Кадр ${index + 1}`} draggable={false} referrerPolicy="no-referrer" /> : <ImagePlus size={24} />}
-          <span className="cp-photo-grip" aria-hidden="true"><GripVertical size={18} /></span>
+          <GripVertical size={18} aria-hidden="true" />
         </button>
-        <span>{index + 1}</span>
         <button className="cp-icon-button" type="button" disabled={disabled || index === 0} aria-label={`Переместить фото ${index + 1} раньше`}
           onClick={() => onChange(movePostPhoto(photos, index, -1))}><ChevronLeft size={16} /></button>
         <button className="cp-icon-button" type="button" disabled={disabled || index === photos.length - 1} aria-label={`Переместить фото ${index + 1} позже`}
@@ -138,6 +145,7 @@ export function PostPhotoOrder({ photos, disabled, onChange }: {
       </li>)}
     </ol>
     <span className="cp-photo-order-announcement" role="status" aria-live="polite">{announcement}</span>
+    {viewerId && <PostPhotoViewer photos={photos} initialId={viewerId} onClose={() => setViewerId(undefined)} />}
     {drag && draggedPhoto && createPortal(<div className="cp-photo-drag-preview" aria-hidden="true"
       style={{ left: Math.min(drag.x + 12, window.innerWidth - 110), top: Math.min(drag.y + 12, window.innerHeight - 110) }}>
       {draggedPhoto.url ? <img src={draggedPhoto.url} alt="" draggable={false} referrerPolicy="no-referrer" /> : <ImagePlus size={32} />}

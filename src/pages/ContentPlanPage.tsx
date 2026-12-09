@@ -803,7 +803,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const keydown = (event: KeyboardEvent) => {
-      if (document.querySelector('.cp-image-studio[open], .cp-channel-dialog[open]')) return;
+      if (document.querySelector('.cp-image-studio[open], .cp-channel-dialog[open], .cp-photo-viewer[open]')) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         if (saving || connecting || botSaving || vkConnecting) return;
@@ -2363,9 +2363,9 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
                   <section className="cp-wizard-photo" aria-label="Фото к посту">
                     {editorPhotos.length > 0 && <h4>Вложения <small>{isVkEditor ? `${editorPhotos.length} / 10` : '1 фото'}</small></h4>}
                     {editorPhotos.length ? <>
-                      <PostPhotoCarousel photos={editorPhotos} />
-                      {isVkEditor && <PostPhotoOrder photos={editorPhotos} disabled={saving}
-                        onChange={photos => setEditor(current => current ? withPostPhotos(current, photos) : current)} />}
+                      {isVkEditor ? <PostPhotoOrder photos={editorPhotos} disabled={saving}
+                        onChange={photos => setEditor(current => current ? withPostPhotos(current, photos) : current)} />
+                        : <PostPhotoCarousel photos={editorPhotos} />}
                     </> : null}
                     {uploadProgress && <PostUploadProgress {...uploadProgress} />}
                     <div className="cp-wizard-photo-actions">

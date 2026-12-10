@@ -101,7 +101,7 @@ test('locked report shows only subscribers and the price', () => {
   assert.doesNotMatch(text, /Лучший пост/);
   assert.doesNotMatch(text, /место из/);
   assert.match(text, /Месяц — 699 ₽/);
-  assert.match(text, /app\/account\?utm_source=vk_msg/);
+  assert.match(text, /app\/payment\?utm_source=vk_msg/);
 });
 
 test('reportCommand understands stop and start', () => {

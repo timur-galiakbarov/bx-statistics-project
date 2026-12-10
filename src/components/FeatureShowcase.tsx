@@ -177,7 +177,7 @@ function Showcase({ feature, icon, title, description, items, example }: { featu
   const dayOfferRef = useDayOfferImpression<HTMLButtonElement>(dayOffer ? 'competitors' : undefined);
   const unlock = () => {
     trackPreviewUnlock(feature);
-    navigate(dayOffer ? DAY_PLAN_LINK : '/account');
+    navigate(dayOffer ? DAY_PLAN_LINK : '/payment');
   };
 
   return (
@@ -194,7 +194,7 @@ function Showcase({ feature, icon, title, description, items, example }: { featu
             <button className="primary-button" ref={dayOfferRef} type="button" onClick={unlock}>{dayOffer ?? (price ? `Открыть за ${new Intl.NumberFormat('ru-RU').format(price)} ₽` : 'Выбрать тариф')}</button>
             {dayOffer && price && <button className="secondary-button" type="button" onClick={() => {
               trackPreviewUnlock(feature);
-              navigate('/account?plan=month');
+              navigate('/payment?plan=month');
             }}>Месяц за {new Intl.NumberFormat('ru-RU').format(price)} ₽</button>}
             <small>Доступ к аналитике истёк. Сообщества ВКонтакте можно бесплатно посмотреть в кратком отчёте за неделю.</small>
           </div>

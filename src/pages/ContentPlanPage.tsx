@@ -29,6 +29,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { ApiError, apiDelete, apiGet, apiPatch, apiPost } from '../api/client';
 import { renderContentPlanMarkdown } from '../utils/contentPlanMarkdown';
@@ -518,7 +519,7 @@ const STATUS_LABELS: Record<PlanPost['status'], string> = {
   failed: 'Ошибка публикации',
 };
 
-export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boolean; userId: string }) {
+export function ContentPlanPage({ adminOnly = false, userId, canPublish }: { adminOnly?: boolean; userId: string; canPublish: boolean }) {
   const viewTracked = useRef(false);
   const [meta, setMeta] = useState<Meta | null>(null);
   const [error, setError] = useState('');
@@ -1011,6 +1012,10 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
   };
 
   const save = async (status: 'draft' | 'scheduled') => {
+    if (status === 'scheduled' && !canPublish) {
+      setEditorError('Для автопостинга нужен действующий тариф. Продлите доступ в разделе оплаты.');
+      return;
+    }
     if (!editor || !meta || saving) return;
     const channel = meta.channels.find((item) => item.id === editor.channelId);
     const text = editor.text.trim();
@@ -1089,6 +1094,10 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
   };
 
   const publishNowAction = async () => {
+    if (!canPublish) {
+      setEditorError('Для публикации нужен действующий тариф. Продлите доступ в разделе оплаты.');
+      return;
+    }
     if (!editor || !meta || saving) return;
     const channel = meta.channels.find((item) => item.id === editor.channelId);
     const text = editor.text.trim();
@@ -1516,6 +1525,13 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
           </button>
         </div>
       </div>
+
+      {!canPublish && (
+        <div className="cp-recovery" role="status">
+          <div><strong>Автопостинг доступен с действующим тарифом</strong><p>Черновики можно сохранять. Для публикации сейчас или по расписанию продлите доступ.</p></div>
+          <Link className="secondary-button" to="/payment">Выбрать тариф</Link>
+        </div>
+      )}
 
       {localDraft && !editor && (
         <div className="cp-recovery">
@@ -2443,6 +2459,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
                   </div>
               </section>
               </div>
+              {!canPublish && <p className="cp-muted">Публикация сейчас и по расписанию доступна с действующим тарифом. <Link to="/payment">Выбрать тариф</Link></p>}
               {storageError && <p className="cp-error" role="alert">Текст не сохранился на этом устройстве. Сохраните черновик.</p>}
               {editorError && <div className="cp-error" role="alert">{editorError}</div>}
             </div>
@@ -2457,12 +2474,12 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
               </div>
               <div className="cp-editor-actions">
                 <button className="secondary-button" type="button"
-                  disabled={saving || !editor.text.trim() || textLength > limit || !editorChannel ||
+                  disabled={!canPublish || saving || !editor.text.trim() || textLength > limit || !editorChannel ||
                     editorChannel.status !== 'connected' || !editorChannel.canPost ||
                     Boolean(editor.mediaId && isVkEditor && !meta.vkPhotoEnabled)}
                   onClick={() => setPublishConfirm(true)}>Опубликовать сейчас</button>
                 <button className="primary-button" type="button"
-                  disabled={saving || !editor.text.trim() || textLength > limit || !editorChannel ||
+                  disabled={!canPublish || saving || !editor.text.trim() || textLength > limit || !editorChannel ||
                     editorChannel.status !== 'connected' || !editorChannel.canPost || !editor.date || !editor.time ||
                     Boolean(editor.mediaId && isVkEditor && !meta.vkPhotoEnabled)}
                   onClick={() => void save('scheduled')}>
@@ -2521,7 +2538,7 @@ export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boo
               <button
                 className="primary-button"
                 type="button"
-                disabled={saving}
+                disabled={!canPublish || saving}
                 onClick={() => void publishNowAction()}
               >
                 <Send size={16} aria-hidden="true" /> {saving ? 'Публикуем…' : 'Опубликовать сейчас'}

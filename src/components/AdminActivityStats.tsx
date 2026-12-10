@@ -72,7 +72,8 @@ export const pageLabels: Record<string, string> = {
   '/ad-check': 'Проверка канала',
   '/content': 'Контент',
   '/content-plan': 'Контент-план',
-  '/account': 'Профиль и оплата',
+  '/account': 'Профиль',
+  '/payment': 'Оплата',
   '/admin': 'Админка'
 };
 

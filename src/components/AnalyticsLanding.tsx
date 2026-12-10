@@ -151,7 +151,7 @@ export function AnalyticsLanding({
             <strong>{hasPaidAccess ? `Пробный доступ: ${daysLeft ? `осталось ${daysLeft} ${pluralizeDays(daysLeft)}` : 'последний день'}` : 'Доступ к аналитике закончился'}</strong>
             <span>{hasPaidAccess && activeTo ? `До ${formatDate(activeTo)}. ` : ''}{hasPaidAccess ? 'Дальше' : 'Сообщества VK можно посмотреть в кратком отчёте за неделю. Полный отчёт'} — от 333 ₽ в месяц, без автосписаний.</span>
           </div>
-          <Link className="analytics-landing-access-button" to="/account">Выбрать тариф</Link>
+          <Link className="analytics-landing-access-button" to="/payment">Выбрать тариф</Link>
         </section>
       )}
     </div>

@@ -92,7 +92,7 @@ export const env = {
   authSuccessRedirectUrl: process.env.AUTH_SUCCESS_REDIRECT_URL ?? 'http://localhost:5173/app/dashboard',
   yoomoneyReceiver: process.env.YOOMONEY_RECEIVER ?? '',
   yoomoneyNotificationUrl: process.env.YOOMONEY_NOTIFICATION_URL ?? 'http://localhost:4000/api/payments/callback',
-  yoomoneySuccessUrl: process.env.YOOMONEY_SUCCESS_URL ?? 'http://localhost:5173/app/account?payment=success',
+  yoomoneySuccessUrl: process.env.YOOMONEY_SUCCESS_URL ?? 'http://localhost:5173/app/payment?payment=success',
   yoomoneyNotificationSecret: process.env.YOOMONEY_NOTIFICATION_SECRET ?? '',
   // Web Push: ключи VAPID генерируются один раз (npx web-push generate-vapid-keys).
   vapidPublicKey: process.env.VAPID_PUBLIC_KEY ?? '',

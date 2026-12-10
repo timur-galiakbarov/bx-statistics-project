@@ -14,6 +14,9 @@ const userId = '507f1f77bcf86cd799439011';
 const postId = '507f1f77bcf86cd799439012';
 const req = { user: { id: userId }, header: () => 'visit-123456' } as unknown as Request;
 function tracking(t: TestContext) {
+  t.mock.method(UserModel, 'findById', () => ({ select: () => ({ lean: async () => ({
+    activeTo: new Date(Date.now() + 86400000), hasExactAccessEnd: true, isAdmin: false, enforceAccessRestrictions: false
+  }) }) }));
   const events: any[] = [];
   t.mock.method(ActivityEventModel, 'create', async (value: any) => { events.push(value); return value; });
   const users = t.mock.method(UserModel, 'updateOne', async () => ({}));

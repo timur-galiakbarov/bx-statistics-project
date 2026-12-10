@@ -70,11 +70,11 @@ export function PlatformAccessLock({ platform, activeTo, reportPass = null, isAc
                 <Ticket size={18} />
                 {isActivatingPass ? 'Открываем…' : 'Открыть этот канал бесплатно'}
               </button>
-              <Link className="secondary-button" to="/account">{tariffLabel(price)}</Link>
+              <Link className="secondary-button" to="/payment">{tariffLabel(price)}</Link>
             </>
             : <>
               {dayOffer && <Link className="primary-button" ref={dayOfferRef} to={DAY_PLAN_LINK}>{dayOffer}</Link>}
-              <Link className={dayOffer ? 'secondary-button' : 'primary-button'} to={dayOffer ? '/account?plan=month' : '/account'}>
+              <Link className={dayOffer ? 'secondary-button' : 'primary-button'} to={dayOffer ? '/payment?plan=month' : '/payment'}>
                 <CreditCard size={18} />
                 {tariffLabel(price)}
               </Link>

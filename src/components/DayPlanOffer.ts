@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { apiGet, apiPost } from '../api/client';
 import type { PaymentPlan } from '../api/types';
 
-export const DAY_PLAN_LINK = '/account?plan=day';
+export const DAY_PLAN_LINK = '/payment?plan=day';
 
 export function useDayOffer(place?: 'telegram' | 'competitors') {
   const [price, setPrice] = useState<number>();

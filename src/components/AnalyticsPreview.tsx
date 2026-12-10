@@ -91,7 +91,7 @@ export function AnalyticsPreviewView({ analytics, section, reportPass, isActivat
   const unlock = (target: PreviewUnlockTarget) => {
     trackPreviewUnlock(target);
     if (reportPass?.status === 'available' && highlightReportPassOffer()) return;
-    navigate('/account');
+    navigate('/payment');
   };
   const previousPosts = analytics.previous.wall.available ? analytics.previous.wall.periodPosts : null;
   const postsDelta = previousPosts === null ? null : analytics.wall.periodPosts - previousPosts;
@@ -104,7 +104,7 @@ export function AnalyticsPreviewView({ analytics, section, reportPass, isActivat
     price={price}
     isActivatingPass={isActivatingPass}
     onActivatePass={onActivatePass}
-    onTariff={() => { trackPreviewUnlock('banner'); navigate('/account'); }}
+    onTariff={() => { trackPreviewUnlock('banner'); navigate('/payment'); }}
   />;
 
   if (section !== 'summary') {
@@ -121,7 +121,7 @@ export function AnalyticsPreviewView({ analytics, section, reportPass, isActivat
             return;
           }
           trackPreviewUnlock('section');
-          navigate(dayOffer ? DAY_PLAN_LINK : '/account');
+          navigate(dayOffer ? DAY_PLAN_LINK : '/payment');
         }}>{section === 'competitors' ? dayOffer ?? 'Открыть раздел' : reportPass?.status === 'available' ? 'Открыть бесплатно' : 'Открыть раздел'}</button>
         {section === 'competitors' && <p className="preview-section-note">Конкуренты открываются только на тарифе, бесплатный полный отчёт их не включает.</p>}
       </div>

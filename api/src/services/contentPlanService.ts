@@ -1,3 +1,4 @@
+import { assertContentPlanPublishAccess } from './contentPlanAccess.js';
 import { MAX_VK_PHOTOS, postMediaIds } from './contentPlanAttachments.js';
 import { normalizeTelegramRichText } from './telegramRichText.js';
 import { randomUUID } from 'node:crypto';
@@ -368,6 +369,7 @@ async function validatePostMedia(userId: string, platform: string, value: unknow
 
 export async function createPost(userId: string, input: PostInput): Promise<ContentPlanPostDto> {
   const channel = await ownedChannel(userId, input.channelId);
+  if (input.status === 'scheduled') await assertContentPlanPublishAccess(userId);
   const mediaIds = await validatePostMedia(userId, channel.platform, input.mediaIds !== undefined ? input.mediaIds : input.mediaId);
   const mediaId = mediaIds[0];
   const fields = postFields(input, channel, mediaId);
@@ -394,6 +396,7 @@ export async function updatePost(userId: string, id: string, input: PostInput): 
     throw new DomainError('Опубликованный пост нельзя редактировать.', { status: 409, code: 'CONTENT_PLAN_POST_LOCKED' });
   }
   const channel = await ownedChannel(userId, input.channelId ?? String(post.channelId));
+  if (input.status === 'scheduled') await assertContentPlanPublishAccess(userId);
   const mediaIds = await validatePostMedia(userId, channel.platform, input.mediaIds !== undefined ? input.mediaIds
     : input.mediaId !== undefined ? input.mediaId : postMediaIds(post), id);
   const mediaId = mediaIds[0];

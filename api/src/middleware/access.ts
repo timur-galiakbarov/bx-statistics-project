@@ -11,7 +11,7 @@ function getAccessEnd(activeTo: string) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-export function hasActiveAccess(user: Express.Request['user']) {
+export function hasActiveAccess(user: Pick<NonNullable<Express.Request['user']>, 'activeTo' | 'activeToExact' | 'isAdmin' | 'enforceAccessRestrictions'> | null | undefined) {
   if (!user) {
     return false;
   }

@@ -155,7 +155,7 @@ export function weeklyReportMessage(options: WeeklyReportMessageOptions) {
     const price = `Месяц — ${options.monthPriceRub} ₽.`;
     lines.push(
       `Лучшие посты недели и сравнение с конкурентами — с доступом. ${price}`,
-      `Продлить: ${options.siteUrl}/app/account?${reportLinkMarks}`
+      `Продлить: ${options.siteUrl}/app/payment?${reportLinkMarks}`
     );
   } else {
     lines.push(`Вся аналитика: ${options.siteUrl}/app/dashboard?${reportLinkMarks}`);

@@ -238,7 +238,7 @@ export function PlacementsPage({ groups }: { groups: SavedGroup[] }) {
       </section>
 
         {message && <div className="span-2 placements-notice" role="alert">{message}
-          {limitReached && usage && !usage.paid && <> <Link to="/account" onClick={() => trackPlacementEvent('placement_paywall_click', 'limit')}>Посмотреть тарифы</Link></>}
+          {limitReached && usage && !usage.paid && <> <Link to="/payment" onClick={() => trackPlacementEvent('placement_paywall_click', 'limit')}>Посмотреть тарифы</Link></>}
         </div>}
 
       {isLoading && <div className="panel span-2 analytics-loading" aria-live="polite" role="status"><div><strong><Sparkles size={16} aria-hidden="true" /> {step.text}</strong><span>Обычно подбор занимает около минуты · {elapsed} сек.</span></div><div className="analytics-loading-progress" role="progressbar" aria-label="Загрузка"><span /></div></div>}
@@ -374,7 +374,7 @@ function PlacementsReport({ result, shortlisted, onToggle, shortlistCount, onOpe
         {lockedCount > 0 && <div className="placements-paywall">
           <Lock size={16} aria-hidden="true" />
           <span>Просмотры и подробности ещё {lockedCount} {plural(lockedCount, 'площадки', 'площадок', 'площадок')} доступны с тарифом.</span>
-          <Link className="placements-secondary" to="/account" onClick={() => trackPlacementEvent('placement_paywall_click', 'rows')}>Посмотреть тарифы</Link>
+          <Link className="placements-secondary" to="/payment" onClick={() => trackPlacementEvent('placement_paywall_click', 'rows')}>Посмотреть тарифы</Link>
         </div>}
         <p className="placements-data-date">Обновлено {new Date(result.loadedAt).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}. Отобрано из {result.candidates} сообществ.</p>
     <details className="placements-method">

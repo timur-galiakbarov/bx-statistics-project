@@ -51,3 +51,13 @@ export function getMonthlyPriceRub(plan: PaymentPlan) {
 
   return plan.months ? Math.round(plan.priceRub / plan.months) : null;
 }
+
+/** Сначала обычные сроки, затем доступные этому пользователю сутки и административный тест. */
+export function getPaymentPlanOptions(plans: PaymentPlan[]) {
+  return [...getTermPlans(plans), ...plans.filter((plan) => plan.id === 'day'), ...plans.filter((plan) => plan.id === 'admin-test')];
+}
+
+/** Ссылка выбирает только доступный срок. Иначе показываем месяц или первый доступный вариант. */
+export function getSelectedPaymentPlan(plans: PaymentPlan[], requestedId: string): PaymentPlan | undefined {
+  return plans.find((plan) => plan.id === requestedId) ?? plans.find((plan) => plan.id === 'month') ?? plans[0];
+}

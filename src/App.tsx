@@ -26,6 +26,8 @@ import { PushPrompt } from './components/PushPrompt';
 import { isVkReportPromptDismissed, VkReportPrompt, wasVkReportPromptShownThisVisit } from './components/VkReports';
 import { DashboardPage } from './pages/DashboardPage';
 import { AccountPage } from './pages/AccountPage';
+import { PaymentPage } from './pages/PaymentPage';
+import { getLegacyPaymentPath } from './utils/accountNavigation';
 import { AdCheckPage } from './pages/AdCheckPage';
 import { AdminPage } from './pages/AdminPage';
 import { PlacementsPage } from './pages/PlacementsPage';
@@ -54,7 +56,7 @@ const navItems: NavItem[] = [
   { to: '/posts', label: 'Идеи для постов', icon: Newspaper, description: 'Лучшие посты в вашей нише' },
   { to: '/content', label: 'Контент', icon: Sparkles, description: 'Проекты, идеи и черновики с ИИ', adminOnly: true },
   { to: '/ad-check', label: 'Проверка канала', icon: ClipboardCheck, adminOnly: true },
-  { to: '/account', label: 'Профиль и оплата', icon: CreditCard }
+  { to: '/payment', label: 'Оплата', icon: CreditCard }
 ];
 
 const adminNavItem: NavItem = { to: '/admin', label: 'Админка', icon: Shield, adminOnly: true };
@@ -243,7 +245,9 @@ export function App() {
 
   const closeMobileMenu = () => setIsMobileMenuOpen(false);
 
+  const legacyPaymentPath = getLegacyPaymentPath(location.search, location.hash);
   const title = useMemo(() => {
+    if (location.pathname === '/account') return 'Профиль';
     return [...navItems, adminNavItem].find((item) => location.pathname.startsWith(item.to))?.label ?? 'Socstat';
   }, [location.pathname]);
   const featureEnabled: Record<NonNullable<NavItem['feature']>, boolean> = {
@@ -366,14 +370,17 @@ export function App() {
               />
             }
           />
-          <Route path="/account" element={<AccountPage user={user} groups={groups} hasPaidAccess={hasPaidAccess} onAccountChanged={loadAccount} onLogout={logout} />} />
+          <Route path="/account" element={legacyPaymentPath
+            ? <Navigate replace to={legacyPaymentPath} />
+            : <AccountPage user={user} groups={groups} hasPaidAccess={hasPaidAccess} onAccountChanged={loadAccount} onLogout={logout} />} />
+          <Route path="/payment" element={<PaymentPage user={user} hasPaidAccess={hasPaidAccess} onAccountChanged={loadAccount} />} />
           <Route
             path="/analytics"
             element={<AnalyticsPage key={user?.activeToExact && hasPaidAccess ? 'day-access' : 'analytics'} isAdmin={Boolean(user?.isAdmin)} groups={groups} hasPaidAccess={Boolean(hasPaidAccess)} isTrialActive={isTrialActive} activeTo={user?.activeTo} reportPass={user?.reportPass ?? null} onAccountChange={loadAccount} />}
           />
           <Route path="/ad-check" element={user?.isAdmin ? <AdCheckPage /> : <Navigate to="/dashboard" replace />} />
           <Route path="/placements" element={user?.placementsEnabled ? <PlacementsPage groups={groups} /> : <Navigate to="/dashboard" replace />} />
-          <Route path="/content-plan" element={user?.contentPlanEnabled ? <ContentPlanPage key={user.id || user.vkId} userId={user.id || user.vkId || ''} adminOnly={user.contentPlanMode === 'admins'} /> : <Navigate to="/dashboard" replace />} />
+          <Route path="/content-plan" element={user?.contentPlanEnabled ? <ContentPlanPage canPublish={Boolean(hasPaidAccess)} key={user.id || user.vkId} userId={user.id || user.vkId || ''} adminOnly={user.contentPlanMode === 'admins'} /> : <Navigate to="/dashboard" replace />} />
           <Route path="/compare" element={hasPaidAccess ? <ComparePage groups={groups} user={user} /> : <CompareShowcase />} />
           <Route path="/posts" element={hasPaidAccess ? <PostsPage groups={groups} /> : <PostsShowcase />} />
           <Route path="/content" element={user?.isAdmin ? <ContentPage /> : <Navigate to="/dashboard" replace />} />

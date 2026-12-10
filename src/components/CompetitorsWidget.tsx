@@ -49,7 +49,7 @@ function CompetitorsTeaser() {
         <span className="competitors-widget-body"><strong>{row.name}</strong><small>{row.count} {plural(row.count)} · пример</small><Places summary={row.summary} /></span>
       </div>
     </li>)}</ul>
-    <Link className="competitors-widget-cta" to="/account" onClick={() => trackCompetitorsWidget('teaser')}>Подключить тариф<ArrowRight size={16} /></Link>
+    <Link className="competitors-widget-cta" to="/payment" onClick={() => trackCompetitorsWidget('teaser')}>Подключить тариф<ArrowRight size={16} /></Link>
   </section>;
 }
 

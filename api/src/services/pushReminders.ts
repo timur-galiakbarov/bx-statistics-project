@@ -136,7 +136,7 @@ export async function sendExpiryReminders(now = new Date()) {
     const message = expiryReminderMessage(kind, { activeTo: user.activeTo, isTrial });
     const delivered = await sendPushToUser(user._id, {
       ...message,
-      url: `/app/account?from=push_${kind}`,
+      url: `/app/payment?from=push_${kind}`,
       deliveryId,
       tag: 'socstat-expiry'
     });

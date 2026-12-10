@@ -7,6 +7,7 @@ import { env } from '../config/env.js';
 import { DomainError } from '../errors/domainError.js';
 import { ContentPlanPostModel } from '../models/ContentPlanPost.js';
 import { ContentPlanChannelModel } from '../models/ContentPlanChannel.js';
+import { UserModel } from '../models/User.js';
 import { VkTokenModel } from '../models/VkToken.js';
 import { createPost, updatePost, toPostDto } from './contentPlanService.js';
 import { publishNow, publishDuePost } from './contentPlanPublisher.js';
@@ -38,6 +39,9 @@ function settings(t: TestContext) {
 
 function editing(t: TestContext) {
   settings(t);
+  t.mock.method(UserModel, 'findById', () => ({ select: () => ({ lean: async () => ({
+    activeTo: new Date(Date.now() + 86400000), hasExactAccessEnd: true, isAdmin: false, enforceAccessRestrictions: false
+  }) }) }));
   const channel = { _id: channelId, userId, platform: 'vk', status: 'connected', canPost: true };
   t.mock.method(ContentPlanChannelModel, 'findOne', () => ({ lean: async () => channel }));
   const confirm = t.mock.method(media(), 'findOneAndUpdate', async (filter: any) => filter.userId === userId ? { type: 'image/png' } : null);
@@ -90,6 +94,9 @@ test('editing can reorder and remove all photos without leaving a stale legacy a
 
 function publishing(t: TestContext, failPhoto = 0, legacy = false, transientFailures = 0) {
   settings(t);
+  t.mock.method(UserModel, 'findById', () => ({ select: () => ({ lean: async () => ({
+    activeTo: new Date(Date.now() + 86400000), hasExactAccessEnd: true, isAdmin: false, enforceAccessRestrictions: false
+  }) }) }));
   const activity = t.mock.method(ActivityEventModel, 'create', async () => ({}));
   const post: any = { _id: postId, channelId, userId, platform: 'vk', status: 'publishing', text: 'Порядок',
     ...(legacy ? { mediaId: ids[0] } : { mediaId: ids[2], mediaIds: [ids[2], ids[0], ids[1]] }) };
@@ -189,6 +196,9 @@ test('scheduled single-photo legacy publication remains supported without carous
 
 test('cleanup retains all carousel images while a post is scheduled', async (t) => {
   settings(t);
+  t.mock.method(UserModel, 'findById', () => ({ select: () => ({ lean: async () => ({
+    activeTo: new Date(Date.now() + 86400000), hasExactAccessEnd: true, isAdmin: false, enforceAccessRestrictions: false
+  }) }) }));
   const expired = ids.slice(0, 3).map((_id) => ({ _id, cleanupAt: new Date(0), deleting: false }));
   t.mock.method(media(), 'find', () => ({ sort: () => ({ limit: () => ({ lean: async () => expired }) }) }));
   const post = t.mock.method(ContentPlanPostModel, 'findOne', (_filter: any) => ({ select: () => ({ lean: async () => ({ status: 'scheduled' }) }) }));
@@ -227,4 +237,26 @@ test('retry limit preserves all files and never creates an incomplete post', asy
   assert.equal(f.wallCalls, 0);
   assert.deepEqual(f.erased, []);
   assert.ok(f.fail.mock.calls.some(call => (call.arguments[1] as any).$set['publishProgress.phase'] === 'failed'));
+});
+
+test('expiry during image upload stops the final VK publication and preserves uploaded originals', async t => {
+  const f = publishing(t);
+  let expired = false;
+  t.mock.method(UserModel, 'findById', () => ({ select: () => ({ lean: async () => ({
+    activeTo: new Date(Date.now() + (expired ? -60000 : 60000)), hasExactAccessEnd: true, isAdmin: false, enforceAccessRestrictions: false
+  }) }) }));
+  const previousFetch = globalThis.fetch;
+  t.mock.method(globalThis, 'fetch', async (target: any, init: any) => {
+    const result = await previousFetch(target, init);
+    // The last photo has uploaded, but wall.post has not been called yet.
+    if (String(target) === process.env.CONTENT_PLAN_VK_PHOTO_RELAY_URL && f.uploaded.length === 3) expired = true;
+    return result;
+  });
+  await assert.rejects(publishNow(userId, postId), hasCode('ACCESS_EXPIRED'));
+  assert.equal(f.wallCalls, 0);
+  assert.equal(f.erased.length, 0);
+  assert.equal(f.published.mock.calls.length, 0);
+  const changes = (f.fail.mock.calls.at(-1)?.arguments[1] as any).$set;
+  assert.equal(changes.status, 'failed');
+  assert.equal(changes.nextAttemptAt, null);
 });

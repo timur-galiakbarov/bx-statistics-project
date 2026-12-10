@@ -64,6 +64,6 @@ export function ReportPassNotice({ expiresAt }: { expiresAt: string }) {
   return <div className="panel span-2 report-pass-notice">
     <Ticket size={20} />
     <span><strong>Открыто по бесплатному пропуску</strong> · до {formatPassMoment(expiresAt)}. Все источники без ограничений — на тарифе.</span>
-    <Link className="secondary-button" to="/account">{tariffLabel(price)}</Link>
+    <Link className="secondary-button" to="/payment">{tariffLabel(price)}</Link>
   </div>;
 }

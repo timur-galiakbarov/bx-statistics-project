@@ -45,3 +45,21 @@ test('процент выгоды считается от цены того же
   assert.equal(getTermSavingsPercent(year), null);
   assert.equal(getTermSavingsPercent({ ...quarter, priceRub: 3 * month.priceRub }, month), null);
 });
+
+test('оплата выбирает только доступный срок, сохраняет сутки и административный тест', async () => {
+  const { getPaymentPlanOptions, getSelectedPaymentPlan } = await import('./pricing');
+  const month = plan({ id: 'month', priceRub: 699, months: 1 });
+  const year = plan({ id: 'year', priceRub: 3990, months: 12 });
+  const day = plan({ id: 'day', priceRub: 249 });
+  const admin = plan({ id: 'admin-test', priceRub: 29 });
+  const options = getPaymentPlanOptions([admin, year, day, month]);
+  assert.deepEqual(options.map((item) => item.id), ['month', 'year', 'day', 'admin-test']);
+  assert.equal(getSelectedPaymentPlan(options, 'month'), month);
+  assert.equal(getSelectedPaymentPlan(options, 'year'), year);
+  assert.equal(getSelectedPaymentPlan(options, 'day'), day);
+  assert.equal(getSelectedPaymentPlan(options, 'admin-test'), admin);
+  assert.equal(getSelectedPaymentPlan([month, year], 'day'), month);
+  assert.equal(getSelectedPaymentPlan([month, year], 'invalid'), month);
+  assert.equal(getSelectedPaymentPlan([year], 'month'), year);
+  assert.equal(getSelectedPaymentPlan([], 'month'), undefined);
+});

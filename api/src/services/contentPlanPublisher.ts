@@ -1,3 +1,4 @@
+import { assertContentPlanPublishAccess } from './contentPlanAccess.js';
 import { trackActivity } from './activityTracking.js';
 import type { PublishProgress } from './contentPlanProgress.js';
 import { MAX_VK_PHOTOS, postMediaIds } from './contentPlanAttachments.js';
@@ -56,6 +57,13 @@ async function markVkChannelError(channelId: any, error: DomainError) {
 }
 
 async function sendAndUpdate(post: any): Promise<ContentPlanPostDto> {
+  // Тариф мог закончиться после планирования или начала ручной публикации.
+  try {
+    await assertContentPlanPublishAccess(String(post.userId));
+  } catch (error) {
+    if (error instanceof DomainError) await failPost(post, error);
+    throw error;
+  }
   const mediaIds = postMediaIds(post);
   const progress: PublishProgress = { phase: 'preparing', total: mediaIds.length, completed: 0, current: 0,
     attempt: 0, maxAttempts: post.platform === 'vk' ? VK_PHOTO_MAX_ATTEMPTS : 1, updatedAt: new Date() };
@@ -103,6 +111,7 @@ async function sendAndUpdate(post: any): Promise<ContentPlanPostDto> {
         }
       }
       await report({ phase: 'publishing' });
+      await assertContentPlanPublishAccess(String(post.userId));
       const sent = await sendVkPost(token, channel.externalId, markdownToVkText(post.text), attachment);
       externalPostId = String(sent.postId);
       externalUrl = sent.url;
@@ -110,6 +119,7 @@ async function sendAndUpdate(post: any): Promise<ContentPlanPostDto> {
       const bot = await getBotTokenForChannel(channel);
       botId = bot.botId;
       await report({ phase: 'publishing', current: mediaIds.length, attempt: 1 });
+      await assertContentPlanPublishAccess(String(post.userId));
       const sent = await sendTelegramMessage(bot.token, channel.externalId, channel.handle, (post.telegramHtml ?? markdownToTelegramHtml(post.text)), mediaIds[0] ? mediaReadUrl(mediaIds[0]) : undefined);
       externalPostId = String(sent.messageId);
       externalUrl = sent.url;
@@ -182,6 +192,7 @@ export async function publishNow(userId: string, postId: string): Promise<Conten
   if (!mongoose.isValidObjectId(postId)) {
     throw new DomainError('Пост не найден.', { status: 404, code: 'CONTENT_PLAN_POST_NOT_FOUND' });
   }
+  await assertContentPlanPublishAccess(userId);
   const post = await ContentPlanPostModel.findOneAndUpdate(
     { _id: postId, userId, status: { $in: ['draft', 'scheduled', 'failed'] } },
     { $set: { status: 'publishing', error: '' }, $unset: { publishProgress: 1 }, $inc: { attempts: 1 } },

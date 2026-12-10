@@ -243,7 +243,7 @@ function CompetitorsContent({ platform, sourceId, sourceName }: Props) {
     </>;
   };
 
-  if (locked) return <section className="panel span-2 competitors-panel" aria-label="Конкуренты"><div className="competitors-state"><Users size={28} /><h3>Сравнение доступно на активном тарифе</h3><p>Продлите доступ, чтобы добавлять конкурентов и смотреть сравнение.</p><Link className="primary-button" ref={dayOfferRef} to={dayOffer ? DAY_PLAN_LINK : '/account'}>{dayOffer ?? 'Перейти к оплате'}</Link></div></section>;
+  if (locked) return <section className="panel span-2 competitors-panel" aria-label="Конкуренты"><div className="competitors-state"><Users size={28} /><h3>Сравнение доступно на активном тарифе</h3><p>Продлите доступ, чтобы добавлять конкурентов и смотреть сравнение.</p><Link className="primary-button" ref={dayOfferRef} to={dayOffer ? DAY_PLAN_LINK : '/payment'}>{dayOffer ?? 'Перейти к оплате'}</Link></div></section>;
 
   return <div className="span-2 competitors-panel">
     <div className="competitors-topbar">

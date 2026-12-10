@@ -387,7 +387,7 @@ function CommunityAnalyticsPage({
   const unlockPreview = (target: PreviewUnlockTarget) => {
     trackPreviewUnlock(target);
     if (reportPass?.status === 'available' && highlightReportPassOffer()) return;
-    navigate('/account');
+    navigate('/payment');
   };
 
   const activateReportPass = async () => {

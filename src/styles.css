@@ -5240,7 +5240,8 @@ p.competitors-error { margin-top: 12px !important; padding: 10px 12px; border-ra
 .placements-stamp { color: var(--pl-faint); font-size: 11.5px; white-space: nowrap; }
 .placements-toolbar { align-items: center; display: flex; flex-wrap: wrap; gap: 7px; margin: 12px 0 9px; }
 .placements-chip { align-items: center; background: #fff; border: 1px solid var(--pl-line); border-radius: 8px; color: #4d575f; display: inline-flex; font-size: 12.5px; gap: 6px; height: 31px; padding: 0 11px; white-space: nowrap; }
-.placements-chip:hover:enabled { background: var(--pl-soft); }
+.placements-chip:hover:enabled:not([aria-pressed="true"]) { background: var(--pl-soft); }
+.placements-chip[aria-pressed="true"]:hover:enabled { background: #3d4a59; border-color: #3d4a59; }
 .placements-chip[aria-pressed="true"] { background: #344154; border-color: #344154; color: #fff; }
 .placements-chip:disabled { cursor: default; opacity: .45; }
 .placements-chip small { color: var(--pl-faint); font-size: 11px; }

@@ -1,7 +1,7 @@
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { connectDatabase } from './db/database.js';
-import { backfillPaymentPaidAt, backfillTelegramSnapshotSources, migrateTelegramPeerAccounts } from './db/migrations.js';
+import { backfillPaymentPaidAt, backfillTelegramSnapshotSources, migratePlacementShortlistChannels, migrateTelegramPeerAccounts } from './db/migrations.js';
 import { seedDevelopmentData } from './db/seed.js';
 import { connectRedis } from './services/redis.js';
 import { startContentPlanScheduler } from './services/contentPlanScheduler.js';
@@ -14,6 +14,7 @@ async function bootstrap() {
   await backfillPaymentPaidAt();
   await migrateTelegramPeerAccounts();
   await backfillTelegramSnapshotSources();
+  await migratePlacementShortlistChannels();
   // Redis protects the shared Telegram session, but an outage must not take down
   // unrelated API routes and turn the whole site into a 502.
   void connectRedis().then(

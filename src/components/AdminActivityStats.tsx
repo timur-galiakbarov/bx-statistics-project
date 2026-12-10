@@ -52,8 +52,8 @@ export const actionLabels: Record<string, string> = {
   ad_check_run: 'Проверил канал перед рекламой',
   placement_search: 'Подобрал площадки',
   placement_limit: 'Упёрся в лимит подборов',
-  placement_select: 'Добавил площадку в подборку',
-  placement_status: 'Сменил статус площадки в подборке',
+  placement_select: 'Добавил площадку в кампанию',
+  placement_status: 'Сменил статус площадки в кампании',
   placement_open: 'Открыл площадку из подбора',
   placement_price: 'Ввёл цену в подборе',
   placement_filter: 'Включил категорию в подборе',
@@ -387,7 +387,7 @@ function PlacementStatsPanel({ days }: { days: number }) {
             { label: 'Подбирали площадки', value: stats.users, note: `${formatNumber(stats.searches)} подборов` },
             { label: 'Подбирали в 2+ разных дня', value: stats.repeatUsers, note: formatShare(stats.repeatUsers, stats.users) },
             { label: 'Открыли площадку или контакт', value: stats.openUsers, note: stats.sizeMatchOpenShare === null ? formatShare(stats.openUsers, stats.users) : `${formatShare(stats.openUsers, stats.users)} · сопоставимые по размеру ${share(stats.sizeMatchOpenShare)}` },
-            { label: 'Добавили в подборку', value: stats.selectUsers, note: `${formatNumber(stats.selectedCommunities)} площадок` },
+            { label: 'Добавили в кампанию', value: stats.selectUsers, note: `${formatNumber(stats.selectedCommunities)} площадок` },
             { label: 'Записали цену', value: stats.priceUsers, note: formatShare(stats.priceUsers, stats.users) },
             { label: 'Упёрлись в дневной лимит', value: stats.limitUsers, note: formatShare(stats.limitUsers, stats.users) },
             { label: 'Нажали на тариф', value: stats.paywallClicks.rows + stats.paywallClicks.limit, note: `под таблицей ${formatNumber(stats.paywallClicks.rows)}, при лимите ${formatNumber(stats.paywallClicks.limit)}` },
@@ -415,7 +415,7 @@ function PlacementStatsPanel({ days }: { days: number }) {
       )}
       {stats && (
         <p className="activity-note">
-          Подборки сейчас: {formatNumber(stats.shortlist.users)} польз., {formatNumber(stats.shortlist.items)} площадок, с ценой {formatNumber(stats.shortlist.withPrice)}
+          Кампании сейчас: {formatNumber(stats.shortlist.users)} польз., {formatNumber(stats.shortlist.items)} площадок, с ценой {formatNumber(stats.shortlist.withPrice)}
           {Object.keys(stats.shortlist.statuses).length > 0 && ` · ${Object.entries(stats.shortlist.statuses).map(([status, count]) => `${shortlistStatusLabels[status] ?? status}: ${formatNumber(count)}`).join(', ')}`}
         </p>
       )}

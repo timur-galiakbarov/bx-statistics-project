@@ -5,7 +5,7 @@ import { requireUser } from '../middleware/auth.js';
 import { trackActivity } from '../services/activityTracking.js';
 import { isFeatureEnabledFor } from '../services/featureFlags.js';
 import { getPlacementUsage, runPlacementSearch, searchCities } from '../services/placementSearchService.js';
-import { addToShortlist, getShortlist, removeFromShortlist, updateShortlistItem } from '../services/placementShortlistService.js';
+import { addToShortlist, channelFilterFromQuery, getShortlist, removeFromShortlist, sanitizeChannelId, updateShortlistItem } from '../services/placementShortlistService.js';
 import { redis } from '../services/redis.js';
 import { rememberViewedSource } from '../services/snapshotService.js';
 
@@ -24,7 +24,8 @@ placementsRouter.use(async (req, res, next) => {
 // The shortlist lives in MongoDB and works without Redis. Adding a community also puts it into the nightly snapshots.
 placementsRouter.get('/shortlist', async (req, res, next) => {
   try {
-    res.json({ success: true, data: await getShortlist(req.user!.id) });
+    // channelId — кампания канала; без параметра отдаём всё (админка и старые клиенты).
+    res.json({ success: true, data: await getShortlist(req.user!.id, channelFilterFromQuery(req.query.channelId)) });
   } catch (error) { next(error); }
 });
 
@@ -39,7 +40,7 @@ placementsRouter.post('/shortlist', async (req, res, next) => {
 
 placementsRouter.patch('/shortlist/:groupId', async (req, res, next) => {
   try {
-    const { item, patch } = await updateShortlistItem(req.user!.id, Number(req.params.groupId), req.body);
+    const { item, patch } = await updateShortlistItem(req.user!.id, Number(req.params.groupId), sanitizeChannelId(req.query.channelId), req.body);
     if (patch.status) trackActivity(req, 'placement_status', { platform: 'vk', label: patch.status });
     res.json({ success: true, data: item });
   } catch (error) { next(error); }
@@ -47,7 +48,7 @@ placementsRouter.patch('/shortlist/:groupId', async (req, res, next) => {
 
 placementsRouter.delete('/shortlist/:groupId', async (req, res, next) => {
   try {
-    await removeFromShortlist(req.user!.id, Number(req.params.groupId));
+    await removeFromShortlist(req.user!.id, Number(req.params.groupId), sanitizeChannelId(req.query.channelId));
     res.json({ success: true });
   } catch (error) { next(error); }
 });

@@ -118,7 +118,11 @@ export type PlacementRow = {
   complete: boolean;
   contacts: PlacementContact[];
   messageUrl: string;
+  /** Несколько постов, по которым модель решала: пара обычных и один рекламный. */
+  samples: PlacementSample[];
 };
+
+export type PlacementSample = { text: string; date: string; comments: number | null; views: number | null; ad: boolean };
 
 /** A row past the free limit: what it is, without the metrics and the model's notes. */
 export type PlacementLockedRow = Pick<PlacementRow, 'id' | 'name' | 'url' | 'photo' | 'members' | 'kind' | 'sizeMatch'> & { locked: true };
@@ -282,6 +286,12 @@ export function buildRow(group: VkSearchGroup, items: VkPost[] | null, verdict: 
     : early && source.subscribers ? Math.round(early.views / source.subscribers * 1_000) / 10 : null;
   const silent = items !== null && summary.postsPerDay === 0;
   const signals = adSignals(group, items ?? [], summary.ads.posts, now);
+  // Пара обычных постов и один рекламный: по ним видно, что за площадка и как в ней выглядит реклама.
+  const plain = source.posts.filter((post) => !post.ad && post.text.trim()).slice(0, 2);
+  const ad = source.posts.find((post) => post.ad && post.text.trim());
+  const samples = [...plain, ...(ad ? [ad] : [])]
+    .sort((left, right) => right.date.localeCompare(left.date))
+    .map((post) => ({ text: post.text.trim().slice(0, 220), date: post.date, comments: post.comments, views: post.views, ad: Boolean(post.ad) }));
   return {
     id: group.id,
     name: group.name,
@@ -309,7 +319,8 @@ export function buildRow(group: VkSearchGroup, items: VkPost[] | null, verdict: 
     engagement: summary.engagement,
     complete: source.complete,
     contacts: contactsOf(group),
-    messageUrl: `https://vk.com/im?sel=-${group.id}`
+    messageUrl: `https://vk.com/im?sel=-${group.id}`,
+    samples
   };
 }
 

@@ -1,4 +1,5 @@
 import { PaymentModel } from '../models/Payment.js';
+import { PlacementShortlistModel } from '../models/PlacementShortlist.js';
 import { SnapshotSourceModel } from '../models/SnapshotSource.js';
 import { TelegramPeerModel } from '../models/TelegramPeer.js';
 
@@ -35,4 +36,23 @@ export async function backfillTelegramSnapshotSources() {
     updateOne: { filter: { platform: 'telegram', externalId: username }, update: { $setOnInsert: { note: 'telegram-peer' } }, upsert: true }
   })), { ordered: false });
   if (result.upsertedCount) console.log(`Added ${result.upsertedCount} Telegram channels to daily snapshots`);
+}
+
+/**
+ * До 2026-12-10 подборка была одна на пользователя, а площадка уникальна парой userId+groupId.
+ * Теперь у каждого канала своя кампания: старым записям проставляем channelId: null (подбор по описанию)
+ * и меняем уникальный индекс на userId+channelId+groupId. Повторный запуск ничего не меняет.
+ */
+export async function migratePlacementShortlistChannels() {
+  const result = await PlacementShortlistModel.updateMany(
+    { channelId: { $exists: false } },
+    { $set: { channelId: null } },
+    { timestamps: false }
+  );
+  if (result.modifiedCount) console.log(`Added channelId to ${result.modifiedCount} shortlist items`);
+  const indexes = await PlacementShortlistModel.collection.indexes().catch(() => []);
+  if (indexes.some((index) => index.name === 'userId_1_groupId_1')) {
+    await PlacementShortlistModel.collection.dropIndex('userId_1_groupId_1');
+  }
+  await PlacementShortlistModel.createIndexes();
 }

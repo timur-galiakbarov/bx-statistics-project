@@ -944,10 +944,18 @@ export type PlacementRow = {
   complete: boolean;
   contacts: Array<{ label: string; url: string }>;
   messageUrl: string;
+  /** Пара обычных постов и один рекламный — по ним модель решала и их видно в карточке площадки. */
+  samples: PlacementSample[];
 };
+
+/** Пост, по которому оценивали площадку. */
+export type PlacementSample = { text: string; date: string; comments: number | null; views: number | null; ad: boolean };
 
 /** Строка сверх бесплатного лимита: без метрик и выводов модели. */
 export type PlacementLockedRow = Pick<PlacementRow, 'id' | 'name' | 'url' | 'photo' | 'members' | 'kind' | 'sizeMatch'> & { locked: true };
+
+/** Канал, который рекламируем: к нему привязана кампания и сравнение размеров. */
+export type PlacementChannel = { id: string; name: string; photo: string | null; members: number; views: number | null };
 
 /** Своя группа, от которой начат подбор. */
 export type PlacementOwnGroup = { id: number; name: string; url: string; photo: string | null; members: number; views: number | null; closed: boolean };
@@ -973,21 +981,60 @@ export type PlacementSearchResult = {
 export type ShortlistStatus = 'new' | 'contacted' | 'answered' | 'agreed' | 'published' | 'declined';
 
 /** Площадка в подборке: снимок строки подбора и записи пользователя о переговорах. */
+/** Результат размещения по ночным срезам канала; reason — почему цифры ещё нет. */
+export type PlacementOutcome = {
+  ready: boolean;
+  reason: 'pending' | 'no-data' | 'no-baseline' | null;
+  gained: number | null;
+  baseline: number | null;
+  baselineKnown: boolean;
+  days: number;
+  from: string | null;
+  to: string | null;
+  costPerSubscriber: number | null;
+  costPerThousand: number | null;
+};
+
 export type ShortlistItem = {
   groupId: number;
+  /** Канал кампании; null — подбор по описанию без канала. */
+  channelId: string | null;
   name: string;
   url: string;
   photo: string | null;
   members: number;
   views: number | null;
   viewsToSubscribers: number | null;
+  viewsLower: number | null;
+  viewsUpper: number | null;
+  viewsEarly: boolean;
   sellsAds: 'yes' | 'likely' | 'unknown';
   contacts: Array<{ label: string; url: string }>;
   messageUrl: string;
   task: string;
+  reason: string;
+  advertisers: string;
+  priceHint: string | null;
+  promoPosts: number;
+  adsPerWeek: number;
+  complete: boolean;
+  samples: PlacementSample[];
   status: ShortlistStatus;
   price: number | null;
   note: string;
+  priceHistory: Array<{ price: number; at: string }>;
+  publishedAt: string | null;
+  /** Результат прошлого размещения, сохранённый при повторе. */
+  lastPlacement: {
+    publishedAt: string;
+    price: number | null;
+    gained: number | null;
+    costPerSubscriber: number | null;
+    measuredAt: string | null;
+    views: number | null;
+  } | null;
+  /** Результат текущего размещения; считается при чтении подборки. */
+  outcome: PlacementOutcome | null;
   addedAt: string;
   updatedAt: string;
 };

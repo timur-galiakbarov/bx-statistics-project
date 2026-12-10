@@ -5,7 +5,8 @@ import { fallbackPlan, mentionsCity, parsePlan, parsePrefilter, parseVerdicts, r
 import { buildQueries, buildRow, cityStemsOf, districtCity, extractGroupRef, lockRows, pickShortlist, postTexts, sizeRangeFor, sortRows, type PlacementRow } from './placementSearchService.js';
 import { parseSearchLabel } from './placementStatsService.js';
 import { adSignals, findPriceHint, isPromoPost } from './placementAdSignals.js';
-import { sanitizeShortlistItem, sanitizeShortlistPatch } from './placementShortlistService.js';
+import { channelFilterFromQuery, sanitizeChannelId, sanitizeShortlistItem, sanitizeShortlistPatch } from './placementShortlistService.js';
+import { computePlacementOutcome } from './placementOutcome.js';
 
 const now = new Date('2026-10-28T12:00:00Z').getTime();
 const plan = (overrides: Partial<PlacementPlan> = {}): PlacementPlan => ({ type: 'business', local: true, city: 'Уфа', audience: '', queries: ['автолюбители', 'шины'], competitors: [], ...overrides });
@@ -246,8 +247,10 @@ test('в подборку попадает проверенный снимок �
     sellsAds: 'yes', contacts: [{ label: 'Реклама', url: 'https://vk.com/id5' }, { label: 'Сайт', url: 'https://evil.example' }], status: 'published', task: 'switchbreak!'
   });
   assert.deepEqual(item, {
-    groupId: 42, name: 'Nintendo Switch | 2', url: 'https://vk.com/ns2', photo: null, members: 23_862, views: 4_880, viewsToSubscribers: null,
-    sellsAds: 'yes', contacts: [{ label: 'Реклама', url: 'https://vk.com/id5' }], messageUrl: 'https://vk.com/im?sel=-42', task: 'switchbreak!'
+    channelId: null, groupId: 42, name: 'Nintendo Switch | 2', url: 'https://vk.com/ns2', photo: null, members: 23_862, views: 4_880, viewsToSubscribers: null,
+    viewsLower: null, viewsUpper: null, viewsEarly: false,
+    sellsAds: 'yes', contacts: [{ label: 'Реклама', url: 'https://vk.com/id5' }], messageUrl: 'https://vk.com/im?sel=-42', task: 'switchbreak!',
+    reason: '', advertisers: '', priceHint: null, promoPosts: 0, adsPerWeek: 0, complete: true, samples: []
   });
   assert.throws(() => sanitizeShortlistItem({ groupId: 0, name: 'A', url: 'https://vk.com/a' }), /Не удалось добавить/);
   assert.throws(() => sanitizeShortlistItem({ groupId: 1, name: 'A', url: 'https://example.com' }), /Не удалось добавить/);
@@ -261,4 +264,99 @@ test('изменения в подборке: только переданные 
   assert.throws(() => sanitizeShortlistPatch({ status: 'paid' }), /Неизвестный статус/);
   assert.throws(() => sanitizeShortlistPatch({ price: -5 }), /положительное/);
   assert.equal(sanitizeShortlistPatch({ note: 'x'.repeat(900) }).note!.length, 500);
+});
+
+test('кампания привязана к каналу: id проверяется, пустое значение — подбор по описанию', () => {
+  assert.equal(sanitizeChannelId('12345'), '12345');
+  assert.equal(sanitizeChannelId(777), '777');
+  assert.equal(sanitizeChannelId('none'), null);
+  assert.equal(sanitizeChannelId(''), null);
+  assert.equal(sanitizeChannelId(null), null);
+  assert.throws(() => sanitizeChannelId('club1'), /Неизвестный канал/);
+  assert.equal(channelFilterFromQuery(undefined), undefined);
+  assert.equal(channelFilterFromQuery('none'), null);
+  assert.equal(channelFilterFromQuery(''), null);
+  assert.equal(channelFilterFromQuery('42'), '42');
+  assert.throws(() => channelFilterFromQuery('oops'), /Неизвестный канал/);
+});
+
+test('в снимок площадки попадают доказательства: причина, рекламодатели, посты и прайс', () => {
+  const item = sanitizeShortlistItem({
+    channelId: '555', groupId: 42, name: 'Авто Уфа', url: 'https://vk.com/auto', members: 1000, views: 500,
+    reason: '  обсуждают шины  ', advertisers: 'шинный центр', priceHint: 'Пост 1 000 ₽', promoPosts: 4, adsPerWeek: 2.5,
+    samples: [
+      { text: '  Пост про шины ', date: '2026-12-01', comments: 4, views: 600, ad: false },
+      { text: '', date: '2026-12-01' },
+      { text: 'Реклама', date: '2026-12-02', ad: true },
+      { text: 'четвёртый', date: '2026-12-03' }
+    ]
+  });
+  assert.equal(item.channelId, '555');
+  assert.equal(item.reason, 'обсуждают шины');
+  assert.equal(item.advertisers, 'шинный центр');
+  assert.equal(item.priceHint, 'Пост 1 000 ₽');
+  assert.equal(item.promoPosts, 4);
+  assert.equal(item.adsPerWeek, 2.5);
+  assert.deepEqual(item.samples, [
+    { text: 'Пост про шины', date: '2026-12-01', comments: 4, views: 600, ad: false },
+    { text: 'Реклама', date: '2026-12-02', comments: null, views: null, ad: true },
+    { text: 'четвёртый', date: '2026-12-03', comments: null, views: null, ad: false }
+  ]);
+});
+
+test('дата выхода: прошлое принимается, будущее — нет', () => {
+  const patch = sanitizeShortlistPatch({ publishedAt: '2026-10-01' });
+  assert.ok(patch.publishedAt instanceof Date);
+  assert.equal(patch.publishedAt!.toISOString().slice(0, 10), '2026-10-01');
+  assert.equal(sanitizeShortlistPatch({ publishedAt: '' }).publishedAt, null);
+  assert.throws(() => sanitizeShortlistPatch({ publishedAt: '2999-01-01' }), /будущем/);
+});
+
+test('результат размещения: прирост за сутки минус обычный прирост канала', () => {
+  const points = [
+    { date: '2026-10-01', subscribers: 1000 },
+    { date: '2026-10-02', subscribers: 1010 },
+    { date: '2026-10-03', subscribers: 1020 },
+    { date: '2026-10-04', subscribers: 1030 },
+    { date: '2026-10-05', subscribers: 1040 },
+    { date: '2026-10-06', subscribers: 1090 }
+  ];
+  const outcome = computePlacementOutcome(points, '2026-10-05', 4000, 2000);
+  assert.equal(outcome.ready, true);
+  assert.equal(outcome.baseline, 10);
+  assert.equal(outcome.gained, 40);
+  assert.equal(outcome.days, 1);
+  assert.equal(outcome.costPerSubscriber, 100);
+  assert.equal(outcome.costPerThousand, 2000);
+  assert.equal(outcome.from, '2026-10-05');
+  assert.equal(outcome.to, '2026-10-06');
+});
+
+test('результат размещения: без среза после выхода — ждём; без истории — нет данных; без базовой линии — сырой прирост', () => {
+  const pending = computePlacementOutcome([{ date: '2026-10-05', subscribers: 1040 }], '2026-10-05', 1000, 500);
+  assert.equal(pending.ready, false);
+  assert.equal(pending.reason, 'pending');
+  const noData = computePlacementOutcome([{ date: '2026-10-06', subscribers: 1090 }], '2026-10-05', 1000, 500);
+  assert.equal(noData.reason, 'no-data');
+  const noBaseline = computePlacementOutcome([
+    { date: '2026-10-05', subscribers: 1040 },
+    { date: '2026-10-06', subscribers: 1090 }
+  ], '2026-10-05', 1000, 500);
+  assert.equal(noBaseline.ready, true);
+  assert.equal(noBaseline.baselineKnown, false);
+  assert.equal(noBaseline.gained, 50);
+  assert.equal(noBaseline.costPerSubscriber, 20);
+});
+
+test('результат размещения: пропущенный срез делит прирост на дни и не считает цену подписчика при убыли', () => {
+  const outcome = computePlacementOutcome([
+    { date: '2026-10-01', subscribers: 1000 },
+    { date: '2026-10-02', subscribers: 1010 },
+    { date: '2026-10-05', subscribers: 1040 },
+    { date: '2026-10-08', subscribers: 1030 }
+  ], '2026-10-05', 1000, 500);
+  assert.equal(outcome.days, 3);
+  assert.equal(outcome.baseline, 10);
+  assert.equal(outcome.gained, -40);
+  assert.equal(outcome.costPerSubscriber, null);
 });

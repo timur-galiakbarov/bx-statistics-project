@@ -689,6 +689,59 @@ export type AdminActivityStats = {
   feed: AdminActivityFeedItem[];
 };
 
+export type AdminContentPlanLaunchStats = {
+  days: number;
+  mode: FeatureMode;
+  imageMode: FeatureMode;
+  rangeStart: string;
+  trackingSince: string | null;
+  historySince: string | null;
+  eventDays: number;
+  preconditions: {
+    publishCapableUsers: number;
+    usersWithChannels: number;
+    connectedChannels: number;
+    channelsNeedingAttention: number;
+  };
+  activation: {
+    viewers: number;
+    views: number;
+    entries: number;
+    visits: number;
+    editorStarts: number;
+    savedUsers: number;
+    savedEvents: number;
+    saveBlocked: Array<{ label: string; count: number; users: number }>;
+    connectionOpens: number;
+    connectionSteps: Array<{ label: string; count: number; users: number }>;
+    connectionAttempts: number;
+    connectionSuccesses: number;
+    publishes: number;
+    publishResults: Array<{ label: string; count: number; users: number }>;
+    aiEvents: number;
+  };
+  posts: {
+    created: number;
+    published: number;
+    failed: number;
+    drafts: number;
+    scheduled: number;
+    authorsCreated: number;
+    authorsPublished: number;
+    byPlatform: Array<{ platform: string; published: number; failed: number; drafts: number }>;
+    draftsAged: { over7: number; over14: number; over30: number };
+    lastPublishedAt: string | null;
+    lastSavedAt: string | null;
+  };
+  channels: {
+    connected: number;
+    needsAttention: number;
+    newInPeriod: number;
+    byPlatform: Array<{ platform: string; connected: number; needsAttention: number }>;
+  };
+  attention: Array<{ kind: string; count: number }>;
+};
+
 export type AdminUserAccessResult = {
   user: {
     id: string;

@@ -1013,6 +1013,7 @@ export function ContentPlanPage({ adminOnly = false, userId, canPublish }: { adm
 
   const save = async (status: 'draft' | 'scheduled') => {
     if (status === 'scheduled' && !canPublish) {
+      trackContentPlanEvent('content_plan_save_blocked', 'no_access');
       setEditorError('Для автопостинга нужен действующий тариф. Продлите доступ в разделе оплаты.');
       return;
     }
@@ -1022,20 +1023,26 @@ export function ContentPlanPage({ adminOnly = false, userId, canPublish }: { adm
     if (!channel || channel.status !== 'connected' || !channel.canPost) {
       if (status === 'draft' && editor.text.trim() && !editor.postId) {
         if (!persistDraft(editor)) {
+          trackContentPlanEvent('content_plan_save_blocked', 'local_storage');
           setEditorError('Не удалось сохранить текст на устройстве. Подключите канал и сохраните черновик на сервере.');
           return;
         }
         trackContentPlanEvent('content_plan_post_save', 'local_draft');
         setEditor(null);
         showToast('Черновик сохранён на этом устройстве. Подключите канал для публикации.');
-      } else setEditorError('Выберите канал с доступом к публикации. Подключения доступны в разделе «Каналы».');
+      } else {
+        trackContentPlanEvent('content_plan_save_blocked', 'no_channel');
+        setEditorError('Выберите канал с доступом к публикации. Подключения доступны в разделе «Каналы».');
+      }
       return;
     }
     if (!text) {
+      trackContentPlanEvent('content_plan_save_blocked', 'no_text');
       setEditorError('Добавьте текст поста.');
       return;
     }
     if (text.length > limit) {
+      trackContentPlanEvent('content_plan_save_blocked', 'too_long');
       setEditorError(`Текст длиннее лимита ${limit.toLocaleString('ru-RU')} символов.`);
       return;
     }
@@ -1043,16 +1050,19 @@ export function ContentPlanPage({ adminOnly = false, userId, canPublish }: { adm
     if (editor.date && editor.time) {
       const local = new Date(`${editor.date}T${editor.time}:00`);
       if (Number.isNaN(local.getTime())) {
+        trackContentPlanEvent('content_plan_save_blocked', 'date_invalid');
         setEditorError('Дата или время указаны неверно.');
         return;
       }
       scheduledAt = local.toISOString();
       if (status === 'scheduled' && local.getTime() < Date.now() - 60_000) {
+        trackContentPlanEvent('content_plan_save_blocked', 'date_past');
         setEditorError('Дата публикации уже прошла.');
         return;
       }
     }
     if (status === 'scheduled' && !scheduledAt) {
+      trackContentPlanEvent('content_plan_save_blocked', 'date_required');
       setEditorError('Выберите дату и время публикации.');
       return;
     }
@@ -1262,6 +1272,7 @@ export function ContentPlanPage({ adminOnly = false, userId, canPublish }: { adm
 
   const saveBot = async () => {
     if (!botToken.trim() || botSaving) return;
+    trackContentPlanEvent('content_plan_connection_step', 'bot_submit');
     const firstBot = !meta?.telegramBot.configured;
     setBotSaving(true);
     setBotError('');
@@ -1322,10 +1333,12 @@ export function ContentPlanPage({ adminOnly = false, userId, canPublish }: { adm
 
   const openTelegramChannel = () => {
     if (!meta) return;
+    trackContentPlanEvent('content_plan_connection_step', 'telegram_channel');
     setChannelsOpen(true);
     setBotReturnToChannel(true);
     setChannelRef('');
     if (!meta.telegramBot.configured || meta.telegramBot.status !== 'connected') {
+      trackContentPlanEvent('content_plan_connection_step', 'telegram_bot');
       setBotError('');
       setBotOpen(true);
       return;
@@ -1335,6 +1348,7 @@ export function ContentPlanPage({ adminOnly = false, userId, canPublish }: { adm
   };
 
   const openVk = async () => {
+    trackContentPlanEvent('content_plan_connection_step', 'vk_group');
     setChannelsOpen(true);
     setVkSearch('');
     setVkOpen(true);
@@ -1367,6 +1381,7 @@ export function ContentPlanPage({ adminOnly = false, userId, canPublish }: { adm
 
   const connectVk = async () => {
     if (!vkSelectedGroup || !vkToken.trim() || vkConnecting) return;
+    trackContentPlanEvent('content_plan_connection_step', 'vk_submit');
     setVkConnecting(true);
     setVkError('');
     try {
@@ -1396,6 +1411,7 @@ export function ContentPlanPage({ adminOnly = false, userId, canPublish }: { adm
 
   const connectChannel = async () => {
     if (!channelRef.trim() || connecting) return;
+    trackContentPlanEvent('content_plan_connection_step', 'telegram_submit');
     setConnecting(true);
     setConnectError('');
     try {

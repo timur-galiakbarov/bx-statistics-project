@@ -32,6 +32,7 @@ import { DomainError } from '../errors/domainError.js';
 import { ComparisonCollectionModel } from '../models/ComparisonCollection.js';
 import { parseVisitId, recordVisitHit, trackActivity } from '../services/activityTracking.js';
 import { getAdminActivityFeed, getAdminActivityStats, getAdminUserActivity, mskDayKey } from '../services/activityStatsService.js';
+import { getContentPlanLaunchStats } from '../services/contentPlanLaunchStats.js';
 import { getAdminDayPlanOfferStats } from '../services/dayPlanOfferStatsService.js';
 import { getAdminExport } from '../services/adminExportService.js';
 import { SurveyResponseModel, surveyOutcomes, surveyPlaces } from '../models/SurveyResponse.js';
@@ -590,6 +591,19 @@ accountRouter.get('/admin/activity/stats', requireUser, async (req, res, next) =
 
   try {
     res.json({ success: true, data: await getAdminActivityStats(req.query.days) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+accountRouter.get('/admin/content-plan/stats', requireUser, async (req, res, next) => {
+  if (!req.user!.isAdmin) {
+    res.status(403).json({ success: false, error: 'FORBIDDEN' });
+    return;
+  }
+
+  try {
+    res.json({ success: true, data: await getContentPlanLaunchStats(req.query.days) });
   } catch (error) {
     next(error);
   }

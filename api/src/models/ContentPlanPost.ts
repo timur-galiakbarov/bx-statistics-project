@@ -49,5 +49,9 @@ schema.index({ mediaId: 1 }, { unique: true, sparse: true });
 schema.index({ mediaIds: 1 }, { unique: true, sparse: true });
 schema.index({ userId: 1, scheduledAt: 1 });
 schema.index({ status: 1, nextAttemptAt: 1, scheduledAt: 1 });
+schema.index({ createdAt: 1 });
+schema.index({ publishedAt: 1 });
+schema.index({ status: 1, publishedAt: 1 });
+schema.index({ userId: 1, publishedAt: 1 });
 
 export const ContentPlanPostModel = model('ContentPlanPost', schema);

@@ -1,12 +1,24 @@
 import { AdminContentPlanStats } from './AdminContentPlanStats';
+import { AdminSurveyResponses } from './AdminSurveyResponses';
 import { contentPlanActionLabels } from '../../api/src/models/contentPlanActivity';
 import { Download, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { apiGet } from '../api/client';
-import type { AdminActivityDay, AdminActivityStats, AdminActivitySummary, AdminPlacementStats, AdminPreviewStats, AdminPushStats, AdminVkReportStats } from '../api/types';
+import type { AdminActivityDay, AdminActivityStats, AdminPlacementStats, AdminPreviewStats, AdminPushStats, AdminVkReportStats } from '../api/types';
 
 const periodOptions = [7, 30, 90] as const;
+
+const analyticsTabs = [
+  { key: 'overview', label: 'Обзор' },
+  { key: 'audience', label: 'Аудитория' },
+  { key: 'content-plan', label: 'Контент-план' },
+  { key: 'placements', label: 'Площадки' },
+  { key: 'notifications', label: 'Уведомления' },
+  { key: 'no-access', label: 'Без доступа' }
+] as const;
+
+type AnalyticsTab = (typeof analyticsTabs)[number]['key'];
 
 const chartModes = [
   { key: 'users', label: 'Пользователи' },
@@ -91,8 +103,6 @@ const sourceLabels: Record<string, string> = {
   managed: 'Свои сообщества',
   favorite: 'Избранное'
 };
-
-const deviceLabels: Record<string, string> = { desktop: 'Компьютер', mobile: 'Телефон' };
 
 const numberFormatter = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
 const dayFormatter = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -428,13 +438,6 @@ function PlacementStatsPanel({ days }: { days: number }) {
   );
 }
 
-function formatDuration(seconds: number | null) {
-  if (seconds === null) return '—';
-  if (seconds < 60) return `${seconds} с`;
-  const minutes = Math.floor(seconds / 60);
-  return `${minutes} мин ${String(seconds % 60).padStart(2, '0')} с`;
-}
-
 function formatDay(date: string) {
   return dayFormatter.format(new Date(`${date}T00:00:00Z`));
 }
@@ -445,25 +448,6 @@ function Delta({ current, previous }: { current: number; previous: number }) {
   const tone = change > 0 ? 'up' : change < 0 ? 'down' : '';
   return <small className={`activity-delta ${tone}`}>{change > 0 ? '+' : ''}{formatPercent(change)}</small>;
 }
-
-type SummaryRow = {
-  label: string;
-  hint?: string;
-  value: (summary: AdminActivitySummary) => string;
-};
-
-const summaryRows: SummaryRow[] = [
-  { label: 'Пользователи', hint: 'Уникальные пользователи, заходившие в кабинет', value: (s) => formatNumber(s.users) },
-  { label: '— новые', hint: 'Зарегистрировались в этот период', value: (s) => formatNumber(s.newUsers) },
-  { label: '— вернувшиеся', value: (s) => formatNumber(s.returningUsers) },
-  { label: 'Визиты', hint: 'Серии просмотров с перерывом не дольше 30 минут', value: (s) => formatNumber(s.visits) },
-  { label: 'Отказы', hint: 'Визит из одной страницы короче 15 секунд без действий', value: (s) => formatPercent(s.bounceRate) },
-  { label: 'Время визита', hint: 'Среднее', value: (s) => formatDuration(s.avgVisitSeconds) },
-  { label: 'Страниц за визит', value: (s) => (s.pagesPerVisit === null ? '—' : formatNumber(s.pagesPerVisit)) },
-  { label: 'Действия', hint: 'Поиски, запуски аналитики, сравнения, добавления каналов', value: (s) => formatNumber(s.actions) },
-  { label: 'Добавлено каналов', value: (s) => (s.groupsAdded ? `${formatNumber(s.groupsAdded)} · ${formatNumber(s.usersAddedGroups)} польз.` : '0') },
-  { label: 'Оплаты', value: (s) => (s.payments ? `${formatNumber(s.payments)} · ${formatNumber(s.revenue)} ₽` : '0') }
-];
 
 function toChartData(daily: AdminActivityDay[]) {
   return daily.map((day) => ({
@@ -491,6 +475,7 @@ function ShareList({ items, total, label }: { items: Array<{ key: string; value:
 
 export function AdminActivityStats() {
   const [days, setDays] = useState<(typeof periodOptions)[number]>(30);
+  const [tab, setTab] = useState<AnalyticsTab>('overview');
   const [chartMode, setChartMode] = useState<ChartMode>('users');
   const [stats, setStats] = useState<AdminActivityStats | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -535,38 +520,52 @@ export function AdminActivityStats() {
   const periods = stats?.periods;
   const funnel = stats?.funnel;
   const groupsTotal = stats?.groups.byPlatform.reduce((total, item) => total + item.count, 0) ?? 0;
-  const devicesTotal = stats?.devices.reduce((total, item) => total + item.visits, 0) ?? 0;
-  const maxHour = Math.max(1, ...(stats?.hours ?? [0]));
 
   return (
     <>
+      <div className="activity-toolbar activity-toolbar-global span-2">
+        <div className="admin-active-users-filters activity-period" role="group" aria-label="Период детализации">
+          {periodOptions.map((option) => (
+            <button className={days === option ? 'active' : ''} key={option} type="button" onClick={() => setDays(option)}>
+              {option} дней
+            </button>
+          ))}
+        </div>
+        <button className="secondary-button inline" type="button" onClick={() => load()} disabled={isLoading}>
+          <RefreshCw className={isLoading ? 'spin' : undefined} size={18} />
+          Обновить
+        </button>
+        <button className="secondary-button inline" title="Сводка аналитики в JSON для разговора с агентом" type="button" onClick={exportForAgent} disabled={isExporting}>
+          <Download size={18} />
+          {isExporting ? 'Выгрузка…' : 'Выгрузить'}
+        </button>
+      </div>
+      <div className="admin-tabs activity-tabs span-2" role="tablist" aria-label="Разделы аналитики">
+        {analyticsTabs.map((item) => (
+          <button
+            aria-selected={tab === item.key}
+            className={tab === item.key ? 'active' : ''}
+            key={item.key}
+            role="tab"
+            type="button"
+            onClick={() => setTab(item.key)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'overview' && <>
       <div className="panel activity-panel span-2">
         <div className="panel-header compact">
           <div>
-            <h2>Посещаемость</h2>
+            <h2>Обзор</h2>
             <p className="activity-note">
               Время московское, администраторы не учитываются.
               {stats && (stats.trackingSince
                 ? ` Визиты, отказы и действия собираются с ${sinceFormatter.format(new Date(stats.trackingSince))}; регистрации, каналы и оплаты — за всю историю.`
                 : ' Сбор визитов только что включён: отказы, время и действия появятся после первых заходов пользователей.')}
             </p>
-          </div>
-          <div className="activity-toolbar">
-            <div className="admin-active-users-filters activity-period" role="group" aria-label="Период детализации">
-              {periodOptions.map((option) => (
-                <button className={days === option ? 'active' : ''} key={option} type="button" onClick={() => setDays(option)}>
-                  {option} дней
-                </button>
-              ))}
-            </div>
-            <button className="secondary-button inline" type="button" onClick={() => load()} disabled={isLoading}>
-              <RefreshCw className={isLoading ? 'spin' : undefined} size={18} />
-              Обновить
-            </button>
-            <button className="secondary-button inline" title="Сводка аналитики в JSON для разговора с агентом" type="button" onClick={exportForAgent} disabled={isExporting}>
-              <Download size={18} />
-              {isExporting ? 'Выгрузка…' : 'Выгрузить'}
-            </button>
           </div>
         </div>
         {error && <div className="debug-error">{error}</div>}
@@ -597,28 +596,6 @@ export function AdminActivityStats() {
       </div>
 
       {periods && stats && funnel && <>
-        <div className="panel activity-panel span-2">
-          <div className="panel-header compact"><div><h2>Сводка по периодам</h2></div></div>
-          <div className="activity-summary-table" role="table">
-            <div className="activity-summary-row head" role="row">
-              <span role="columnheader">Показатель</span>
-              <span role="columnheader">Сегодня</span>
-              <span role="columnheader">Вчера</span>
-              <span role="columnheader">7 дней</span>
-              <span role="columnheader">30 дней</span>
-            </div>
-            {summaryRows.map((row) => (
-              <div className="activity-summary-row" key={row.label} role="row">
-                <span role="rowheader" title={row.hint}>{row.label}</span>
-                <span role="cell" data-label="Сегодня">{row.value(periods.today)}</span>
-                <span role="cell" data-label="Вчера">{row.value(periods.yesterday)}</span>
-                <span role="cell" data-label="7 дней">{row.value(periods.week)}</span>
-                <span role="cell" data-label="30 дней">{row.value(periods.month)}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
         <div className="panel activity-panel span-2">
           <div className="panel-header compact">
             <div><h2>По дням</h2></div>
@@ -734,6 +711,10 @@ export function AdminActivityStats() {
           )}
         </div>
 
+        </>}
+      </>}
+
+      {tab === 'audience' && stats && <>
         <div className="panel activity-panel">
           <div className="panel-header compact"><div><h2>Добавленные каналы</h2><p className="activity-note">За {stats.days} дней: {formatNumber(groupsTotal)}</p></div></div>
           <div className="activity-columns">
@@ -792,19 +773,6 @@ export function AdminActivityStats() {
           )}
         </div>
 
-        <div className="panel activity-panel">
-          <div className="panel-header compact"><div><h2>Когда и откуда заходят</h2><p className="activity-note">Начало визитов по часам (МСК) и устройства</p></div></div>
-          <div className="activity-hours" aria-label="Визиты по часам">
-            {stats.hours.map((count, hour) => (
-              <span key={hour} title={`${hour}:00–${hour}:59 — ${count} визитов`}>
-                <i style={{ height: `${(count / maxHour) * 100}%` }} />
-                {hour % 3 === 0 && <small>{hour}</small>}
-              </span>
-            ))}
-          </div>
-          <ShareList items={stats.devices.map(({ key, visits }) => ({ key, value: visits }))} total={devicesTotal} label={(key) => deviceLabels[key] ?? key} />
-        </div>
-
         <div className="panel activity-panel span-2">
           <div className="panel-header compact"><div><h2>Источники регистраций</h2><p className="activity-note">UTM-метки первого захода, регистрации за {stats.days} дней</p></div></div>
           {stats.acquisition.length === 0 ? <div className="empty-state">За период регистраций не было.</div> : (
@@ -840,12 +808,16 @@ export function AdminActivityStats() {
           )}
         </div>
 
-        {stats.contentPlan && <AdminContentPlanStats stats={stats.contentPlan} days={stats.days} />}
-        <PushStatsPanel days={stats.days} />
-        <VkReportStatsPanel days={stats.days} />
-        <PlacementStatsPanel days={stats.days} />
-        <PreviewStatsPanel days={stats.days} />
+        <AdminSurveyResponses />
       </>}
+
+      {tab === 'content-plan' && <AdminContentPlanStats days={days} />}
+      {tab === 'placements' && <PlacementStatsPanel days={days} />}
+      {tab === 'notifications' && <>
+        <PushStatsPanel days={days} />
+        <VkReportStatsPanel days={days} />
+      </>}
+      {tab === 'no-access' && <PreviewStatsPanel days={days} />}
     </>
   );
 }

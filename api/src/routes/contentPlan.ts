@@ -17,6 +17,14 @@ import { connectVkGroup, listVkGroups } from '../services/vkContentPlanService.j
  */
 export const contentPlanRouter = Router();
 
+function saveBlockedLabel(error: unknown) {
+  const code = (error as { code?: string } | null)?.code ?? '';
+  if (code === 'ACCESS_EXPIRED') return 'no_access';
+  if (code === 'CONTENT_PLAN_CHANNEL_REQUIRED' || code === 'CONTENT_PLAN_CHANNEL_NOT_FOUND' || code === 'CONTENT_PLAN_CHANNEL_NOT_READY') return 'no_channel';
+  if (code.startsWith('CONTENT_PLAN_TEXT_') || code.startsWith('CONTENT_PLAN_DATE_') || code.startsWith('CONTENT_PLAN_MEDIA_') || code === 'CONTENT_PLAN_TIMEZONE_INVALID') return 'validation';
+  return 'server_error';
+}
+
 contentPlanRouter.use(requireUser);
 
 contentPlanRouter.use(async (req, res, next) => {
@@ -203,6 +211,7 @@ contentPlanRouter.post('/posts', async (req, res, next) => {
     trackActivity(req, 'content_plan_post_save', { platform: post.platform, label: post.status });
     res.json({ success: true, data: post });
   } catch (error) {
+    trackActivity(req, 'content_plan_save_blocked', { label: saveBlockedLabel(error) });
     next(error);
   }
 });
@@ -213,6 +222,7 @@ contentPlanRouter.patch('/posts/:id', async (req, res, next) => {
     trackActivity(req, 'content_plan_post_save', { platform: post.platform, label: post.status });
     res.json({ success: true, data: post });
   } catch (error) {
+    trackActivity(req, 'content_plan_save_blocked', { label: saveBlockedLabel(error) });
     next(error);
   }
 });

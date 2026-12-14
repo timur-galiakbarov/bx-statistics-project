@@ -1,4 +1,3 @@
-import { AdminSurveyResponses } from '../components/AdminSurveyResponses';
 import { Bug, CheckCircle2, ChevronDown, CreditCard, Info, Link, MoreHorizontal, RefreshCw, Search, Trash2, UserPlus, Users, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { apiGet, apiPost } from '../api/client';
@@ -32,7 +31,8 @@ type Props = {
   onAccountChanged: () => Promise<void>;
 };
 
-type AdminSection = 'activity' | 'statistics' | 'payments' | 'system' | 'server' | 'settings';
+type AdminSection = 'analytics' | 'users' | 'payments' | 'system';
+type SystemSection = 'data' | 'server' | 'vk' | 'settings';
 type ActiveUsersFilter = 'all' | 'paid' | 'withoutPayment';
 
 const paymentStatusOptions = [
@@ -122,7 +122,8 @@ function formatAdminDateTime(value: string) {
 }
 
 export function AdminPage({ user, onAccountChanged }: Props) {
-  const [adminSection, setAdminSection] = useState<AdminSection>('activity');
+  const [adminSection, setAdminSection] = useState<AdminSection>('analytics');
+  const [systemSection, setSystemSection] = useState<SystemSection>('data');
   const [permissions, setPermissions] = useState<VkPermissions | null>(null);
   const [tokenStatus, setTokenStatus] = useState<VkTokenStatus | null>(null);
   const [appInfo, setAppInfo] = useState<VkAppInfo | null>(null);
@@ -556,17 +557,24 @@ export function AdminPage({ user, onAccountChanged }: Props) {
   return (
     <section className="page-grid">
       <div className="admin-tabs span-2" role="tablist" aria-label="Разделы админки">
-        <button aria-selected={adminSection === 'activity'} className={adminSection === 'activity' ? 'active' : ''} role="tab" type="button" onClick={() => setAdminSection('activity')}>Посещаемость</button>
-        <button aria-selected={adminSection === 'statistics'} className={adminSection === 'statistics' ? 'active' : ''} role="tab" type="button" onClick={() => setAdminSection('statistics')}>Пользователи</button>
+        <button aria-selected={adminSection === 'analytics'} className={adminSection === 'analytics' ? 'active' : ''} role="tab" type="button" onClick={() => setAdminSection('analytics')}>Аналитика</button>
+        <button aria-selected={adminSection === 'users'} className={adminSection === 'users' ? 'active' : ''} role="tab" type="button" onClick={() => setAdminSection('users')}>Пользователи</button>
         <button aria-selected={adminSection === 'payments'} className={adminSection === 'payments' ? 'active' : ''} role="tab" type="button" onClick={() => setAdminSection('payments')}>Платежи</button>
         <button aria-selected={adminSection === 'system'} className={adminSection === 'system' ? 'active' : ''} role="tab" type="button" onClick={() => setAdminSection('system')}>Система</button>
-        <button aria-selected={adminSection === 'server'} className={adminSection === 'server' ? 'active' : ''} role="tab" type="button" onClick={() => setAdminSection('server')}>Сервер</button>
-        <button aria-selected={adminSection === 'settings'} className={adminSection === 'settings' ? 'active' : ''} role="tab" type="button" onClick={() => setAdminSection('settings')}>Настройки</button>
       </div>
 
-      {adminSection === 'server' && <AdminServerMetrics />}
+      {adminSection === 'system' && (
+        <div className="admin-tabs span-2 admin-subtabs" role="tablist" aria-label="Разделы системы">
+          <button aria-selected={systemSection === 'data'} className={systemSection === 'data' ? 'active' : ''} role="tab" type="button" onClick={() => setSystemSection('data')}>Сбор данных</button>
+          <button aria-selected={systemSection === 'server'} className={systemSection === 'server' ? 'active' : ''} role="tab" type="button" onClick={() => setSystemSection('server')}>Сервер</button>
+          <button aria-selected={systemSection === 'vk'} className={systemSection === 'vk' ? 'active' : ''} role="tab" type="button" onClick={() => setSystemSection('vk')}>VK</button>
+          <button aria-selected={systemSection === 'settings'} className={systemSection === 'settings' ? 'active' : ''} role="tab" type="button" onClick={() => setSystemSection('settings')}>Настройки</button>
+        </div>
+      )}
 
-      {adminSection === 'settings' && (
+      {adminSection === 'system' && systemSection === 'server' && <AdminServerMetrics />}
+
+      {adminSection === 'system' && systemSection === 'settings' && (
       <div className="panel span-2">
         <div className="panel-header compact">
           <div>
@@ -587,9 +595,9 @@ export function AdminPage({ user, onAccountChanged }: Props) {
       </div>
       )}
 
-      {adminSection === 'settings' && <AdminFeatureFlags onAccountChanged={onAccountChanged} />}
+      {adminSection === 'system' && systemSection === 'settings' && <AdminFeatureFlags onAccountChanged={onAccountChanged} />}
 
-      {adminSection === 'system' && (
+      {adminSection === 'system' && systemSection === 'data' && (
       <div className="panel span-2">
         <div className="panel-header compact">
           <div>
@@ -663,9 +671,9 @@ export function AdminPage({ user, onAccountChanged }: Props) {
       </div>
       )}
 
-      {adminSection === 'activity' && <><AdminActivityStats /><AdminSurveyResponses /></>}
+      {adminSection === 'analytics' && <AdminActivityStats />}
 
-      {adminSection === 'statistics' && <>
+      {adminSection === 'users' && <>
       <div className="panel admin-summary-panel span-2">
         <div className="panel-header compact">
           <div>
@@ -1156,7 +1164,7 @@ export function AdminPage({ user, onAccountChanged }: Props) {
         </div>
       )}
 
-      {adminSection === 'system' && <>
+      {adminSection === 'system' && systemSection === 'vk' && <>
       <div className="panel span-2">
         <div className="panel-header compact">
           <div>

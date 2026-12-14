@@ -4,6 +4,7 @@ import { UserModel } from '../models/User.js';
 import { acquisitionSource, type Acquisition } from '../repositories/accountRepository.js';
 import { dayPlan, plans } from '../routes/payments.js';
 import { getAdminActivityStats, mskDayKey, mskDayStart } from './activityStatsService.js';
+import { getContentPlanLaunchStats } from './contentPlanLaunchStats.js';
 import { summarizeDayPlanExperiment } from './dayPlan.js';
 import { getFeatureMode } from './featureFlags.js';
 import { getAdminPlacementStats } from './placementStatsService.js';
@@ -57,8 +58,9 @@ function mskMonthStart(now: Date, shiftMonths: number) {
  * Администраторы исключены, имён и VK ID в выгрузке нет — пользователи различаются по userKey.
  */
 export async function getAdminExport(requestedDays: unknown, now = new Date()) {
-  const [activity, preview, push, vkReports, placements, dayPlanMode] = await Promise.all([
+  const [activity, contentPlanV2, preview, push, vkReports, placements, dayPlanMode] = await Promise.all([
     getAdminActivityStats(requestedDays, now),
+    getContentPlanLaunchStats(requestedDays, now),
     getAdminPreviewStats(requestedDays, now),
     getAdminPushStats(requestedDays, now),
     getAdminVkReportStats(requestedDays, now),
@@ -186,6 +188,7 @@ export async function getAdminExport(requestedDays: unknown, now = new Date()) {
         'Источники регистраций записываются с вечера 2026-10-05; у более ранних регистраций источник — «без меток».',
         'activity.adReturns — уже зарегистрированные, вернувшиеся по рекламной ссылке; оплаты в 30 дней после возврата.',
         'activity.engagement.stickiness — средний DAU за 7 дней / MAU; returnRate — доля когорты, вернувшейся на другой день (только зарегистрировавшиеся после trackingSince, их число — returnCohort).',
+        'contentPlanV2 — пульт запуска контент-плана: режим фичи, предусловия публикации, активация, причины блокировки сохранения, результат из постов и окно покрытия. Администраторы исключены.',
         'preview — краткий отчёт VK для пользователей без доступа: просмотры, клики по закрытым блокам, оплаты после первого просмотра; passUsers — включили бесплатный полный отчёт (VK или YouTube, один источник на 24 часа раз в 30 дней), passPaidUsers/passRevenue — оплаты после включения; lockViewers — видели заглушку «доступ закончился» на YouTube и в Telegram.',
         'push — подписки на уведомления, воронка мягкого запроса и напоминания об окончании доступа (продление — оплата в 7 дней после пуша).',
         'vkReports — еженедельный отчёт сообщениями сообщества VK: mode — переключатель фичи (off / admins / all), connectedUsers — разрешили сообщения, connectPlaces — где нажимали «Подключить» за periodDays и сколько из нажавших подключены, reports — отправленные за periodDays (full — с доступом, locked — доступ закончился), clicked — переход по ссылке из отчёта, paid — оплата в 7 дней после отчёта.',
@@ -209,6 +212,7 @@ export async function getAdminExport(requestedDays: unknown, now = new Date()) {
     },
     monthly: [...months.values()].map(({ payerSet, ...row }) => ({ ...row, payers: payerSet.size })),
     activity: { ...activity, feed },
+    contentPlanV2,
     preview,
     push,
     vkReports,

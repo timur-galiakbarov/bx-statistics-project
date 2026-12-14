@@ -211,7 +211,7 @@ function buildVkInsights(analytics: CommunityAnalytics): ReportInsight[] {
   const previous = analytics.previous.wall.available ? analytics.previous.wall : null;
   const insights: ReportInsight[] = [];
   const views = wall.topPosts.map((post) => post.views).filter((value) => Number.isFinite(value) && value > 0);
-  const medianViews = views.length ? median(views) : null;
+  const medianViews = wall.medianViewsPerPost ?? (views.length ? median(views) : null);
   const leader = [...wall.topPosts].sort((left, right) => right.views - left.views)[0];
 
   // Главный пост периода полезнее общих дельт: он конкретен и не зависит от базы прошлого периода.
@@ -222,6 +222,15 @@ function buildVkInsights(analytics: CommunityAnalytics): ReportInsight[] {
       title: `Лидер по просмотрам — публикация от ${formatDate(leader.date)}`,
       fact: `${num(leader.views)} ${plural(leader.views, 'просмотр', 'просмотра', 'просмотров')}${ratio && ratio >= 1.8 ? ` — в ${num(ratio, 1)} ${plural(Math.round(ratio), 'раз', 'раза', 'раз')} выше медианы периода (${num(medianViews)})` : ''}.`,
       action: 'Разберите тему, первую строку и вложение — их можно повторить.'
+    });
+  }
+
+  if (medianViews && wall.averageViewsPerPost >= medianViews * 2 && wall.periodPosts >= 5) {
+    insights.push({
+      tone: 'neutral',
+      title: 'Среднее заметно выше типичного результата',
+      fact: `В среднем ${num(wall.averageViewsPerPost)} просмотров на пост, медиана — ${num(medianViews)}. Отдельные сильные публикации поднимают среднее.`,
+      action: `Оценивайте следующие публикации по медиане ${num(medianViews)} просмотров; удачные темы проверяйте повторно.`
     });
   }
 
@@ -263,12 +272,12 @@ function buildVkInsights(analytics: CommunityAnalytics): ReportInsight[] {
     });
   }
 
-  if (wall.periodPosts > 0) {
+  if (wall.periodPosts > 0 && !(medianViews && wall.averageViewsPerPost >= medianViews * 2 && wall.periodPosts >= 5)) {
     insights.push({
       tone: 'neutral',
       title: `Публикаций в неделю — ${num(wall.averagePostsPerDay * 7, 1)}`,
       fact: `${num(wall.periodPosts)} ${plural(wall.periodPosts, 'публикация', 'публикации', 'публикаций')} за период${wall.adsPosts ? `, из них ${num(wall.adsPosts)} рекламных` : ''}.`,
-      action: 'Резкие паузы обычно просаживают охват — сверьте регулярность с прошлым периодом.'
+      action: 'Отметьте даты сильных публикаций на графике и запланируйте проверку их тем в следующем периоде.'
     });
   }
 
@@ -306,7 +315,12 @@ function buildVkReport(analytics: CommunityAnalytics, history: SubscriberHistory
       : {
         label: 'Охват сообщества',
         value: num(stats.reach),
-        change: getChange(stats.reach, analytics.previous.stats?.reach ?? null),
+        change: (() => {
+          const change = getChange(stats.reach, analytics.previous.stats?.reach ?? null);
+          return change && change.percent !== null && Math.abs(change.percent) > 1000
+            ? { ...change, percent: null }
+            : change;
+        })(),
         breakdown: reachBreakdown(stats.reach, stats.reachSubscribers),
         caption: 'Уникальные люди, видевшие записи'
       },
@@ -339,6 +353,8 @@ function buildVkReport(analytics: CommunityAnalytics, history: SubscriberHistory
     ...(previousWall ? [] : ['В прошлом периоде не было публикаций — сравнивать не с чем, дельты не показаны.']),
     ...(previousWall && previousWall.periodPosts > 0 && previousWall.periodPosts < 3 ? ['В прошлом периоде меньше трёх публикаций — проценты к нему не показываем: выборка слишком маленькая.'] : []),
     ...(wall.isComplete ? [] : ['Часть публикаций периода могла не попасть в выборку из-за лимитов VK.']),
+    ...(!statsUnavailable && analytics.previous.stats?.reach != null && analytics.previous.stats.reach > 0 && Math.abs((stats.reach - analytics.previous.stats.reach) / analytics.previous.stats.reach) > 10
+      ? [`Охват в прошлом периоде — ${num(analytics.previous.stats.reach)}. Изменение показано в людях: процент при таком различии слишком велик для полезного сравнения.`] : []),
     ...analytics.warnings
   ];
 

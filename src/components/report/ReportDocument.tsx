@@ -5,7 +5,7 @@ import type { ReportDocument } from '../../utils/reportData';
 import { AnalyticsKpi } from '../AnalyticsKpi';
 import { FormatRankingPanel } from '../FormatRankingPanel';
 import { PostingTimesPanel } from '../PostingTimesPanel';
-import { SubscriptionFlowPanel } from '../SubscriptionFlowPanel';
+import { ReportSubscriptionFlow } from './ReportSubscriptionFlow';
 import { TelegramLogo } from '../TelegramLogo';
 import { ReportChart } from './ReportChart';
 
@@ -159,7 +159,7 @@ export function ReportDocumentView({ doc }: { doc: ReportDocument }) {
 
       {doc.extras.subscriptionFlow && (
         <div className="report-panel">
-          <SubscriptionFlowPanel days={doc.extras.subscriptionFlow.days} periodLabel={doc.extras.subscriptionFlow.periodLabel} />
+          <ReportSubscriptionFlow days={doc.extras.subscriptionFlow.days} periodLabel={doc.extras.subscriptionFlow.periodLabel} />
         </div>
       )}
       {doc.extras.formats && (

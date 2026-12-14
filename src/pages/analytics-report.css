@@ -516,3 +516,49 @@
     print-color-adjust: exact;
   }
 }
+
+/* В отчёте подписи читаются как текст, а не как служебные ярлыки. */
+.report-doc .analytics-kpi-heading > span,
+.report-cover-meta dt,
+.report-table th {
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.report-flow-totals {
+  color: #3c4858;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  font-size: 13px;
+  margin: 8px 0 12px;
+}
+
+.report-flow-totals strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.report-doc .report-panel .section-title h2 {
+  color: #26362c;
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.report-doc .report-panel .section-title p {
+  font-size: 12px;
+}
+
+@media print {
+  .report-posts,
+  .report-methodology {
+    break-inside: avoid;
+  }
+
+  .report-table thead {
+    display: table-header-group;
+  }
+
+  .report-section-note {
+    break-after: avoid;
+  }
+}

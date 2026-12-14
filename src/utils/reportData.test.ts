@@ -216,3 +216,25 @@ test('YouTube: скрытые подписчики не показываются
   assert.equal(doc.sourceMeta, 'Подписчики скрыты');
   assert.equal(doc.kpis.find((kpi) => kpi.label === 'Просмотры канала')?.value, '0');
 });
+
+
+test('VK: огромный процент охвата заменяется абсолютным приростом с пояснением', () => {
+  const analytics = vkAnalytics({}, { reach: 4175 });
+  analytics.previous.stats!.reach = 1;
+  const doc = buildReportDocument(analytics, null, 'vk');
+  assert.equal(doc.kpis[0].change?.absolute, 4174);
+  assert.equal(doc.kpis[0].change?.percent, null);
+  assert.ok(doc.notes.some((note) => note.includes('Охват в прошлом периоде — 1.')));
+  analytics.previous.stats!.reach = 4000;
+  assert.notEqual(buildReportDocument(analytics, null, 'vk').kpis[0].change?.percent, null);
+});
+
+test('VK: вывод о типичном результате использует медиану всего периода', () => {
+  const doc = buildReportDocument(vkAnalytics({
+    periodPosts: 12, averageViewsPerPost: 619, medianViewsPerPost: 223,
+    topPosts: [{ ...post(1), views: 5508 }, { ...post(2), views: 291 }]
+  }), null, 'vk');
+  assert.ok(doc.insights.some((insight) => insight.fact.includes('медиана — 223')));
+  assert.ok(doc.insights[0].fact.includes('(223)'));
+  assert.ok(!doc.insights.some((insight) => insight.action?.includes('просаживают охват')));
+});

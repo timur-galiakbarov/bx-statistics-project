@@ -5,7 +5,7 @@ import type { ReportChartSpec } from '../../utils/reportData';
 // Фиксированная ширина и высота: ResponsiveContainer в печати зависит от замера контейнера,
 // а здесь отчёт должен печататься одинаково и на экране, и в PDF.
 const CHART_WIDTH = 640;
-const CHART_HEIGHT = 220;
+const CHART_HEIGHT = 180;
 
 const OUTLIER_RATIO = 3;
 const MAX_OUTLIERS = 2;

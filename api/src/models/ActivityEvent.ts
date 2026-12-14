@@ -23,6 +23,10 @@ export const activityEventTypes = [
   'push_click',
   // Урезанный отчёт VK для пользователя без доступа.
   'analytics_preview',
+  // Открыли предпросмотр PDF-отчёта; platform — vk / youtube / telegram.
+  'pdf_report_open',
+  // Нажали «Скачать PDF» в предпросмотре отчёта; platform — vk / youtube / telegram.
+  'pdf_report_print',
   // Клик по закрытому блоку урезанного отчёта; label — какой блок.
   'preview_unlock',
   // Включили бесплатный полный отчёт без доступа; label — id источника.

@@ -23,6 +23,18 @@ export function trackPreviewUnlock(label: PreviewUnlockTarget) {
   apiPost('/api/account/ui-event', { event: 'preview_unlock', label }).catch(() => undefined);
 }
 
+export type PdfReportPlatform = 'vk' | 'youtube' | 'telegram';
+
+/** Открыли предпросмотр PDF-отчёта со страницы аналитики. */
+export function trackPdfReportOpen(platform: PdfReportPlatform) {
+  apiPost('/api/account/ui-event', { event: 'pdf_report_open', label: platform }).catch(() => undefined);
+}
+
+/** Клик по «Скачать PDF» в предпросмотре; keepalive — потому что window.print() сразу блокирует вкладку. */
+export function trackPdfReportPrint(platform: PdfReportPlatform) {
+  apiPost('/api/account/ui-event', { event: 'pdf_report_print', label: platform }, { keepalive: true }).catch(() => undefined);
+}
+
 export type PlacementUiEvent =
   | ['placement_open', 'vk' | 'contact' | 'message' | 'vk_match' | 'contact_match' | 'message_match']
   | ['placement_price', 'entered']

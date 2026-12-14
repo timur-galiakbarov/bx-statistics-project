@@ -233,6 +233,8 @@ const uiEventLabels: Partial<Record<ActivityEventType, readonly string[]>> = {
   ...contentPlanUiLabels,
   competitors_widget: ['open', 'add', 'other', 'expand', 'teaser'],
   preview_unlock: ['banner', 'kpi', 'chart', 'insights', 'posts', 'section', 'period', 'refresh', 'compare', 'posts_page'],
+  pdf_report_open: ['vk', 'youtube', 'telegram'],
+  pdf_report_print: ['vk', 'youtube', 'telegram'],
   access_lock: ['youtube', 'telegram'],
   vk_report_connect: ['banner', 'dashboard', 'competitors', 'profile'],
   placement_open: ['vk', 'contact', 'message', 'vk_match', 'contact_match', 'message_match'],
@@ -255,6 +257,10 @@ accountRouter.post('/ui-event', requireUser, async (req, res, next) => {
       if (!req.user!.isAdmin) {
         await ActivityEventModel.create({ userId: req.user!.id, type: event, label });
       }
+    } else if (event === 'pdf_report_open' || event === 'pdf_report_print') {
+      // Для PDF-отчётов в label приходит площадка; храним её в platform,
+      // чтобы не дублировать в ленте и удобно группировать в статистике.
+      trackActivity(req, event as ActivityEventType, { platform: label });
     } else {
       const passive = (event === 'content_plan_ai_text' || event === 'content_plan_ai_image') && label === 'blocked';
       trackActivity(req, event as ActivityEventType, { label }, !passive);

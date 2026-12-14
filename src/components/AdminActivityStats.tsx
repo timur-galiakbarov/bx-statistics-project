@@ -5,7 +5,7 @@ import { Download, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { apiGet } from '../api/client';
-import type { AdminActivityDay, AdminActivityStats, AdminPlacementStats, AdminPreviewStats, AdminPushStats, AdminVkReportStats } from '../api/types';
+import type { AdminActivityDay, AdminActivityStats, AdminPdfStats, AdminPlacementStats, AdminPreviewStats, AdminPushStats, AdminVkReportStats } from '../api/types';
 
 const periodOptions = [7, 30, 90] as const;
 
@@ -61,6 +61,8 @@ export const actionLabels: Record<string, string> = {
   push_click: 'Кликнул по уведомлению',
   analytics_preview: 'Открыл краткий отчёт',
   preview_unlock: 'Клик по закрытому блоку',
+  pdf_report_open: 'Открыл предпросмотр PDF',
+  pdf_report_print: 'Нажал «Скачать PDF»',
   ad_check_run: 'Проверил канал перед рекламой',
   placement_search: 'Подобрал площадки',
   placement_limit: 'Упёрся в лимит подборов',
@@ -198,6 +200,67 @@ function PreviewStatsPanel({ days }: { days: number }) {
                 <div key={row.platform}><span>Видели заглушку {row.platform === 'youtube' ? 'YouTube' : 'Telegram'}</span><span>{formatNumber(row.users)}</span></div>
               ))}
             </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PdfStatsPanel({ days }: { days: number }) {
+  const [stats, setStats] = useState<AdminPdfStats | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setError(null);
+    apiGet<AdminPdfStats>(`/api/analytics/admin/pdf-stats?days=${days}`)
+      .then(setStats)
+      .catch((reason) => setError(reason instanceof Error ? reason.message : 'Не удалось загрузить статистику PDF-отчётов.'));
+  }, [days]);
+
+  return (
+    <div className="panel activity-panel span-2">
+      <div className="panel-header compact">
+        <div>
+          <h2>PDF-отчёты</h2>
+          <p className="activity-note">
+            {stats ? `За ${days} дней, без админов. «Скачать PDF» — клики по кнопке в предпросмотре: браузер не сообщает, сохранился ли файл` : 'Загрузка…'}
+          </p>
+        </div>
+      </div>
+      {error && <div className="form-message">{error}</div>}
+      {stats && (stats.openUsers === 0 && stats.printUsers === 0 ? <div className="empty-state">PDF-отчёты за период не открывали.</div> : (
+        <div className="push-stats-grid">
+          <div>
+            <h3>Воронка</h3>
+            <ul className="activity-funnel">
+              {[
+                { label: 'Открыли предпросмотр', value: stats.openUsers, note: `${formatNumber(stats.opens)} раз` },
+                { label: 'Нажали «Скачать PDF»', value: stats.printUsers, note: `${formatNumber(stats.prints)} раз · ${formatShare(stats.printUsers, stats.openUsers)}` }
+              ].map((step) => (
+                <li key={step.label}>
+                  <span>{step.label}</span>
+                  <strong>{formatNumber(step.value)} <small>{step.note}</small></strong>
+                  <i style={{ width: `${stats.openUsers ? Math.min(1, step.value / stats.openUsers) * 100 : 0}%` }} />
+                </li>
+              ))}
+            </ul>
+            <p className="activity-note">Поимённо — в ленте событий и «Действиях пользователя».</p>
+          </div>
+          <div>
+            <h3>По площадкам</h3>
+            {stats.platforms.length === 0 ? <div className="empty-state">Открытий за период не было.</div> : (
+              <div className="activity-mini-table">
+                <div className="head"><span>Площадка</span><span>Открыли</span><span>Нажали</span></div>
+                {stats.platforms.map((row) => (
+                  <div key={row.platform}>
+                    <span>{platformLabels[row.platform] ?? row.platform}</span>
+                    <span>{formatNumber(row.openUsers)} <small>{formatNumber(row.opens)} раз</small></span>
+                    <span>{formatNumber(row.printUsers)} <small>{formatNumber(row.prints)} раз</small></span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       ))}
@@ -755,6 +818,8 @@ export function AdminActivityStats() {
             </div>
           )}
         </div>
+
+        <PdfStatsPanel days={days} />
 
         <div className="panel activity-panel">
           <div className="panel-header compact"><div><h2>Страницы</h2><p className="activity-note">Сколько визитов заходило на страницу и с какой начиналось</p></div></div>

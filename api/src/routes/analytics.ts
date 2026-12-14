@@ -4,6 +4,7 @@ import { requireUser } from '../middleware/auth.js';
 import { toAnalyticsPreview } from '../services/analyticsPreview.js';
 import { getCommunityAnalytics } from '../services/analyticsService.js';
 import { getAdminPreviewStats } from '../services/previewStatsService.js';
+import { getAdminPdfStats } from '../services/pdfStatsService.js';
 import { activateReportPass, getReportPassState } from '../services/reportPass.js';
 import { getSnapshotGrowth, rememberViewedSource } from '../services/snapshotService.js';
 import { getYoutubeChannelAnalytics } from '../services/youtubeAnalyticsService.js';
@@ -93,6 +94,18 @@ analyticsRouter.get('/admin/preview-stats', requireUser, async (req, res, next) 
   }
   try {
     res.json({ success: true, data: await getAdminPreviewStats(req.query.days) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+analyticsRouter.get('/admin/pdf-stats', requireUser, async (req, res, next) => {
+  if (!req.user!.isAdmin) {
+    res.status(403).json({ success: false, error: 'FORBIDDEN' });
+    return;
+  }
+  try {
+    res.json({ success: true, data: await getAdminPdfStats(req.query.days) });
   } catch (error) {
     next(error);
   }

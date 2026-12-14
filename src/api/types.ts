@@ -856,6 +856,22 @@ export type AdminPreviewStats = {
   lockViewers: Array<{ platform: 'youtube' | 'telegram'; users: number }>;
 };
 
+/** PDF-отчёты за период: GET /api/analytics/admin/pdf-stats. Админы исключены. */
+export type AdminPdfStats = {
+  days: number;
+  openUsers: number;
+  opens: number;
+  printUsers: number;
+  prints: number;
+  platforms: Array<{
+    platform: string;
+    openUsers: number;
+    opens: number;
+    printUsers: number;
+    prints: number;
+  }>;
+};
+
 export type AdminPushStats = {
   days: number;
   subscribedUsers: number;

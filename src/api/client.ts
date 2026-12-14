@@ -40,10 +40,11 @@ export async function apiGet<T>(path: string): Promise<T> {
   return result.data;
 }
 
-export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
+export async function apiPost<T>(path: string, body?: unknown, options: { keepalive?: boolean } = {}): Promise<T> {
   const response = await fetch(`${apiBase}${path}`, {
     method: 'POST',
     credentials: 'include',
+    keepalive: options.keepalive,
     headers: {
       'Content-Type': 'application/json',
       ...visitHeaders()

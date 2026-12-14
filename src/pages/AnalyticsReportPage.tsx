@@ -7,6 +7,7 @@ import type { AnalyticsPeriod, CommunityAnalytics, SubscriberHistory, TelegramAn
 import { ReportDocumentView } from '../components/report/ReportDocument';
 import { buildReportDocument, type ReportDocument, type ReportPlatform } from '../utils/reportData';
 import { buildReportFileName } from '../utils/reportFile';
+import { trackPdfReportPrint } from '../utils/visit';
 import './analytics-report.css';
 
 const PERIODS: AnalyticsPeriod[] = ['week', 'twoWeek', 'month', 'currentMonth', 'previousMonth', 'custom'];
@@ -113,7 +114,10 @@ export function AnalyticsReportPage() {
             className="pdf-download-button"
             client="desktop"
             leftAddons={<FileDown size={16} />}
-            onClick={() => window.print()}
+            onClick={() => {
+              trackPdfReportPrint(platform);
+              window.print();
+            }}
             size={40}
             type="button"
             view="primary"

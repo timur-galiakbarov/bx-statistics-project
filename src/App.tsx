@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { IconButton } from '@alfalab/core-components-icon-button';
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiGet, apiPost } from './api/client';
 import type { SavedGroup, User } from './api/types';
 import { isAccessActive } from './components/AccessLock';
@@ -60,6 +60,9 @@ const navItems: NavItem[] = [
 ];
 
 const adminNavItem: NavItem = { to: '/admin', label: 'Админка', icon: Shield, adminOnly: true };
+// Отчёт тянет recharts для печатных графиков: грузим его отдельным чанком, а не вместе с приложением.
+const AnalyticsReportPage = lazy(() => import('./pages/AnalyticsReportPage').then((module) => ({ default: module.AnalyticsReportPage })));
+
 function TelegramAnalyticsRedirect() {
   const location = useLocation();
   const searchParams = new URLSearchParams(location.search);
@@ -378,6 +381,7 @@ export function App() {
             path="/analytics"
             element={<AnalyticsPage key={user?.activeToExact && hasPaidAccess ? 'day-access' : 'analytics'} isAdmin={Boolean(user?.isAdmin)} groups={groups} hasPaidAccess={Boolean(hasPaidAccess)} isTrialActive={isTrialActive} activeTo={user?.activeTo} reportPass={user?.reportPass ?? null} onAccountChange={loadAccount} />}
           />
+          <Route path="/analytics/report" element={<Suspense fallback={<div className="page-grid"><div className="panel span-2">Загружаем отчёт…</div></div>}><AnalyticsReportPage /></Suspense>} />
           <Route path="/ad-check" element={user?.isAdmin ? <AdCheckPage /> : <Navigate to="/dashboard" replace />} />
           <Route path="/placements" element={user?.placementsEnabled ? <PlacementsPage groups={groups} /> : <Navigate to="/dashboard" replace />} />
           <Route path="/content-plan" element={user?.contentPlanEnabled ? <ContentPlanPage canPublish={Boolean(hasPaidAccess)} key={user.id || user.vkId} userId={user.id || user.vkId || ''} adminOnly={user.contentPlanMode === 'admins'} /> : <Navigate to="/dashboard" replace />} />

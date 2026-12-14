@@ -1,0 +1,583 @@
+/* PDF-отчёт по каналу: экран показывает лист A4, печать скрывает интерфейс приложения. */
+
+.report-page {
+  margin: 0 auto;
+  max-width: 880px;
+  padding: 15px 30px 40px;
+}
+
+.report-toolbar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.report-back {
+  align-items: center;
+  color: #3c4858;
+  display: inline-flex;
+  font-size: 14px;
+  gap: 6px;
+  text-decoration: none;
+}
+
+.report-back:hover {
+  color: #287d30;
+}
+
+.report-toolbar-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.report-toolbar-hint {
+  color: #7b8780;
+  font-size: 12px;
+}
+
+.report-state {
+  background: #fff;
+  border: 1px solid #e5e9e6;
+  border-radius: 10px;
+  padding: 28px;
+}
+
+.report-state h2 {
+  color: #26362c;
+  font-size: 20px;
+  font-weight: 500;
+  margin: 0 0 8px;
+}
+
+.report-state p {
+  color: #5d6b62;
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0 0 18px;
+  max-width: 520px;
+}
+
+.report-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.report-doc {
+  background: #fff;
+  border: 1px solid #e5e9e6;
+  border-radius: 10px;
+  padding: 36px 40px 30px;
+}
+
+/* ——— Обложка ——— */
+
+.report-cover-bar {
+  align-items: center;
+  border-bottom: 1px solid #eef1ef;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  padding-bottom: 14px;
+}
+
+.report-cover-logo {
+  height: 22px;
+}
+
+.report-cover-platform {
+  align-items: center;
+  color: #68756d;
+  display: flex;
+  font-size: 12px;
+  gap: 6px;
+  text-align: right;
+}
+
+.report-cover-platform-icon {
+  height: 16px;
+  object-fit: contain;
+  width: 16px;
+}
+
+.report-cover-head {
+  align-items: center;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: 56px minmax(0, 1fr);
+  margin: 26px 0 22px;
+}
+
+.report-cover-avatar {
+  border-radius: 50%;
+  height: 56px;
+  object-fit: cover;
+  width: 56px;
+}
+
+.report-cover-avatar-empty {
+  align-items: center;
+  background: #eef4ef;
+  color: #4c7a55;
+  display: flex;
+  font-size: 22px;
+  font-weight: 500;
+  justify-content: center;
+}
+
+.report-cover h1 {
+  color: #26362c;
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -0.3px;
+  line-height: 1.15;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.report-cover-source {
+  color: #5d6d84;
+  font-size: 14px;
+  margin: 5px 0 0;
+}
+
+.report-cover-meta {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+}
+
+.report-cover-meta div {
+  border-left: 2px solid #e7ece8;
+  padding-left: 10px;
+}
+
+.report-cover-meta dt {
+  color: #7b8780;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.report-cover-meta dd {
+  color: #3c4858;
+  font-size: 13px;
+  margin: 3px 0 0;
+}
+
+.report-cover-headline {
+  background: #f4f8f5;
+  border-left: 3px solid #4caf50;
+  color: #3c4858;
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 22px 0 0;
+  padding: 12px 14px;
+}
+
+.report-cover-contents {
+  color: #7b8780;
+  font-size: 11px;
+  margin-top: 26px;
+}
+
+.report-cover-figures {
+  border-top: 1px solid #eef1ef;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 24px;
+  padding-top: 16px;
+}
+
+.report-cover-figures strong {
+  color: #26362c;
+  display: block;
+  font-size: 22px;
+  font-weight: 400;
+}
+
+.report-cover-figures span {
+  color: #7b8780;
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  margin-top: 2px;
+  text-transform: uppercase;
+}
+
+.report-cover-contents span {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  margin-bottom: 6px;
+  text-transform: uppercase;
+}
+
+.report-cover-contents ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.report-cover-contents li::before {
+  color: #b6c0b9;
+  content: '— ';
+}
+
+/* ——— Секции ——— */
+
+.report-section {
+  margin-top: 26px;
+}
+
+.report-section h2 {
+  color: #26362c;
+  font-size: 17px;
+  font-weight: 500;
+  margin: 0 0 10px;
+}
+
+.report-section h3 {
+  color: #4b5a50;
+  font-size: 13px;
+  font-weight: 700;
+  margin: 18px 0 8px;
+}
+
+.report-section-note {
+  color: #7b8780;
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 0 0 10px;
+}
+
+.report-kpi-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.report-kpi {
+  border: 1px solid #e6ebe7;
+  box-shadow: none;
+  min-height: 112px;
+  padding: 10px;
+}
+
+.report-chart {
+  border: 1px solid #e6ebe7;
+  border-radius: 6px;
+  margin: 12px 0 0;
+  padding: 10px 12px 12px;
+}
+
+.report-chart-heading {
+  align-items: baseline;
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.report-chart-title {
+  color: #3c4858;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.report-chart-metric {
+  color: #7b8780;
+  font-size: 11px;
+}
+
+.report-chart-body {
+  overflow-x: auto;
+}
+
+.report-chart-note {
+  color: #7b8780;
+  font-size: 11px;
+  line-height: 1.45;
+  margin: 6px 0 0;
+}
+
+.report-panel {
+  margin-top: 26px;
+}
+
+.report-panel:empty {
+  display: none;
+}
+
+.report-panel .panel {
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+
+/* ——— Публикации ——— */
+
+.report-table {
+  border-collapse: collapse;
+  font-size: 11.5px;
+  margin-top: 8px;
+  width: 100%;
+}
+
+.report-table th {
+  border-bottom: 1px solid #dfe5e1;
+  color: #7b8780;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 6px 8px;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.report-table th.num,
+.report-table td.num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.report-table td {
+  border-bottom: 1px solid #eef1ef;
+  color: #3c4858;
+  padding: 7px 8px;
+  vertical-align: top;
+}
+
+.report-table-date {
+  color: #5d6b62;
+  white-space: nowrap;
+}
+
+.report-table-title {
+  overflow-wrap: anywhere;
+}
+
+.report-ad-badge {
+  background: #fff4e5;
+  border-radius: 3px;
+  color: #9a5b00;
+  display: inline-block;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  margin-left: 6px;
+  padding: 1px 4px;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.report-empty {
+  color: #7b8780;
+  font-size: 13px;
+  margin: 0;
+}
+
+/* ——— Выводы ——— */
+
+.report-insights {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.report-insight {
+  border: 1px solid #eef1ef;
+  border-radius: 4px;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 22px minmax(0, 1fr);
+  padding: 10px;
+}
+
+.report-insight.good svg {
+  color: #4caf50;
+}
+
+.report-insight.warn svg {
+  color: #ff9800;
+}
+
+.report-insight.neutral svg {
+  color: #597da3;
+}
+
+.report-insight strong {
+  color: #3c4858;
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 3px;
+}
+
+.report-insight p {
+  color: #5d6b62;
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 0;
+}
+
+.report-insight .report-insight-action {
+  color: #3c4858;
+  font-weight: 500;
+  margin-top: 5px;
+}
+
+/* ——— Методика ——— */
+
+.report-note-list {
+  color: #5d6b62;
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 0;
+  padding-left: 16px;
+}
+
+.report-note-list li + li {
+  margin-top: 3px;
+}
+
+.report-source-link {
+  color: #7b8780;
+  font-size: 11px;
+  margin: 14px 0 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .report-page {
+    padding: 12px 16px 30px;
+  }
+
+  .report-doc {
+    padding: 22px 18px;
+  }
+
+  .report-kpi-grid,
+  .report-insights {
+    grid-template-columns: 1fr;
+  }
+
+  .report-cover-meta {
+    grid-template-columns: 1fr;
+  }
+
+  .report-cover-figures {
+    grid-template-columns: 1fr;
+  }
+
+  .report-cover h1 {
+    font-size: 22px;
+  }
+}
+
+@media print {
+  @page {
+    margin: 14mm 14mm 18mm;
+    size: A4 portrait;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  .sidebar,
+  .topbar,
+  .app-footer,
+  .push-prompt,
+  .vk-report-prompt,
+  .vk-report-link,
+  .survey-card,
+  .report-toolbar,
+  .mobile-menu-account {
+    display: none !important;
+  }
+
+  .app-shell {
+    display: block !important;
+  }
+
+  .main {
+    background: #fff;
+  }
+
+  .report-page {
+    margin: 0;
+    max-width: none;
+    padding: 0;
+  }
+
+  .report-doc {
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+  }
+
+  /* Ширина печатной страницы меньше мобильного брейкпоинта — возвращаем многоколоночные сетки. */
+  .report-kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .report-cover-meta {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .report-cover-figures {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .report-insights {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .report-cover {
+    break-after: page;
+  }
+
+  .report-chart,
+  .report-insight,
+  .report-table tr,
+  .report-panel,
+  .analytics-kpi,
+  .chart-panel {
+    break-inside: avoid;
+  }
+
+  .report-chart-body {
+    overflow: visible;
+  }
+
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

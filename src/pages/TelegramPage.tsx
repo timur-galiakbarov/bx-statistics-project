@@ -4,7 +4,7 @@ import { Button } from '@alfalab/core-components-button';
 import { Select } from '@alfalab/core-components-select';
 import { Segment, SegmentedControl } from '@alfalab/core-components-segmented-control';
 import {
-  Activity, ArrowDownUp, ArrowLeftRight, BarChart3, ClipboardCheck, Eye, ExternalLink, FileText,
+  Activity, ArrowDownUp, ArrowLeftRight, BarChart3, ClipboardCheck, Eye, ExternalLink, FileDown, FileText,
   Forward, Image, MessageCircle, RefreshCw, Search, Send, SmilePlus, TrendingUp,
   Video
 } from 'lucide-react';
@@ -19,6 +19,8 @@ import { SubscriberHistoryPanel } from '../components/SubscriberHistoryPanel';
 import { PostViewsCurvePanel } from '../components/PostViewsCurvePanel';
 import { getChange, type MetricChange } from '../utils/change';
 import { formatDate } from '../utils/date';
+import { appHref } from '../utils/appPaths';
+import { buildReportPath } from '../utils/reportFile';
 
 type TelegramSection = 'summary' | 'audience' | 'posts' | 'competitors';
 type TelegramSort = 'date' | 'views' | 'engagement' | 'reactions' | 'comments' | 'forwards';
@@ -245,7 +247,7 @@ export function TelegramPage({ hasPaidAccess, activeTo, isAdmin = false, reportP
           <h2>{analytics.channel.title}</h2>
           <p>{analytics.channel.subscribers !== null && `${number(analytics.channel.subscribers)} ${plural(analytics.channel.subscribers, 'подписчик', 'подписчика', 'подписчиков')}`}{analytics.channel.subscribers !== null && section !== 'competitors' && ' · '}{section !== 'competitors' && `За период ${selectedPeriodLabel}`}</p>
         </div>
-        <div className="analytics-actions"><Button className="analytics-action-button" client="desktop" leftAddons={<ArrowLeftRight size={16} />} size={40} type="button" view="secondary" onClick={() => setIsPickerOpen((value) => !value)}>Сменить</Button>{section !== 'competitors' && <Button className="analytics-action-button" client="desktop" disabled={isLoading} leftAddons={<RefreshCw size={16} />} size={40} type="button" view="secondary" onClick={() => void load(analytics.channel.username, period, true)}>Обновить</Button>}<Button className="analytics-action-button" client="desktop" href={analytics.channel.url} leftAddons={<ExternalLink size={16} />} rel="noreferrer" size={40} target="_blank" view="secondary">Открыть Telegram</Button>{isAdmin && <Button className="analytics-action-button" client="desktop" leftAddons={<ClipboardCheck size={16} />} size={40} type="button" view="secondary" onClick={() => navigate(`/ad-check?platform=telegram&q=${encodeURIComponent(analytics.channel.username)}`)}>Проверить перед рекламой</Button>}</div>
+        <div className="analytics-actions"><Button className="analytics-action-button" client="desktop" leftAddons={<ArrowLeftRight size={16} />} size={40} type="button" view="secondary" onClick={() => setIsPickerOpen((value) => !value)}>Сменить</Button>{section !== 'competitors' && <Button className="analytics-action-button" client="desktop" disabled={isLoading} leftAddons={<RefreshCw size={16} />} size={40} type="button" view="secondary" onClick={() => void load(analytics.channel.username, period, true)}>Обновить</Button>}{!isLoading && <Button className="analytics-action-button" client="desktop" href={appHref(buildReportPath({ platform: 'telegram', id: analytics.channel.username, period }))} leftAddons={<FileDown size={16} />} rel="noreferrer" size={40} target="_blank" view="secondary">Скачать PDF</Button>}<Button className="analytics-action-button" client="desktop" href={analytics.channel.url} leftAddons={<ExternalLink size={16} />} rel="noreferrer" size={40} target="_blank" view="secondary">Открыть Telegram</Button>{isAdmin && <Button className="analytics-action-button" client="desktop" leftAddons={<ClipboardCheck size={16} />} size={40} type="button" view="secondary" onClick={() => navigate(`/ad-check?platform=telegram&q=${encodeURIComponent(analytics.channel.username)}`)}>Проверить перед рекламой</Button>}</div>
       </header>
       {isPickerOpen && <div className="panel span-2"><div className="community-picker telegram-picker"><div className="community-picker-intro"><h3>{analytics ? 'Сменить канал' : 'Выберите канал'}</h3><p>Введите публичный @username или ссылку вида t.me/channel.</p></div><form className="search-form" onSubmit={submit}><input autoFocus={!analytics} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="@channel или t.me/channel" /><button type="submit" disabled={isLoading}><Search size={18} />{isLoading ? 'Загружаем' : 'Анализировать'}</button></form></div></div>}
       {message && <div className="span-2 form-message telegram-message-error">{message}</div>}

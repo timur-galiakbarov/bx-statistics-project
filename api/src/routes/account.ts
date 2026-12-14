@@ -37,6 +37,7 @@ import { getAdminDayPlanOfferStats } from '../services/dayPlanOfferStatsService.
 import { getAdminExport } from '../services/adminExportService.js';
 import { SurveyResponseModel, surveyOutcomes, surveyPlaces } from '../models/SurveyResponse.js';
 import { getAdminPlacementStats } from '../services/placementStatsService.js';
+import { refreshSavedSourceCounts } from '../services/savedSourceService.js';
 
 export const accountRouter = Router();
 
@@ -398,7 +399,9 @@ accountRouter.get('/news', async (_req, res, next) => {
 
 accountRouter.get('/groups', requireUser, async (req, res, next) => {
   try {
-    res.json({ success: true, data: await getGroups(req.user!.id) });
+    const groups = await getGroups(req.user!.id);
+    res.set('Cache-Control', 'no-store');
+    res.json({ success: true, data: await refreshSavedSourceCounts(req.user!.id, groups) });
   } catch (error) {
     next(error);
   }

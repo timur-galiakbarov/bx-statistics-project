@@ -6,6 +6,7 @@ import { apiGet } from '../api/client';
 import type { ComparisonCollection, TelegramAnalytics, VkGroup, VkListResponse, YoutubeChannel } from '../api/types';
 import { PlatformSegmentTitle } from './PlatformSegmentTitle';
 import { normalizeVkQuery, type SourcePlatform } from '../utils/sourceQuery';
+import { plural } from '../utils/placements';
 
 export type SourceChannel = {
   id: string | number;
@@ -73,7 +74,7 @@ export function CollectionSaveActions({ collection, changed, disabled, onSave, o
 export const sourceKey = (group: Pick<SourceChannel, 'platform' | 'id'>) => `${group.platform}:${group.id}`;
 
 function formatMembers(value?: number | null) {
-  return value ? `${new Intl.NumberFormat('ru-RU').format(value)} подписчиков` : '';
+  return value == null ? '' : `${new Intl.NumberFormat('ru-RU').format(value)} ${plural(value, 'подписчик', 'подписчика', 'подписчиков')}`;
 }
 
 function SourceAvatar({ group }: { group: SourceChannel }) {
@@ -89,7 +90,9 @@ const platformNames: Record<SourcePlatform, string> = { vk: 'ВКонтакте'
 const SAVED_PREVIEW_COUNT = 6;
 
 function formatCompactMembers(value?: number | null) {
-  return value ? `${new Intl.NumberFormat('ru-RU', { notation: 'compact', maximumFractionDigits: 1 }).format(value)} подписчиков` : '';
+  if (value == null) return '';
+  const word = value < 1000 ? plural(value, 'подписчик', 'подписчика', 'подписчиков') : 'подписчиков';
+  return `${new Intl.NumberFormat('ru-RU', { notation: 'compact', maximumFractionDigits: 1 }).format(value)} ${word}`;
 }
 
 export function SourceSetup({

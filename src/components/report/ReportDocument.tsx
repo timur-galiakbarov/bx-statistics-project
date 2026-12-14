@@ -73,26 +73,6 @@ function ReportCover({ doc }: { doc: ReportDocument }) {
       </dl>
 
       {doc.headline && <p className="report-cover-headline">{doc.headline}</p>}
-
-      <div className="report-cover-figures">
-        {doc.coverFigures.map((figure) => (
-          <div key={figure.label}>
-            <strong>{figure.value}</strong>
-            <span>{figure.label}</span>
-          </div>
-        ))}
-      </div>
-
-      <nav aria-label="Содержание отчёта" className="report-cover-contents">
-        <span>В отчёте</span>
-        <ol>
-          <li>Главное за период</li>
-          <li>Динамика</li>
-          <li>Публикации</li>
-          <li>Что делать</li>
-          <li>Методика и ограничения</li>
-        </ol>
-      </nav>
     </header>
   );
 }

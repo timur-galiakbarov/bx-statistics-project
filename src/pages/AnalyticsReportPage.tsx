@@ -106,7 +106,9 @@ export function AnalyticsReportPage() {
       <Link className="report-back" to={backPath}><ArrowLeft size={16} />К аналитике</Link>
       {doc && (
         <div className="report-toolbar-actions">
-          <span className="report-toolbar-hint">В диалоге печати выберите «Сохранить как PDF»</span>
+          <span className="report-toolbar-hint">
+            В диалоге печати: «Сохранить как PDF» → «Дополнительные настройки» → снимите «Верхние и нижние колонтитулы», иначе в файл попадёт адрес страницы.
+          </span>
           <Button
             className="pdf-download-button"
             client="desktop"

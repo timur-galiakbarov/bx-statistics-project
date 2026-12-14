@@ -76,8 +76,6 @@ export type ReportDocument = {
   period: { dateFrom: string; dateTo: string };
   comparison?: { dateFrom: string; dateTo: string } | null;
   headline?: string | null;
-  /** Три главных числа для обложки: значение и подпись. */
-  coverFigures: Array<{ label: string; value: string }>;
   kpis: ReportKpiItem[];
   charts: ReportChartSpec[];
   extras: ReportExtras;
@@ -197,8 +195,10 @@ function buildVkCharts(analytics: CommunityAnalytics, history: SubscriberHistory
       title: 'ER публикаций по дням',
       metric: 'ER',
       percent: true,
+      connectNulls: false,
       currentLabel,
-      data: wall.dayGroups.map((day) => ({ date: day.date, current: day.er }))
+      data: wall.dayGroups.map((day) => ({ date: day.date, current: day.er })),
+      note: 'Точки — дни, когда выходили публикации. Дни без постов не соединяются линией.'
     });
   }
 
@@ -210,37 +210,65 @@ function buildVkInsights(analytics: CommunityAnalytics): ReportInsight[] {
   const { wall } = analytics;
   const previous = analytics.previous.wall.available ? analytics.previous.wall : null;
   const insights: ReportInsight[] = [];
-  const erChange = getChange(wall.erAverage, previous?.erAverage ?? null);
-  const postsChange = getChange(wall.periodPosts, previous?.periodPosts ?? null);
+  const views = wall.topPosts.map((post) => post.views).filter((value) => Number.isFinite(value) && value > 0);
+  const medianViews = views.length ? median(views) : null;
+  const leader = [...wall.topPosts].sort((left, right) => right.views - left.views)[0];
 
-  if (erChange && postsChange && wall.periodPosts > 0) {
-    const direction = erChange.state === 'down' ? 'снизился' : erChange.state === 'up' ? 'вырос' : 'почти не изменился';
-    insights.push({
-      tone: erChange.state === 'down' ? 'warn' : erChange.state === 'up' ? 'good' : 'neutral',
-      title: `ER ${direction}${erChange.percent === null ? '' : ` на ${pct(Math.abs(erChange.percent))}`}`,
-      fact: `ER ${pct(wall.erAverage)}, ${num(wall.periodPosts)} ${plural(wall.periodPosts, 'публикация', 'публикации', 'публикаций')}${postsChange.state === 'up' && erChange.state === 'down' ? ' — постов стало больше, а интереса к каждому меньше' : ''}.`,
-      action: erChange.state === 'down' ? 'Проверьте слабые посты и повторяющиеся рубрики.' : 'Закрепите сильные темы и попробуйте их развить.'
-    });
-  }
-
-  const viewsChange = getChange(wall.averageViewsPerPost, previous?.averageViewsPerPost ?? null);
-  if (viewsChange) {
-    insights.push({
-      tone: viewsChange.state === 'down' ? 'warn' : viewsChange.state === 'up' ? 'good' : 'neutral',
-      title: `Средние просмотры поста ${viewsChange.state === 'down' ? 'снизились' : viewsChange.state === 'up' ? 'выросли' : 'стабильны'}`,
-      fact: `${num(wall.averageViewsPerPost)} ${plural(Math.round(wall.averageViewsPerPost), 'просмотр', 'просмотра', 'просмотров')} на пост${viewsChange.percent === null ? '' : `, ${viewsChange.percent > 0 ? '+' : ''}${pct(viewsChange.percent)} к прошлому периоду`}.`,
-      action: 'Сравните время, тему и первые строки сильных и слабых постов.'
-    });
-  }
-
-  const ranking = buildFormatRanking(wall.topPosts);
-  const bestFormat = ranking.hasData ? ranking.best : null;
-  if (bestFormat && bestFormat.medianViews !== null) {
+  // Главный пост периода полезнее общих дельт: он конкретен и не зависит от базы прошлого периода.
+  if (leader && medianViews) {
+    const ratio = medianViews > 0 ? leader.views / medianViews : null;
     insights.push({
       tone: 'good',
-      title: `${bestFormat.format} — сильный формат`,
-      fact: `${num(bestFormat.posts)} ${plural(bestFormat.posts, 'органическая публикация', 'органические публикации', 'органических публикаций')}, медиана просмотров ${num(bestFormat.medianViews)}, медианный ER ${pct(bestFormat.medianEr)}.`,
+      title: `Лидер по просмотрам — публикация от ${formatDate(leader.date)}`,
+      fact: `${num(leader.views)} ${plural(leader.views, 'просмотр', 'просмотра', 'просмотров')}${ratio && ratio >= 1.8 ? ` — в ${num(ratio, 1)} ${plural(Math.round(ratio), 'раз', 'раза', 'раз')} выше медианы периода (${num(medianViews)})` : ''}.`,
+      action: 'Разберите тему, первую строку и вложение — их можно повторить.'
+    });
+  }
+
+  // Дельта к прошлому периоду — только если там была сопоставимая база (хотя бы три поста).
+  if (previous && previous.periodPosts >= 3 && wall.periodPosts > 0) {
+    const erChange = getChange(wall.erAverage, previous.erAverage);
+    const postsChange = getChange(wall.periodPosts, previous.periodPosts);
+    if (erChange && postsChange && erChange.percent !== null) {
+      const direction = erChange.state === 'down' ? 'снизился' : erChange.state === 'up' ? 'вырос' : 'почти не изменился';
+      insights.push({
+        tone: erChange.state === 'down' ? 'warn' : erChange.state === 'up' ? 'good' : 'neutral',
+        title: `ER ${direction} на ${pct(Math.abs(erChange.percent))}`,
+        fact: `ER ${pct(wall.erAverage)}, ${num(wall.periodPosts)} ${plural(wall.periodPosts, 'публикация', 'публикации', 'публикаций')}${postsChange.state === 'up' && erChange.state === 'down' ? ' — постов стало больше, а интереса к каждому меньше' : ''}.`,
+        action: erChange.state === 'down' ? 'Проверьте слабые посты и повторяющиеся рубрики.' : 'Закрепите сильные темы и попробуйте их развить.'
+      });
+    }
+    const viewsChange = getChange(wall.averageViewsPerPost, previous.averageViewsPerPost);
+    if (viewsChange && viewsChange.percent !== null) {
+      insights.push({
+        tone: viewsChange.state === 'down' ? 'warn' : viewsChange.state === 'up' ? 'good' : 'neutral',
+        title: `Средние просмотры поста ${viewsChange.state === 'down' ? 'снизились' : viewsChange.state === 'up' ? 'выросли' : 'стабильны'}`,
+        fact: `${num(wall.averageViewsPerPost)} ${plural(Math.round(wall.averageViewsPerPost), 'просмотр', 'просмотра', 'просмотров')} на пост, ${viewsChange.percent > 0 ? '+' : ''}${pct(viewsChange.percent)} к прошлому периоду.`,
+        action: 'Сравните время, тему и первые строки сильных и слабых постов.'
+      });
+    }
+  }
+
+  // Формат называем сильным, только если с ним можно сравнить хотя бы ещё один: иначе это не вывод.
+  const ranking = buildFormatRanking(wall.topPosts);
+  const comparableFormats = ranking.rows.filter((row) => row.posts >= 5 && row.medianViews !== null);
+  const bestFormat = comparableFormats.length >= 2 ? ranking.best : null;
+  if (bestFormat && bestFormat.medianViews !== null) {
+    const runnerUp = comparableFormats.find((row) => row.format !== bestFormat.format);
+    insights.push({
+      tone: 'good',
+      title: `${bestFormat.format} — самый заметный формат`,
+      fact: `${num(bestFormat.posts)} ${plural(bestFormat.posts, 'органическая публикация', 'органические публикации', 'органических публикаций')}, медиана просмотров ${num(bestFormat.medianViews)}${runnerUp?.medianViews != null ? ` против ${num(runnerUp.medianViews)} у второго формата` : ''}.`,
       action: 'Добавьте 1–2 публикации этого формата в контент-план и сравните результат.'
+    });
+  }
+
+  if (wall.periodPosts > 0) {
+    insights.push({
+      tone: 'neutral',
+      title: `Публикаций в неделю — ${num(wall.averagePostsPerDay * 7, 1)}`,
+      fact: `${num(wall.periodPosts)} ${plural(wall.periodPosts, 'публикация', 'публикации', 'публикаций')} за период${wall.adsPosts ? `, из них ${num(wall.adsPosts)} рекламных` : ''}.`,
+      action: 'Резкие паузы обычно просаживают охват — сверьте регулярность с прошлым периодом.'
     });
   }
 
@@ -261,12 +289,20 @@ function buildVkReport(analytics: CommunityAnalytics, history: SubscriberHistory
   const { wall, stats, group } = analytics;
   const previousWall = analytics.previous.wall.available ? analytics.previous.wall : null;
   const statsUnavailable = stats.unavailable;
-  const comparison = analytics.previous.period;
+  // Проценты к прошлому периоду показываем, только когда там была сопоставимая выборка.
+  const comparisonBase = previousWall && previousWall.periodPosts >= 3 ? previousWall : null;
+  const comparison = comparisonBase ? analytics.previous.period : null;
   const hasPosts = wall.periodPosts > 0;
+  const medianViews = wall.medianViewsPerPost ?? (wall.topPosts.length ? Math.round(median(wall.topPosts.map((post) => post.views))) : null);
 
   const kpis: ReportKpiItem[] = [
     statsUnavailable
-      ? { label: 'Охват сообщества', value: 'Недоступно', unavailable: true, caption: 'VK не отдаёт статистику этого сообщества' }
+      ? {
+        label: 'Просмотры постов',
+        value: num(wall.views),
+        change: getChange(wall.views, comparisonBase?.views ?? null),
+        caption: 'Сумма просмотров публикаций периода'
+      }
       : {
         label: 'Охват сообщества',
         value: num(stats.reach),
@@ -274,10 +310,10 @@ function buildVkReport(analytics: CommunityAnalytics, history: SubscriberHistory
         breakdown: reachBreakdown(stats.reach, stats.reachSubscribers),
         caption: 'Уникальные люди, видевшие записи'
       },
-    { label: 'Реакции', value: num(wall.actions), change: getChange(wall.actions, previousWall?.actions ?? null), caption: 'Лайки, репосты и комментарии' },
-    { label: 'ER', value: hasPosts ? pct(wall.erAverage) : '—', change: hasPosts ? getChange(wall.erAverage, previousWall?.erAverage ?? null) : null, isEr: hasPosts, caption: hasPosts ? 'Средняя вовлечённость поста' : 'Публикаций за период нет' },
-    { label: 'Средние просмотры поста', value: hasPosts ? num(wall.averageViewsPerPost) : '—', change: hasPosts ? getChange(wall.averageViewsPerPost, previousWall?.averageViewsPerPost ?? null) : null, caption: hasPosts ? 'На момент загрузки' : 'Публикаций за период нет' },
-    { label: 'Публикации', value: num(wall.periodPosts), change: getChange(wall.periodPosts, previousWall?.periodPosts ?? null), caption: 'Вышли за период' },
+    { label: 'Реакции', value: num(wall.actions), change: getChange(wall.actions, comparisonBase?.actions ?? null), caption: 'Лайки, репосты и комментарии' },
+    { label: 'ER', value: hasPosts ? pct(wall.erAverage) : '—', change: hasPosts ? getChange(wall.erAverage, comparisonBase?.erAverage ?? null) : null, isEr: hasPosts, caption: hasPosts ? 'Средняя вовлечённость поста' : 'Публикаций за период нет' },
+    { label: 'Средние просмотры поста', value: hasPosts ? num(wall.averageViewsPerPost) : '—', change: hasPosts ? getChange(wall.averageViewsPerPost, comparisonBase?.averageViewsPerPost ?? null) : null, caption: hasPosts ? (medianViews !== null ? `Медиана — ${num(medianViews)}` : 'На момент загрузки') : 'Публикаций за период нет' },
+    { label: 'Публикации', value: num(wall.periodPosts), change: getChange(wall.periodPosts, comparisonBase?.periodPosts ?? null), caption: 'Вышли за период' },
     { label: 'Подписчики', value: group.membersCount === null ? 'Недоступно' : num(group.membersCount), unavailable: group.membersCount === null, caption: group.membersCount === null ? undefined : 'Сейчас' }
   ];
 
@@ -294,11 +330,14 @@ function buildVkReport(analytics: CommunityAnalytics, history: SubscriberHistory
 
   const charts = buildVkCharts(analytics, history);
   const notes = [
-    'Просмотры, реакции и охват — на момент загрузки данных. Свежие публикации ещё набирают показатели, поэтому сравнение с прошлым периодом смещено в его пользу.',
+    statsUnavailable
+      ? 'Просмотры и реакции — на момент загрузки данных. Свежие публикации ещё набирают показатели, поэтому сравнение с прошлым периодом смещено в его пользу.'
+      : 'Просмотры, реакции и охват — на момент загрузки данных. Свежие публикации ещё набирают показатели, поэтому сравнение с прошлым периодом смещено в его пользу.',
     'ER считается относительно текущего числа подписчиков, а не размера аудитории на дату публикации.',
     ...(charts.some((chart) => chart.key === 'subscribers') ? [] : [MISSING_SNAPSHOTS_NOTE]),
     ...(statsUnavailable ? ['VK не даёт Socstat доступ к статистике этого сообщества: охват недоступен, прирост подписчиков считается по ночным срезам.'] : []),
     ...(previousWall ? [] : ['В прошлом периоде не было публикаций — сравнивать не с чем, дельты не показаны.']),
+    ...(previousWall && previousWall.periodPosts > 0 && previousWall.periodPosts < 3 ? ['В прошлом периоде меньше трёх публикаций — проценты к нему не показываем: выборка слишком маленькая.'] : []),
     ...(wall.isComplete ? [] : ['Часть публикаций периода могла не попасть в выборку из-за лимитов VK.']),
     ...analytics.warnings
   ];
@@ -318,11 +357,6 @@ function buildVkReport(analytics: CommunityAnalytics, history: SubscriberHistory
     period: analytics.period,
     comparison,
     headline,
-    coverFigures: [
-      { label: 'Охват за период', value: statsUnavailable ? 'Недоступно' : num(stats.reach) },
-      { label: 'ER', value: hasPosts ? pct(wall.erAverage) : '—' },
-      { label: 'Публикации', value: num(wall.periodPosts) }
-    ],
     kpis,
     charts,
     extras: {
@@ -380,44 +414,57 @@ function buildTelegramCharts(analytics: TelegramAnalytics, history: SubscriberHi
 function buildTelegramInsights(analytics: TelegramAnalytics): ReportInsight[] {
   const posts = analytics.posts;
   if (!posts.length) return [];
-  const byEngagement = [...posts].sort((left, right) => right.engagement - left.engagement)[0];
   const byViews = [...posts].sort((left, right) => right.views - left.views)[0];
+  const byEngagement = [...posts].sort((left, right) => right.engagement - left.engagement)[0];
   const media = posts.filter((post) => post.mediaType).length;
-  const insights: ReportInsight[] = [{
-    tone: 'good',
-    title: `Лидер по вовлечению — публикация от ${formatDate(byEngagement.date)}`,
-    fact: `${num(byEngagement.engagement)} действий и ${num(byEngagement.views)} просмотров.`,
-    action: 'Используйте её тему и подачу как ориентир для следующих публикаций.'
-  }];
-  if (byViews.id !== byEngagement.id) {
+  const views = posts.map((post) => post.views).filter((value) => Number.isFinite(value) && value > 0);
+  const medianViews = views.length ? median(views) : null;
+  const insights: ReportInsight[] = [];
+
+  if (medianViews) {
+    const ratio = byViews.views / medianViews;
+    insights.push({
+      tone: 'good',
+      title: `Лидер по просмотрам — публикация от ${formatDate(byViews.date)}`,
+      fact: `${num(byViews.views)} ${plural(byViews.views, 'просмотр', 'просмотра', 'просмотров')}${ratio >= 1.8 ? ` — в ${num(ratio, 1)} ${plural(Math.round(ratio), 'раз', 'раза', 'раз')} выше медианы (${num(medianViews)})` : ''}.`,
+      action: 'Разберите тему и подачу: их можно повторить в следующих постах.'
+    });
+  }
+
+  if (byEngagement.id !== byViews.id) {
     insights.push({
       tone: 'neutral',
-      title: `Максимум просмотров — ${num(byViews.views)}`,
-      fact: `Публикация от ${formatDate(byViews.date)} заметно влияет на средние показатели периода.`,
+      title: `Больше всего действий — у публикации от ${formatDate(byEngagement.date)}`,
+      fact: `${num(byEngagement.engagement)} ${plural(byEngagement.engagement, 'действие', 'действия', 'действий')} и ${num(byEngagement.views)} просмотров.`,
       action: 'Сравните её формат и время выхода с остальными постами.'
     });
   }
-  insights.push({
-    tone: 'neutral',
-    title: `Публикаций с вложениями: ${num(media)}`,
-    fact: `${pct(media / posts.length * 100)} контента периода содержит медиа.`,
-    action: 'Сопоставьте этот показатель с лидерами по просмотрам и реакциям.'
-  });
+
+  if (media > 0 && posts.length - media > 0) {
+    insights.push({
+      tone: 'neutral',
+      title: `С медиа — ${num(media)} из ${num(posts.length)} публикаций`,
+      fact: `${pct((media / posts.length) * 100)} контента периода содержит вложение.`,
+      action: 'Сопоставьте формат с лидерами по просмотрам и реакциям.'
+    });
+  }
+
   return insights;
 }
 
 function buildTelegramReport(analytics: TelegramAnalytics, history: SubscriberHistory | null): ReportDocument {
   const { summary, channel } = analytics;
   const previous = analytics.previous.summary;
-  const hasPrevious = previous.posts > 0;
+  const hasPrevious = previous.posts >= 3;
   const comparison = hasPrevious ? analytics.previous.period : null;
   const period = analytics.period;
   const hasPosts = summary.posts > 0;
+  const medianViews = hasPosts ? Math.round(median(analytics.posts.map((post) => post.views))) : null;
 
   const kpis: ReportKpiItem[] = [
     { label: 'Публикации', value: num(summary.posts), change: getChange(summary.posts, hasPrevious ? previous.posts : null), caption: `${num(summary.postsPerWeek, 1)} в неделю` },
     { label: 'Просмотры', value: num(summary.views), caption: 'Сумма просмотров публикаций' },
-    { label: 'Средние просмотры поста', value: hasPosts ? num(summary.averageViews) : '—', change: hasPosts ? getChange(summary.averageViews, hasPrevious ? previous.averageViews : null) : null, caption: hasPosts ? 'На момент загрузки' : 'Публикаций за период нет' },
+    { label: 'Средние просмотры поста', value: hasPosts ? num(summary.averageViews) : '—', change: hasPosts ? getChange(summary.averageViews, hasPrevious ? previous.averageViews : null) : null, caption: hasPosts ? (medianViews !== null ? `Медиана — ${num(medianViews)}` : 'На момент загрузки') : 'Публикаций за период нет' },
     { label: 'Действия', value: num(summary.actions), caption: 'Реакции, комментарии и пересылки' },
     { label: 'ER по просмотрам', value: hasPosts ? pct(summary.engagementRate) : '—', change: hasPosts ? getChange(summary.engagementRate, hasPrevious ? previous.engagementRate : null) : null, isEr: hasPosts, caption: hasPosts ? 'Доля действий от просмотров' : 'Публикаций за период нет' },
     { label: 'Пересылки', value: num(summary.forwards), caption: 'Публичный счётчик Telegram' }
@@ -459,11 +506,6 @@ function buildTelegramReport(analytics: TelegramAnalytics, history: SubscriberHi
     headline: summary.posts
       ? `Вышло ${num(summary.posts)} ${plural(summary.posts, 'публикация', 'публикации', 'публикаций')} — ${num(summary.postsPerWeek, 1)} в неделю. В среднем ${num(summary.averageViews)} ${plural(Math.round(summary.averageViews), 'просмотр', 'просмотра', 'просмотров')} на пост, ER ${pct(summary.engagementRate)} от просмотров.`
       : 'За выбранный период публикаций нет.',
-    coverFigures: [
-      { label: 'Просмотры', value: num(summary.views) },
-      { label: 'ER по просмотрам', value: hasPosts ? pct(summary.engagementRate) : '—' },
-      { label: 'Публикации', value: num(summary.posts) }
-    ],
     kpis,
     charts,
     extras: {
@@ -494,7 +536,8 @@ function buildTelegramReport(analytics: TelegramAnalytics, history: SubscriberHi
       'Просмотры, реакции и пересылки Telegram — публичные счётчики на момент загрузки.',
       'У Telegram нет доступного публично охвата и официальных подписок/отписок — эти блоки не входят в отчёт.',
       ...(charts.some((chart) => chart.key === 'subscribers') ? [] : [MISSING_SNAPSHOTS_NOTE]),
-      ...(hasPrevious ? [] : ['В прошлом периоде не было публикаций — сравнивать не с чем, дельты не показаны.']),
+      ...(previous.posts === 0 ? ['В прошлом периоде не было публикаций — сравнивать не с чем, дельты не показаны.'] : []),
+      ...(previous.posts > 0 && previous.posts < 3 ? ['В прошлом периоде меньше трёх публикаций — проценты к нему не показываем: выборка слишком маленькая.'] : []),
       ...(analytics.posts.length ? [] : ['Публикаций за период нет: средние значения не показаны, чтобы не выдавать отсутствие данных за ноль.'])
     ],
     generatedAt: new Date()
@@ -534,10 +577,12 @@ function buildYoutubeInsights(analytics: CommunityAnalytics): ReportInsight[] {
   const totalViews = sumPosts(posts);
   const byViews = [...posts].sort((left, right) => right.views - left.views)[0];
   const byEngagement = [...posts].filter((post) => post.views > 0).sort((left, right) => (youtubeEngagement(right) ?? 0) - (youtubeEngagement(left) ?? 0))[0];
+  const medianViews = median(posts.map((post) => post.views));
+  const leaderRatio = medianViews > 0 ? byViews.views / medianViews : null;
   const insights: ReportInsight[] = [{
     tone: 'neutral',
     title: `Лидер по просмотрам — ${excerpt(byViews.media[0]?.title || byViews.text, 90) || 'видео периода'}`,
-    fact: `${num(byViews.views)} просмотров — ${pct(totalViews ? (byViews.views / totalViews) * 100 : null)} всех просмотров периода.`,
+    fact: `${num(byViews.views)} просмотров — ${pct(totalViews ? (byViews.views / totalViews) * 100 : null)} всех просмотров периода${leaderRatio && leaderRatio >= 1.8 ? `, в ${num(leaderRatio, 1)} ${plural(Math.round(leaderRatio), 'раз', 'раза', 'раз')} выше медианы` : ''}.`,
     action: 'Разберите тему, заголовок и подачу этого видео.'
   }];
   if (byEngagement && byEngagement.id !== byViews.id) {
@@ -568,7 +613,7 @@ function buildYoutubeReport(analytics: CommunityAnalytics, history: SubscriberHi
   const periodDays = Math.max(1, Math.round((new Date(`${analytics.period.dateTo}T00:00:00`).getTime() - new Date(`${analytics.period.dateFrom}T00:00:00`).getTime()) / 86_400_000) + 1);
   const viewsPerDay = median(posts.map((post) => post.views / Math.max(1, (Date.now() - new Date(post.date).getTime()) / 86_400_000)));
   const previousWall = analytics.previous.wall;
-  const hasPreviousVideos = previousWall.available && previousWall.periodPosts > 0;
+  const hasPreviousVideos = previousWall.available && previousWall.periodPosts >= 3;
 
   const kpis: ReportKpiItem[] = [
     { label: 'Опубликовано', value: num(posts.length), change: getChange(posts.length, hasPreviousVideos ? previousWall.periodPosts : null), caption: `${num(posts.length / periodDays * 7, 1)} видео в неделю` },
@@ -598,15 +643,10 @@ function buildYoutubeReport(analytics: CommunityAnalytics, history: SubscriberHi
     sourcePhoto: group.photo ?? null,
     sourceMeta: subscribersMeta(group.membersCount, group.subscribersHidden),
     period: analytics.period,
-    comparison: analytics.previous.period,
+    comparison: hasPreviousVideos ? analytics.previous.period : null,
     headline: posts.length
       ? `Вышло ${num(posts.length)} ${plural(posts.length, 'видео', 'видео', 'видео')} — ${num(posts.length / periodDays * 7, 1)} в неделю. Типичное видео набирает ${num(viewsPerDay)} ${plural(Math.round(viewsPerDay), 'просмотр', 'просмотра', 'просмотров')} в день.`
       : 'За выбранный период видео не найдено.',
-    coverFigures: [
-      { label: 'Просмотры видео', value: num(views) },
-      { label: 'Вовлечённость', value: pct(views ? ((likes + comments) / views) * 100 : null) },
-      { label: 'Видео за период', value: num(posts.length) }
-    ],
     kpis,
     charts,
     extras: {},
@@ -635,7 +675,7 @@ function buildYoutubeReport(analytics: CommunityAnalytics, history: SubscriberHi
       'Свежие видео ещё набирают просмотры — сравнение с прошлым периодом смещено в его пользу.',
       ...(charts.some((chart) => chart.key === 'subscribers') ? [] : [MISSING_SNAPSHOTS_NOTE]),
       ...(posts.length ? [] : ['За период нет видео: средние значения не показаны, чтобы не выдавать отсутствие данных за ноль.']),
-      ...(hasPreviousVideos ? [] : ['В прошлом периоде не было видео — сравнивать не с чем, дельты не показаны.'])
+      ...(!hasPreviousVideos ? [previousWall.periodPosts === 0 ? 'В прошлом периоде не было видео — сравнивать не с чем, дельты не показаны.' : 'В прошлом периоде меньше трёх видео — проценты к нему не показываем: выборка слишком маленькая.'] : [])
     ],
     generatedAt: new Date()
   };

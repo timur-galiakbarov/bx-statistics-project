@@ -157,8 +157,17 @@ test('VK: графики строятся только по доступным �
 
   const withoutStats = buildReportDocument(vkAnalytics({}, { unavailable: true, reach: 0, dayGroups: [] }), null, 'vk');
   assert.equal(withoutStats.charts.some((chart) => chart.key === 'reach'), false);
-  assert.equal(withoutStats.kpis[0].value, 'Недоступно');
+  assert.equal(withoutStats.kpis[0].label, 'Просмотры постов');
+  assert.match(withoutStats.kpis[0].value, /^18\s000$/);
   assert.ok(withoutStats.notes.some((note) => note.includes('не даёт Socstat доступ к статистике')));
+});
+
+test('VK: рядом со средними просмотрами — медиана, а ER не соединяет дни без постов', () => {
+  const doc = buildReportDocument(vkAnalytics(), null, 'vk');
+  const average = doc.kpis.find((kpi) => kpi.label === 'Средние просмотры поста');
+  const er = doc.charts.find((chart) => chart.key === 'engagement');
+  assert.match(average?.caption ?? '', /Медиана — 5\s000/);
+  assert.equal(er?.connectNulls, false);
 });
 
 test('VK: график подписчиков требует хотя бы двух срезов', () => {

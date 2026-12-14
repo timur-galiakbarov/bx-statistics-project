@@ -155,11 +155,11 @@ test('VK: графики строятся только по доступным �
   const withReach = buildReportDocument(vkAnalytics(), history(3), 'vk');
   assert.deepEqual(withReach.charts.map((chart) => chart.key), ['reach', 'engagement', 'subscribers']);
 
-  const withoutStats = buildReportDocument(vkAnalytics({}, { unavailable: true, reach: 0, dayGroups: [] }), null, 'vk');
+  const withoutStats = buildReportDocument(vkAnalytics({}, { unavailable: true, unavailableReason: 'Access denied', reach: 0, dayGroups: [] }), null, 'vk');
   assert.equal(withoutStats.charts.some((chart) => chart.key === 'reach'), false);
   assert.equal(withoutStats.kpis[0].label, 'Просмотры постов');
   assert.match(withoutStats.kpis[0].value, /^18\s000$/);
-  assert.ok(withoutStats.notes.some((note) => note.includes('не даёт Socstat доступ к статистике')));
+  assert.ok(withoutStats.notes.some((note) => note.includes('не отдал статистику сообщества: Access denied')));
 });
 
 test('VK: рядом со средними просмотрами — медиана, а ER не соединяет дни без постов', () => {

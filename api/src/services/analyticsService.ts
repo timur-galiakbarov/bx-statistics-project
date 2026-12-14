@@ -352,49 +352,61 @@ async function getStatsForPeriod(
   accessToken: string,
   groupId: number,
   period: ReturnType<typeof getAnalyticsPeriod>,
-  onUnavailable: () => void
+  onUnavailable: (reason: string) => void,
+  warnings: string[]
 ) {
+  let intervals: Awaited<ReturnType<typeof fetchGeneralStatsByPeriod>>;
+
   try {
-    const intervals = await fetchGeneralStatsByPeriod(accessToken, {
+    intervals = await fetchGeneralStatsByPeriod(accessToken, {
       ownerId: groupId,
       unixFrom: period.unixFrom,
       unixTo: period.unixTo,
       fields: 'reach,views,subscribe_action,unsubscribe_action'
     });
-    // Охват за период VK отдаёт дедуплицированным: сумма дневных значений его завышает.
-    const total = await fetchGeneralStatsTotal(accessToken, {
-      ownerId: groupId,
-      unixFrom: period.unixFrom,
-      unixTo: period.unixTo,
-      fields: 'reach'
-    });
-    const sums = sumPartnerStatsDays(intervals);
-
-    return {
-      ...sums,
-      reach: total.owner?.reach?.all ?? sums.reach,
-      // Дедуплицированный охват подписчиков точнее суммы дневных значений — она завышает.
-      reachSubscribers: total.owner?.reach?.subscribers ?? sums.reachSubscribers,
-      dayGroups: buildStatsSeries(
-        period,
-        intervals.map((interval) => ({
-          period_from: interval.period_from,
-          owner: {
-            reach: { all: interval.owner?.reach?.all },
-            subscribe_action: interval.owner?.subscribe_action,
-            unsubscribe_action: interval.owner?.unsubscribe_action
-          }
-        }))
-      )
-    };
   } catch (error) {
     if (isVkStatsUnavailableError(error)) {
-      onUnavailable();
+      onUnavailable(error instanceof Error ? error.message : 'VK не отдал статистику сообщества');
       return { subscribed: 0, unsubscribed: 0, views: 0, reach: 0, reachSubscribers: 0, dayGroups: buildStatsSeries(period, []) };
     }
 
     throw error;
   }
+
+  const sums = sumPartnerStatsDays(intervals);
+  let total: Awaited<ReturnType<typeof fetchGeneralStatsTotal>> | null = null;
+
+  try {
+    // Охват за период VK отдаёт дедуплицированным: сумма дневных значений его завышает.
+    // Но если отдельный запрос за охватом не удался, дневные данные уже есть — терять их нельзя.
+    total = await fetchGeneralStatsTotal(accessToken, {
+      ownerId: groupId,
+      unixFrom: period.unixFrom,
+      unixTo: period.unixTo,
+      fields: 'reach'
+    });
+  } catch (error) {
+    if (!isVkStatsUnavailableError(error)) throw error;
+    warnings.push('Дедуплицированный охват за период VK не отдал — показана сумма дневных значений, она может завышать охват.');
+  }
+
+  return {
+    ...sums,
+    reach: total?.owner?.reach?.all ?? sums.reach,
+    // Дедуплицированный охват подписчиков точнее суммы дневных значений — она завышает.
+    reachSubscribers: total?.owner?.reach?.subscribers ?? sums.reachSubscribers,
+    dayGroups: buildStatsSeries(
+      period,
+      intervals.map((interval) => ({
+        period_from: interval.period_from,
+        owner: {
+          reach: { all: interval.owner?.reach?.all },
+          subscribe_action: interval.owner?.subscribe_action,
+          unsubscribe_action: interval.owner?.unsubscribe_action
+        }
+      }))
+    )
+  };
 }
 
 async function loadCommunityAnalytics(
@@ -436,13 +448,15 @@ async function loadCommunityAnalytics(
   }
 
   let statsUnavailable = false;
-  const stats = await getStatsForPeriod(accessToken, groupInfo.id, period, () => {
+  let statsUnavailableReason: string | null = null;
+  const stats = await getStatsForPeriod(accessToken, groupInfo.id, period, (reason) => {
     statsUnavailable = true;
-  });
+    statsUnavailableReason = reason;
+  }, warnings);
   let previousStatsUnavailable = false;
   const previousStats = await getStatsForPeriod(accessToken, groupInfo.id, previousPeriod, () => {
     previousStatsUnavailable = true;
-  });
+  }, []);
 
   const WALL_PAGE_SIZE = 100;
   // A busy community can publish more than 1,000 posts within the compared periods.
@@ -559,10 +573,13 @@ async function loadCommunityAnalytics(
       description: groupInfo.description,
       photo: groupInfo.photo_200 ?? groupInfo.photo_100,
       membersCount: groupInfo.members_count ?? 0,
-      isManagedByCurrentUser: groupInfo.is_admin === 1 || groupInfo.is_admin === true
+      // VK не всегда отдаёт is_admin (например, у каналов и сообществ, где владелец не подписан),
+      // но доступ к partnerStats — надёжный признак: его получают только администраторы.
+      isManagedByCurrentUser: groupInfo.is_admin === 1 || groupInfo.is_admin === true || !statsUnavailable
     },
     stats: {
       unavailable: statsUnavailable,
+      unavailableReason: statsUnavailableReason,
       growth: stats.subscribed - stats.unsubscribed,
       subscribed: stats.subscribed,
       unsubscribed: stats.unsubscribed,

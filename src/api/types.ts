@@ -332,6 +332,8 @@ export type CommunityAnalytics = {
   };
   stats: {
     unavailable: boolean;
+    /** Ответ VK, объясняющий, почему статистика недоступна. */
+    unavailableReason?: string | null;
     growth: number;
     subscribed: number;
     unsubscribed: number;

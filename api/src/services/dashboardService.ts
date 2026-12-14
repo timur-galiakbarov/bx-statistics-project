@@ -2,14 +2,14 @@ import { getGroups, getVkAccessToken } from '../repositories/accountRepository.j
 import { DomainError } from '../errors/domainError.js';
 import type { SavedGroup, SocialPlatform } from '../store/types.js';
 import { isVkStatsUnavailableError, VkApiError, vkApiRequest } from './vkClient.js';
-import { fetchGeneralStatsTotal } from './partnerStatsClient.js';
+import { fetchGeneralStatsByPeriod, fetchGeneralStatsTotal } from './partnerStatsClient.js';
 import { TtlCache } from './ttlCache.js';
 import { RedisJsonCache } from './redisJsonCache.js';
 import { getYoutubeVideos, resolveYoutubeChannel } from './youtubeClient.js';
 import { getTelegramChannelAnalytics } from './telegramClient.js';
 import { getSnapshotGrowth } from './snapshotService.js';
 import { lockSnapshotGrowth, telegramUsernameFromSource, type SnapshotGrowth } from './snapshotUtils.js';
-import { CUSTOM_PERIOD_TOO_LONG_MESSAGE, getAnalyticsPeriod } from './analyticsUtils.js';
+import { CUSTOM_PERIOD_TOO_LONG_MESSAGE, getAnalyticsPeriod, sumPartnerStatsDays } from './analyticsUtils.js';
 
 type DashboardPeriod = 'today' | 'yesterday' | 'last7days' | 'last30days' | 'last90days' | 'currentMonth' | 'custom';
 
@@ -255,16 +255,44 @@ async function getManagedGroupIds(userId: string, accessToken: string, forceRefr
     filter: 'moder',
     count: 1000
   })
-    .then((response) => new Set(response.items.map((group) => typeof group === 'number' ? group : group.id)))
-    .catch(() => new Set<number>())
-    .then((ids) => {
+    .then((response) => {
+      const ids = new Set(response.items.map((group) => typeof group === 'number' ? group : group.id));
       managedGroupIdsCache.set(userId, ids);
       return ids;
     })
+    // Ошибку VK не кешируем: иначе после одного сбоя все источники на час станут «чужими».
+    .catch(() => new Set<number>())
     .finally(() => pendingManagedGroupIds.delete(userId));
 
   pendingManagedGroupIds.set(userId, request);
   return request;
+}
+
+/** Статистика сообщества для дашборда: суммарный охват, а при его отказе — сумма дневных интервалов. */
+async function loadVkDashboardStats(accessToken: string, ownerId: number, period: { unixFrom: number; unixTo: number }, fields: string) {
+  try {
+    const total = await fetchGeneralStatsTotal(accessToken, { ownerId, unixFrom: period.unixFrom, unixTo: period.unixTo, fields });
+    return {
+      unavailable: false,
+      subscribed: total.owner?.subscribe_action ?? 0,
+      unsubscribed: total.owner?.unsubscribe_action ?? 0,
+      views: total.owner?.views?.all ?? 0,
+      reach: total.owner?.reach?.all ?? 0,
+      reachSubscribers: total.owner?.reach?.subscribers ?? 0
+    };
+  } catch (error) {
+    if (!isVkStatsUnavailableError(error)) throw error;
+  }
+
+  // Суммарный охват VK может не отдать, даже когда дневные интервалы доступны. Доступ к статистике
+  // от этого не пропадает: пробуем интервалы, прежде чем объявлять данные недоступными.
+  try {
+    const intervals = await fetchGeneralStatsByPeriod(accessToken, { ownerId, unixFrom: period.unixFrom, unixTo: period.unixTo, fields });
+    return { unavailable: false, ...sumPartnerStatsDays(intervals) };
+  } catch (error) {
+    if (!isVkStatsUnavailableError(error)) throw error;
+    return { unavailable: true, subscribed: 0, unsubscribed: 0, views: 0, reach: 0, reachSubscribers: 0 };
+  }
 }
 
 async function buildDashboardSummaryItem(
@@ -353,19 +381,13 @@ async function buildDashboardSummaryItem(
       return { ...fallback, error: { code: 'VK_GROUP_NOT_FOUND', message: 'Группа не найдена.' } };
     }
 
-    let statsUnavailable = false;
-    const stats = await fetchGeneralStatsTotal(accessToken!, {
-      ownerId: groupInfo.id,
-      unixFrom: period.unixFrom,
-      unixTo: period.unixTo,
-      fields: includePremiumMetrics ? 'reach,views,subscribe_action,unsubscribe_action' : 'views,subscribe_action,unsubscribe_action'
-    }).catch((error) => {
-      if (isVkStatsUnavailableError(error)) {
-        statsUnavailable = true;
-        return null;
-      }
-      throw error;
-    });
+    const stats = await loadVkDashboardStats(
+      accessToken!,
+      groupInfo.id,
+      period,
+      includePremiumMetrics ? 'reach,views,subscribe_action,unsubscribe_action' : 'views,subscribe_action,unsubscribe_action'
+    );
+    const statsUnavailable = stats.unavailable;
 
     if (includePremiumMetrics) await delay(350);
 
@@ -377,11 +399,11 @@ async function buildDashboardSummaryItem(
         })
       : null;
     const stat = {
-      subscribed: stats?.owner?.subscribe_action ?? 0,
-      unsubscribed: stats?.owner?.unsubscribe_action ?? 0,
-      views: stats?.owner?.views?.all ?? 0,
-      reach: stats?.owner?.reach?.all ?? 0,
-      reachSubscribers: stats?.owner?.reach?.subscribers ?? 0
+      subscribed: stats.subscribed,
+      unsubscribed: stats.unsubscribed,
+      views: stats.views,
+      reach: stats.reach,
+      reachSubscribers: stats.reachSubscribers
     };
     const membersCount = groupInfo.members_count ?? savedGroup.membersCount ?? 0;
     const snapshotGrowth = statsUnavailable ? await loadSnapshotGrowth('vk', String(groupInfo.id), period, membersCount, includePremiumMetrics) : null;
@@ -400,7 +422,9 @@ async function buildDashboardSummaryItem(
         photo: groupInfo.photo_100 ?? groupInfo.photo_200
       },
       membersCount,
-      isManagedByUser,
+      // partnerStats доступны только администраторам, поэтому успешная статистика — надёжный признак
+      // своего сообщества, даже если VK не вернул is_admin (каналы, владелец без подписки).
+      isManagedByUser: isManagedByUser || !statsUnavailable,
       statsAvailable: !statsUnavailable,
       growth: {
         total: stat.subscribed - stat.unsubscribed,

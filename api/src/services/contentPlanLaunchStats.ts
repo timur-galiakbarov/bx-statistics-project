@@ -74,7 +74,7 @@ export type ContentPlanLaunchStats = {
     newInPeriod: number;
     byPlatform: Array<{ platform: string; connected: number; needsAttention: number }>;
   };
-  attention: Array<{ kind: 'feature_off' | 'admins_only' | 'channels' | 'failed' | 'no_saves' | 'no_connections' | 'save_blocked' | 'no_data'; count: number }>;
+  attention: Array<{ kind: 'feature_off' | 'admins_only' | 'channels' | 'no_channels' | 'failed' | 'no_saves' | 'no_connections' | 'save_blocked' | 'no_data'; count: number }>;
 };
 
 function countBy<T>(items: T[], getKey: (item: T) => string) {
@@ -201,6 +201,7 @@ export async function getContentPlanLaunchStats(requestedDays: unknown, now = ne
 
   if (mode === 'off') attention.push({ kind: 'feature_off', count: 0 });
   else if (mode === 'admins') attention.push({ kind: 'admins_only', count: 0 });
+  if (mode === 'all' && connectedChannels === 0) attention.push({ kind: 'no_channels', count: publishCapableUsers });
   if (channelsNeedingAttention > 0) attention.push({ kind: 'channels', count: channelsNeedingAttention });
   if (currentFailed.length > 0) attention.push({ kind: 'failed', count: currentFailed.length });
   if (editorStarts > 0 && savedUsers === 0) attention.push({ kind: 'no_saves', count: editorStarts });

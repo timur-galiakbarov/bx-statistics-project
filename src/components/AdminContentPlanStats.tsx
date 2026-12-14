@@ -21,6 +21,7 @@ const modeLabels: Record<string, string> = {
 const attentionLabels: Record<string, (count: number) => string> = {
   feature_off: () => 'Фича выключена — включите её в «Настройках»',
   admins_only: () => 'Фича доступна только администраторам — пользовательских данных не будет',
+  no_channels: (count) => `Ни один из ${formatNumber(count)} пользователей с доступом не подключил канал — публикация невозможна`,
   channels: (count) => `${formatNumber(count)} ${plural(count, 'канал требует', 'канала требуют', 'каналов требуют')} доступа`,
   failed: (count) => `${formatNumber(count)} ${plural(count, 'публикация', 'публикации', 'публикаций')} с ошибкой`,
   no_saves: (count) => `${formatNumber(count)} открыли редактор и 0 сохранили`,

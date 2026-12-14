@@ -2308,6 +2308,22 @@ a {
   margin-top: 0;
 }
 
+/* «Скачать PDF» — заметное действие среди вторичных кнопок шапки аналитики. */
+.pdf-download-button {
+  background: #4caf50 !important;
+  border-color: #4caf50 !important;
+  color: #fff !important;
+}
+
+.pdf-download-button:hover:not(:disabled) {
+  background: #388e3c !important;
+  border-color: #388e3c !important;
+}
+
+.pdf-download-button svg {
+  color: #fff !important;
+}
+
 .content-controls {
   align-items: end;
   display: flex;
@@ -4391,9 +4407,10 @@ p.competitors-error { margin-top: 12px !important; padding: 10px 12px; border-ra
 .analytics-page .panel h2 { color: #253247; }
 .analytics-page :is(button, a):focus-visible { outline: 3px solid #2672da; outline-offset: 2px; }
 
-.analytics-hero { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 6px 0 2px; }
+.analytics-hero { align-items: center; display: flex; flex-wrap: wrap; gap: 16px; padding: 6px 0 2px; }
 .analytics-hero-avatar { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; background: #e8eef7; }
-.analytics-hero-text { min-width: 0; }
+.analytics-hero-text { flex: 1 1 280px; min-width: 0; }
+.analytics-hero .analytics-actions { flex: 0 1 auto; margin-left: auto; }
 .analytics-hero-text .analytics-platform-label { display: flex; align-items: center; gap: 6px; color: #5d6d84; font-size: 13px; }
 .analytics-hero-text .analytics-platform-icon { width: 16px; height: 16px; object-fit: contain; }
 .analytics-hero-text h2 { margin: 2px 0 0; font-size: 26px; font-weight: 600; letter-spacing: -.4px; line-height: 1.2; overflow-wrap: anywhere; }
@@ -4464,10 +4481,10 @@ p.competitors-error { margin-top: 12px !important; padding: 10px 12px; border-ra
 .analytics-page .post-card:hover { border-color: #b7c6dc; }
 
 @media (max-width: 840px) {
-  .analytics-hero { grid-template-columns: 48px minmax(0, 1fr); }
   .analytics-hero-avatar { width: 48px; height: 48px; }
+  .analytics-hero-text { flex-basis: 200px; }
   .analytics-hero-text h2 { font-size: 22px; }
-  .analytics-hero .analytics-actions { grid-column: 1 / -1; justify-content: flex-start; }
+  .analytics-hero .analytics-actions { justify-content: flex-start; margin-left: 0; width: 100%; }
   .analytics-toolbar .analytics-section-switcher { flex-basis: 100%; overflow-x: auto; }
   .analytics-toolbar .period-tabs { margin-left: 0; }
   .analytics-page > .panel { padding: 16px; }

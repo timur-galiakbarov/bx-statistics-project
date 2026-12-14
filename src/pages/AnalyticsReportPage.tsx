@@ -108,6 +108,7 @@ export function AnalyticsReportPage() {
         <div className="report-toolbar-actions">
           <span className="report-toolbar-hint">В диалоге печати выберите «Сохранить как PDF»</span>
           <Button
+            className="pdf-download-button"
             client="desktop"
             leftAddons={<FileDown size={16} />}
             onClick={() => window.print()}

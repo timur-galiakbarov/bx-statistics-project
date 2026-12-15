@@ -55,18 +55,47 @@ function formatTooltipValue(kind: ChartKind, value: unknown) {
 const OUTLIER_RATIO = 3;
 const MAX_OUTLIERS = 2;
 
+type Outlier = {
+  date: string;
+  value: number;
+  series: 'current' | 'previous';
+};
+
+function timesWord(count: number) {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'раза';
+  return 'раз';
+}
+
+function roundUpToNice(value: number) {
+  if (!Number.isFinite(value) || value <= 0) return value;
+  const magnitude = 10 ** Math.floor(Math.log10(value));
+  const fraction = value / magnitude;
+  const step = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((candidate) => candidate >= fraction) ?? 10;
+  return step * magnitude;
+}
+
 // Один вирусный пост растягивает шкалу, и остальные дни прижимаются к нулю. Если выбиваются
 // один-два дня (в 3+ раза выше медианы), обрезаем шкалу по обычным дням и подписываем выбросы.
+// Проверяем обе линии: пик прошлого периода тоже не должен растягивать шкалу.
 function findOutliers(data: ChartPoint[]) {
-  const values = data.map((point) => point.current).filter((value): value is number => typeof value === 'number' && value > 0);
-  if (values.length < 5) return null;
-  const sorted = [...values].sort((left, right) => left - right);
+  const entries: Outlier[] = data.flatMap((point) => [
+    ...(typeof point.current === 'number' && point.current > 0 ? [{ date: point.date, value: point.current, series: 'current' as const }] : []),
+    ...(typeof point.previous === 'number' && point.previous > 0 ? [{ date: point.date, value: point.previous, series: 'previous' as const }] : [])
+  ]);
+  if (entries.length < 5) return null;
+  const sorted = entries.map((entry) => entry.value).sort((left, right) => left - right);
   const median = sorted[Math.floor(sorted.length / 2)];
-  const outliers = data.filter((point) => typeof point.current === 'number' && point.current > median * OUTLIER_RATIO);
+  const outliers = entries
+    .filter((entry) => entry.value > median * OUTLIER_RATIO)
+    .sort((left, right) => left.date.localeCompare(right.date) || left.series.localeCompare(right.series));
   if (!outliers.length || outliers.length > MAX_OUTLIERS) return null;
-  const outlierDates = new Set(outliers.map((point) => point.date));
-  const regularMax = Math.max(...data.flatMap((point) => [outlierDates.has(point.date) ? null : point.current, point.previous]).filter((value): value is number => typeof value === 'number'));
-  return { outliers, median, cap: Math.ceil(regularMax * 1.2) };
+  const outlierKeys = new Set(outliers.map((entry) => `${entry.series}:${entry.date}`));
+  const regularMax = Math.max(...entries
+    .filter((entry) => !outlierKeys.has(`${entry.series}:${entry.date}`))
+    .map((entry) => entry.value));
+  return { outliers, median, cap: roundUpToNice(regularMax * 1.2) };
 }
 
 export default function AnalyticsChart({ kind, title, data, currentPeriodLabel, previousPeriodLabel, connectNulls = true, formatX = (value) => formatDate(value) }: Props) {
@@ -86,7 +115,7 @@ export default function AnalyticsChart({ kind, title, data, currentPeriodLabel, 
           <LineChart data={data} margin={{ top: 8, right: 18, bottom: 8, left: 0 }}>
             <CartesianGrid stroke="#e5eaf0" strokeDasharray="3 3" />
             <XAxis dataKey="date" tick={{ fill: '#687684', fontSize: 12 }} tickFormatter={(value) => formatX(String(value))} />
-            <YAxis allowDataOverflow={isCapped} domain={kind === 'subscribers' ? ['auto', 'auto'] : isCapped ? [0, outlierInfo!.cap] : undefined} tick={{ fill: '#687684', fontSize: 12 }} tickFormatter={(value) => kind === 'engagement' ? formatPercent(Number(value)) : formatNumber(Number(value))} width={52} />
+            <YAxis allowDataOverflow={isCapped} domain={kind === 'subscribers' ? ['auto', 'auto'] : isCapped ? [0, outlierInfo!.cap] : undefined} tick={{ fill: '#687684', fontSize: 12 }} tickFormatter={(value) => kind === 'engagement' ? formatPercent(Number(value)) : formatNumber(Number(value))} width="auto" />
             <Tooltip
               contentStyle={chartTooltipStyle}
               labelFormatter={(label) => formatX(String(label))}
@@ -119,7 +148,11 @@ export default function AnalyticsChart({ kind, title, data, currentPeriodLabel, 
       </div>
       {outlierInfo && <p className="chart-outlier-note">
         {isCapped ? 'Шкала обрезана, чтобы были видны обычные дни. Выбивается: ' : 'Выбивается: '}
-        {outlierInfo.outliers.map((point) => `${formatDate(point.date)} — ${formatTooltipValue(kind, point.current)} (в ${formatNumber(Math.round((point.current ?? 0) / outlierInfo.median))} раз выше обычного)`).join('; ')}.
+        {outlierInfo.outliers.map((outlier) => {
+          const times = Math.round(outlier.value / outlierInfo.median);
+          const line = outlier.series === 'previous' ? 'пунктир, ' : '';
+          return `${formatDate(outlier.date)} — ${formatTooltipValue(kind, outlier.value)} (${line}в ${formatNumber(times)} ${timesWord(times)} выше обычного)`;
+        }).join('; ')}.
         <button type="button" onClick={() => setShowFullScale((value) => !value)}>{isCapped ? 'Показать целиком' : 'Обрезать выбросы'}</button>
       </p>}
     </div>

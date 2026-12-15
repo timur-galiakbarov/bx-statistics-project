@@ -8,7 +8,7 @@ import { uploadPostMedia } from '../utils/uploadPostMedia';
 import { publishingProgressView, type PublishingProgressResult } from '../utils/contentPlanProgress';
 import { PostUploadProgress } from '../components/contentPlan/PostUploadProgress';
 import { PostPhotoCarousel } from '../components/contentPlan/PostPhotoCarousel';
-import { postPhotos, withPostPhotos } from '../utils/contentPlanPhotos';
+import { postDisplayPhotos, postPhotos, withPostPhotos } from '../utils/contentPlanPhotos';
 import { TelegramPostEditor } from '../components/TelegramPostEditor';
 import { normalizeTelegramRichText } from '../../api/src/services/telegramRichText';
 import {
@@ -48,7 +48,7 @@ function PlatformIcon({ platform }: { platform: 'vk' | 'telegram' }) {
 }
 
 function PostThumbnail({ post }: { post: PlanPost }) {
-  const url = post.thumbnailPreviewUrl ?? postPhotos(post)[0]?.url;
+  const url = postDisplayPhotos(post)[0]?.url;
   const [failedUrl, setFailedUrl] = useState<string>();
   if (!url || url === failedUrl) return null;
   return <img className="cp-post-thumbnail" src={url} alt="Превью изображения поста" loading="lazy" onError={() => setFailedUrl(url)} />;
@@ -620,6 +620,7 @@ function ContentPlanWorkspace({ adminOnly, userId }: { adminOnly: boolean; userI
     setDeleteScope(null);
   }, [viewedPostId]);
   const viewedPost = meta?.posts.find((post) => post.id === viewedPostId);
+  const viewedPhotos = postDisplayPhotos(viewedPost);
   const [publishConfirm, setPublishConfirm] = useState(false);
   const draftKey = 'socstat:content-plan:editor:' + userId;
   const [localDraft, setLocalDraft] = useState<EditorState | null>(() => {
@@ -2322,13 +2323,18 @@ function ContentPlanWorkspace({ adminOnly, userId }: { adminOnly: boolean; userI
             aria-busy={saving}
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="cp-modal-head">
-              <div>
-                <h3>{deleteConfirm ? 'Удалить публикацию?' : STATUS_LABELS[viewedPost.status]}</h3>
-                <p className="cp-modal-subtitle">
-                  {meta.channels.find((channel) => channel.id === viewedPost.channelId)?.title || 'Канал отключён'} ·{' '}
-                  {viewedPost.scheduledAt ? formatDateTime(viewedPost.scheduledAt) : 'Без даты'}
-                </p>
+            <div className="cp-modal-head cp-view-head">
+              <div className="cp-modal-heading">
+                <span className="cp-view-platform" aria-hidden="true">
+                  <PlatformIcon platform={viewedPost.platform} />
+                </span>
+                <div>
+                  <h3>{deleteConfirm ? 'Удалить публикацию?' : STATUS_LABELS[viewedPost.status]}</h3>
+                  <p className="cp-modal-subtitle">
+                    {meta.channels.find((channel) => channel.id === viewedPost.channelId)?.title || 'Канал отключён'} ·{' '}
+                    {viewedPost.scheduledAt ? formatDateTime(viewedPost.scheduledAt) : 'Без даты'}
+                  </p>
+                </div>
               </div>
               <button
                 className="cp-icon-button"
@@ -2343,57 +2349,68 @@ function ContentPlanWorkspace({ adminOnly, userId }: { adminOnly: boolean; userI
                 <X size={18} />
               </button>
             </div>
-            {deleteConfirm ? (
-              <fieldset className="cp-delete-options" disabled={saving}>
-                <legend>Выберите, откуда удалить пост</legend>
-                <label className="cp-delete-option">
-                  <input type="radio" name="published-delete-scope" value="local"
-                    checked={deleteScope === 'local'} onChange={() => setDeleteScope('local')} />
-                  <span><strong>Только из контент-плана</strong>
-                    <small>Пост останется в {viewedPost.platform === 'vk' ? 'ВКонтакте' : 'Telegram'}. Восстановить запись в контент-плане нельзя.</small></span>
-                </label>
-                <label className="cp-delete-option">
-                  <input type="radio" name="published-delete-scope" value="all"
-                    checked={deleteScope === 'all'} onChange={() => setDeleteScope('all')} />
-                  <span><strong>Из контент-плана и {viewedPost.platform === 'vk' ? 'ВКонтакте' : 'Telegram'}</strong>
-                    <small>Пост будет удалён и из {viewedPost.platform === 'vk' ? 'сообщества' : 'канала'}. Отменить удаление нельзя.</small></span>
-                </label>
-              </fieldset>
-            ) : <>
-              <div
-                className="cp-preview-text"
-                dangerouslySetInnerHTML={{
-                  __html: viewedPost.telegramHtml !== undefined && viewedPost.platform === 'telegram'
-                    ? normalizeTelegramRichText(viewedPost.telegramHtml).html.replace(/\n/g, '<br>')
-                    : renderContentPlanMarkdown(viewedPost.text, viewedPost.platform),
-                }}
-              />
-              {viewedPost.externalUrl && /^https?:\/\//.test(viewedPost.externalUrl) && (
-                <a href={viewedPost.externalUrl} target="_blank" rel="noreferrer">
-                  Открыть в {viewedPost.platform === 'vk' ? 'ВКонтакте' : 'Telegram'} <ChevronRight size={16} />
-                </a>
+            <div className="cp-view-body">
+              {deleteConfirm ? (
+                <fieldset className="cp-delete-options" disabled={saving}>
+                  <legend>Выберите, откуда удалить пост</legend>
+                  <label className="cp-delete-option">
+                    <input type="radio" name="published-delete-scope" value="local"
+                      checked={deleteScope === 'local'} onChange={() => setDeleteScope('local')} />
+                    <span><strong>Только из контент-плана</strong>
+                      <small>Пост останется в {viewedPost.platform === 'vk' ? 'ВКонтакте' : 'Telegram'}. Восстановить запись в контент-плане нельзя.</small></span>
+                  </label>
+                  <label className="cp-delete-option">
+                    <input type="radio" name="published-delete-scope" value="all"
+                      checked={deleteScope === 'all'} onChange={() => setDeleteScope('all')} />
+                    <span><strong>Из контент-плана и {viewedPost.platform === 'vk' ? 'ВКонтакте' : 'Telegram'}</strong>
+                      <small>Пост будет удалён и из {viewedPost.platform === 'vk' ? 'сообщества' : 'канала'}. Отменить удаление нельзя.</small></span>
+                  </label>
+                </fieldset>
+              ) : (
+                <article className="cp-view-card">
+                  <PostPhotoCarousel photos={viewedPhotos} />
+                  <div
+                    className="cp-preview-text"
+                    dangerouslySetInnerHTML={{
+                      __html: viewedPost.telegramHtml !== undefined && viewedPost.platform === 'telegram'
+                        ? normalizeTelegramRichText(viewedPost.telegramHtml).html.replace(/\n/g, '<br>')
+                        : renderContentPlanMarkdown(viewedPost.text, viewedPost.platform),
+                    }}
+                  />
+                </article>
               )}
-              {viewedPost.status === 'publishing' && publishProgress?.progress && <PostUploadProgress
+              {!deleteConfirm && viewedPost.status === 'publishing' && publishProgress?.progress && <PostUploadProgress
                 {...publishingProgressView(publishProgress.progress, viewedPost.platform === 'vk' ? 'ВКонтакте' : 'Telegram')}
                 note={progressUnavailable ? 'Не удалось обновить прогресс. Ожидаем результат публикации.' : undefined} />}
-            </>}
-            {(viewedPostError || viewedPost.error) && (
-              <div className="cp-error" role="alert">
-                {viewedPostError || viewedPost.error}
-                {viewedPost.platform === 'vk' && !saving && (
-                  <p><a href={`${import.meta.env.VITE_API_BASE ?? ''}/api/auth/vk/publishing-start`}>Обновить доступ профиля ВК</a></p>
-                )}
-              </div>
-            )}
+              {(viewedPostError || viewedPost.error) && (
+                <div className="cp-error" role="alert">
+                  {viewedPostError || viewedPost.error}
+                  {viewedPost.platform === 'vk' && !saving && (
+                    <p><a href={`${import.meta.env.VITE_API_BASE ?? ''}/api/auth/vk/publishing-start`}>Обновить доступ профиля ВК</a></p>
+                  )}
+                </div>
+              )}
+            </div>
             {viewedPost.status === 'published' && (
-              deleteConfirm ? <div className="cp-modal-actions cp-delete-actions">
+              deleteConfirm ? <div className="cp-view-foot cp-delete-actions">
                 <button className="secondary-button" type="button" disabled={saving}
                   onClick={() => setDeleteConfirm(false)}>Отмена</button>
                 <button className="cp-delete-submit" type="button" disabled={saving || !deleteScope}
                   onClick={() => { if (deleteScope) void removePublishedPost(deleteScope); }}>
                   {saving ? 'Удаляем…' : 'Удалить'}
                 </button>
-              </div> : <div className="cp-modal-actions cp-view-post-actions">
+              </div> : <div className="cp-view-foot">
+                {viewedPost.externalUrl && /^https?:\/\//.test(viewedPost.externalUrl) && (
+                  <a className={'cp-view-open ' + viewedPost.platform} href={viewedPost.externalUrl} target="_blank" rel="noreferrer">
+                    <span className="cp-view-open-mark" aria-hidden="true">
+                      <PlatformIcon platform={viewedPost.platform} />
+                    </span>
+                    <span className="cp-view-open-label">
+                      Открыть в {viewedPost.platform === 'vk' ? 'ВКонтакте' : 'Telegram'}
+                    </span>
+                    <ExternalLink size={16} aria-hidden="true" />
+                  </a>
+                )}
                 <button className="cp-delete-trigger" type="button" disabled={saving}
                   onClick={() => { setDeleteScope(null); setDeleteConfirm(true); }}>
                   <Trash2 size={16} aria-hidden="true" /> Удалить…

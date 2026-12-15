@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { movePostPhoto, photoDropTarget, postPhotos, reorderPostPhoto, withPostPhotos } from './contentPlanPhotos';
+import { movePostPhoto, photoDropTarget, postDisplayPhotos, postPhotos, reorderPostPhoto, withPostPhotos } from './contentPlanPhotos';
 
 test('legacy drafts restore one image and carousel reordering keeps each preview with its ID', () => {
   const legacy = { mediaId: 'old', mediaPreviewUrl: 'old-url', text: 'Текст' };
@@ -43,4 +43,18 @@ test('drop targeting supports both sides of cards, multiple rows and gaps', () =
   assert.deepEqual(photoDropTarget(rects, 105, 50), { id: 'a', side: 'after' });
   assert.deepEqual(photoDropTarget(rects, 5, 125), { id: 'c', side: 'before' });
   assert.equal(photoDropTarget([], 0, 0), null);
+});
+
+test('published post shows only its stored thumbnail while unpublished posts use originals', () => {
+  const published = {
+    status: 'published',
+    mediaIds: ['gone'],
+    mediaPreviewUrls: ['gone-url'],
+    thumbnailPreviewUrl: 'thumb-url',
+  };
+  assert.deepEqual(postDisplayPhotos(published), [{ id: 'thumbnail', url: 'thumb-url' }]);
+  assert.deepEqual(postDisplayPhotos({ status: 'published', mediaIds: ['gone'] }), []);
+  const publishing = { status: 'publishing', mediaIds: ['id'], mediaPreviewUrls: ['url'] };
+  assert.deepEqual(postDisplayPhotos(publishing), [{ id: 'id', url: 'url' }]);
+  assert.deepEqual(postDisplayPhotos(undefined), []);
 });

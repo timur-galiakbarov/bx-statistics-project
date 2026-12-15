@@ -1,10 +1,20 @@
 export type PostPhoto = { id: string; url?: string };
 type PhotoFields = { mediaId?: string; mediaIds?: string[]; mediaPreviewUrl?: string; mediaPreviewUrls?: string[] };
+type DisplayPhotoFields = PhotoFields & { status?: string; thumbnailPreviewUrl?: string };
 
 export function postPhotos(post?: PhotoFields | null): PostPhoto[] {
   if (!post) return [];
   const ids = post.mediaIds?.length ? post.mediaIds : post.mediaId ? [post.mediaId] : [];
   return ids.map((id, index) => ({ id, url: post.mediaPreviewUrls?.[index] ?? (id === post.mediaId ? post.mediaPreviewUrl : undefined) }));
+}
+
+/** У опубликованного поста оригиналы удалены, поэтому для карточек и просмотра остаётся только миниатюра. */
+export function postDisplayPhotos(post?: DisplayPhotoFields | null): PostPhoto[] {
+  if (!post) return [];
+  if (post.status === 'published') {
+    return post.thumbnailPreviewUrl ? [{ id: 'thumbnail', url: post.thumbnailPreviewUrl }] : [];
+  }
+  return postPhotos(post);
 }
 
 export function withPostPhotos<T extends PhotoFields>(post: T, photos: PostPhoto[]): T {

@@ -79,6 +79,7 @@ export function App() {
   const [isLoading, setIsLoading] = useState(true);
   const [isUnauthorized, setIsUnauthorized] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [contentPlanHeader, setContentPlanHeader] = useState<HTMLDivElement | null>(null);
   const [expiredAccessEnd, setExpiredAccessEnd] = useState<string>();
   const menuRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -249,6 +250,7 @@ export function App() {
   const closeMobileMenu = () => setIsMobileMenuOpen(false);
 
   const legacyPaymentPath = getLegacyPaymentPath(location.search, location.hash);
+  const isContentPlanPage = location.pathname.replace(/\/+$/, '') === '/content-plan' && Boolean(user?.contentPlanEnabled);
   const title = useMemo(() => {
     if (location.pathname === '/account') return 'Профиль';
     return [...navItems, adminNavItem].find((item) => location.pathname.startsWith(item.to))?.label ?? 'Socstat';
@@ -319,7 +321,7 @@ export function App() {
       </aside>
 
       <main className="main">
-        <header className="topbar">
+        <header className={isContentPlanPage ? 'topbar has-cabinet-switcher' : 'topbar'}>
           <div className="topbar-title">
             <button
               aria-controls="main-navigation"
@@ -334,6 +336,7 @@ export function App() {
             </button>
             <h1>{title}</h1>
           </div>
+          {isContentPlanPage && <div className="topbar-cabinet-slot" ref={setContentPlanHeader} />}
           {user && (
             <div className="topbar-actions">
               <NavLink className="profile-pill" to="/account">
@@ -384,7 +387,7 @@ export function App() {
           <Route path="/analytics/report" element={<Suspense fallback={<div className="page-grid"><div className="panel span-2">Загружаем отчёт…</div></div>}><AnalyticsReportPage /></Suspense>} />
           <Route path="/ad-check" element={user?.isAdmin ? <AdCheckPage /> : <Navigate to="/dashboard" replace />} />
           <Route path="/placements" element={user?.placementsEnabled ? <PlacementsPage groups={groups} /> : <Navigate to="/dashboard" replace />} />
-          <Route path="/content-plan" element={user?.contentPlanEnabled ? <ContentPlanPage key={user.id || user.vkId} userId={user.id || user.vkId || ''} adminOnly={user.contentPlanMode === 'admins'} /> : <Navigate to="/dashboard" replace />} />
+          <Route path="/content-plan" element={user?.contentPlanEnabled ? <ContentPlanPage key={user.id || user.vkId} userId={user.id || user.vkId || ''} adminOnly={user.contentPlanMode === 'admins'} isAdmin={user.isAdmin} headerSlot={contentPlanHeader} /> : <Navigate to="/dashboard" replace />} />
           <Route path="/compare" element={hasPaidAccess ? <ComparePage groups={groups} user={user} /> : <CompareShowcase />} />
           <Route path="/posts" element={hasPaidAccess ? <PostsPage groups={groups} /> : <PostsShowcase />} />
           <Route path="/content" element={user?.isAdmin ? <ContentPage /> : <Navigate to="/dashboard" replace />} />

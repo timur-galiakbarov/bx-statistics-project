@@ -1,3 +1,4 @@
+import { ContentPlanCabinetSwitcher } from '../components/ContentPlanCabinetSwitcher';
 import { ContentPlanOwnerContext, useContentPlanApi } from '../api/contentPlanScope';
 import type { ContentPlanAccess } from '../components/ContentPlanSharing';
 import { trackContentPlanEvent } from '../utils/visit';
@@ -526,34 +527,53 @@ const STATUS_LABELS: Record<PlanPost['status'], string> = {
   failed: 'Ошибка публикации',
 };
 
-export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boolean; userId: string }) {
+export function ContentPlanPage({ adminOnly = false, userId, isAdmin = false, headerSlot }: {
+  adminOnly?: boolean; userId: string; isAdmin?: boolean; headerSlot: HTMLElement | null;
+}) {
   const [access, setAccess] = useState<ContentPlanAccess>();
-  const [ownerId, setOwnerId] = useState('');
+  const preferenceKey = 'socstat:content-plan:cabinet:' + userId;
+  const [ownerId, setOwnerId] = useState(() => {
+    try { return localStorage.getItem(preferenceKey) ?? ''; } catch { return ''; }
+  });
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
     let active = true;
-    const load = () => apiGet<ContentPlanAccess>('/api/account/content-plan-access').then(data => {
-      if (!active) return;
-      setAccess(data); setError('');
-      setOwnerId(current => data.cabinets.some(cabinet => cabinet.id === current) ? current : data.cabinets[0]?.id ?? '');
-    }).catch(reason => { if (active) setError(reason instanceof Error ? reason.message : 'Не удалось загрузить кабинеты.'); });
+    let request = 0;
+    const load = async () => {
+      const current = ++request;
+      setLoading(true);
+      try {
+        const data = await apiGet<ContentPlanAccess>('/api/account/content-plan-access');
+        if (!active || current !== request) return;
+        setAccess(data); setError('');
+        setOwnerId(previous => data.cabinets.some(cabinet => cabinet.id === previous) ? previous : data.cabinets[0]?.id ?? '');
+      } catch (reason) {
+        if (active && current === request) setError(reason instanceof Error ? reason.message : 'Не удалось загрузить кабинеты.');
+      } finally {
+        if (active && current === request) setLoading(false);
+      }
+    };
     void load();
     window.addEventListener('focus', load);
     return () => { active = false; window.removeEventListener('focus', load); };
-  }, [userId]);
+  }, [userId, retry]);
+  // Сохранённое предпочтение не даёт прав: сначала проверяем свежий список кабинетов.
+  const selected = access?.cabinets.find(cabinet => cabinet.id === ownerId);
+  useEffect(() => {
+    if (!selected) return;
+    try { localStorage.setItem(preferenceKey, selected.id); } catch { /* Выбор работает и без хранилища браузера. */ }
+  }, [selected?.id, preferenceKey]);
+
   return <>
-    <div className="cp-cabinet-bar">
-      <label htmlFor="content-plan-cabinet">Кабинет</label>
-      <select id="content-plan-cabinet" value={ownerId} disabled={!access} onChange={event => setOwnerId(event.target.value)}>
-        {!access && <option value="">Загружаем…</option>}
-        {access?.cabinets.map(cabinet => <option key={cabinet.id} value={cabinet.id}>{cabinet.name}</option>)}
-      </select>
-      {ownerId && ownerId !== userId && <span>Вы редактор. Тариф и лимиты общие с владельцем.</span>}
-      {error && <span role="alert">{error}</span>}
-      {access && !access.cabinets.length && <span>Доступных кабинетов нет.</span>}
-    </div>
-    {ownerId && <ContentPlanOwnerContext.Provider value={ownerId}>
-      <ContentPlanWorkspace key={userId + ':' + ownerId} userId={ownerId === userId ? userId : userId + ':' + ownerId} adminOnly={adminOnly} />
+    {headerSlot && createPortal(<ContentPlanCabinetSwitcher cabinets={access?.cabinets ?? []} ownerId={selected?.id ?? ''}
+      isAdmin={isAdmin} loading={loading} error={error} onSelect={setOwnerId} onRetry={() => setRetry(current => current + 1)} />, headerSlot)}
+    {!selected && <div className="content-page cp-page"><div className="content-message" role={error ? 'alert' : 'status'}>
+      {error || (loading ? 'Загружаем контент-план…' : 'Доступных кабинетов нет.')}
+    </div></div>}
+    {selected && <ContentPlanOwnerContext.Provider value={selected.id}>
+      <ContentPlanWorkspace key={userId + ':' + selected.id} userId={selected.id === userId ? userId : userId + ':' + selected.id} adminOnly={adminOnly} />
     </ContentPlanOwnerContext.Provider>}
   </>;
 }

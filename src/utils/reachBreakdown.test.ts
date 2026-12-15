@@ -17,6 +17,7 @@ test('охват подписчиков больше общего — обрез
 });
 
 test('без охвата или без охвата подписчиков разбивку не строим', () => {
+  assert.equal(reachBreakdown(null, 100), null);
   assert.equal(reachBreakdown(0, 100), null);
   assert.equal(reachBreakdown(100, null), null);
   assert.equal(reachBreakdown(100, 0), null);

@@ -124,17 +124,15 @@ export type PartnerStatsDay = {
   };
 };
 
-/** Суммы по интервалам partnerStats: подписки, отписки, просмотры, охват и охват подписчиков. */
+/** Складывает только подписки, отписки и просмотры: уникальных людей между днями сложить нельзя. */
 export function sumPartnerStatsDays(days: PartnerStatsDay[]) {
   return days.reduce(
     (acc, day) => ({
       subscribed: acc.subscribed + (day.owner?.subscribe_action ?? 0),
       unsubscribed: acc.unsubscribed + (day.owner?.unsubscribe_action ?? 0),
-      views: acc.views + (day.owner?.views?.all ?? 0),
-      reach: acc.reach + (day.owner?.reach?.all ?? 0),
-      reachSubscribers: acc.reachSubscribers + (day.owner?.reach?.subscribers ?? 0)
+      views: acc.views + (day.owner?.views?.all ?? 0)
     }),
-    { subscribed: 0, unsubscribed: 0, views: 0, reach: 0, reachSubscribers: 0 }
+    { subscribed: 0, unsubscribed: 0, views: 0 }
   );
 }
 

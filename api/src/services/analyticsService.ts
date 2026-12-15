@@ -1,6 +1,6 @@
 import { getVkAccessToken } from '../repositories/accountRepository.js';
 import { isVkStatsUnavailableError, VkApiError, vkApiRequest } from './vkClient.js';
-import { fetchContentStatsAllTime, fetchContentStatsByPeriod, fetchGeneralStatsByPeriod, fetchGeneralStatsTotal } from './partnerStatsClient.js';
+import { fetchContentStatsAllTime, fetchContentStatsByPeriod, fetchGeneralStatsByPeriod, fetchGeneralStatsTotal, type PartnerStatsRequest } from './partnerStatsClient.js';
 import { getMaturedPostViews, getSnapshotSourceSince } from './snapshotService.js';
 import { TtlCache } from './ttlCache.js';
 import {
@@ -348,12 +348,13 @@ async function optionalVkRequest<T>(
   }
 }
 
-async function getStatsForPeriod(
+export async function getStatsForPeriod(
   accessToken: string,
   groupId: number,
   period: ReturnType<typeof getAnalyticsPeriod>,
   onUnavailable: (reason: string) => void,
-  warnings: string[]
+  warnings: string[],
+  request: PartnerStatsRequest = vkApiRequest
 ) {
   let intervals: Awaited<ReturnType<typeof fetchGeneralStatsByPeriod>>;
 
@@ -363,11 +364,11 @@ async function getStatsForPeriod(
       unixFrom: period.unixFrom,
       unixTo: period.unixTo,
       fields: 'reach,views,subscribe_action,unsubscribe_action'
-    });
+    }, request);
   } catch (error) {
     if (isVkStatsUnavailableError(error)) {
       onUnavailable(error instanceof Error ? error.message : 'VK не отдал статистику сообщества');
-      return { subscribed: 0, unsubscribed: 0, views: 0, reach: 0, reachSubscribers: 0, dayGroups: buildStatsSeries(period, []) };
+      return { subscribed: 0, unsubscribed: 0, views: 0, reach: null, reachSubscribers: null, dayGroups: buildStatsSeries(period, []) };
     }
 
     throw error;
@@ -384,17 +385,21 @@ async function getStatsForPeriod(
       unixFrom: period.unixFrom,
       unixTo: period.unixTo,
       fields: 'reach'
-    });
+    }, request);
   } catch (error) {
     if (!isVkStatsUnavailableError(error)) throw error;
-    warnings.push('Дедуплицированный охват за период VK не отдал — показана сумма дневных значений, она может завышать охват.');
+  }
+
+  const reach = total?.owner?.reach?.all ?? null;
+  const reachSubscribers = total?.owner?.reach?.subscribers ?? null;
+  if (reach === null || reachSubscribers === null) {
+    warnings.push('VK не отдал полный охват за период или охват подписчиков. Недоступные значения показаны как «—»; дневные охваты не складываются, чтобы не считать одного человека несколько раз.');
   }
 
   return {
     ...sums,
-    reach: total?.owner?.reach?.all ?? sums.reach,
-    // Дедуплицированный охват подписчиков точнее суммы дневных значений — она завышает.
-    reachSubscribers: total?.owner?.reach?.subscribers ?? sums.reachSubscribers,
+    reach,
+    reachSubscribers,
     dayGroups: buildStatsSeries(
       period,
       intervals.map((interval) => ({
@@ -622,6 +627,12 @@ async function loadCommunityAnalytics(
 
 export type CommunityAnalyticsResult = Awaited<ReturnType<typeof loadCommunityAnalytics>>;
 
+export function isCommunityAnalyticsCacheable(analytics: CommunityAnalyticsResult) {
+  return !analytics.stats.unavailable && analytics.stats.reach !== null &&
+    analytics.stats.reachSubscribers !== null && analytics.previous.stats !== null &&
+    analytics.previous.stats.reach !== null;
+}
+
 const COMMUNITY_ANALYTICS_CACHE_TTL_MS = 60 * 60 * 1_000;
 const communityAnalyticsCache = new TtlCache<CommunityAnalyticsResult>(COMMUNITY_ANALYTICS_CACHE_TTL_MS);
 
@@ -647,13 +658,13 @@ export async function getCommunityAnalytics(
 
   if (!forceRefresh) {
     const cached = communityAnalyticsCache.get(cacheKey);
-    if (cached) {
+    if (cached && isCommunityAnalyticsCacheable(cached)) {
       return cached;
     }
   }
 
   const analytics = await loadCommunityAnalytics(userId, groupId, periodValue, dateFromValue, dateToValue);
-  communityAnalyticsCache.set(cacheKey, analytics);
+  if (isCommunityAnalyticsCacheable(analytics)) communityAnalyticsCache.set(cacheKey, analytics);
 
   return analytics;
 }

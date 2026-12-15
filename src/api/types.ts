@@ -198,8 +198,8 @@ export type DashboardSummaryItem = {
     views: number;
   };
   reach: {
-    subscribers: number;
-    total: number;
+    subscribers: number | null;
+    total: number | null;
   };
   activity: {
     likes: number;
@@ -338,8 +338,8 @@ export type CommunityAnalytics = {
     subscribed: number;
     unsubscribed: number;
     views: number;
-    reach: number;
-    reachSubscribers: number;
+    reach: number | null;
+    reachSubscribers: number | null;
     /** YouTube: прирост подписчиков за период по снимкам; null — снимков не хватает. */
     subscriberGrowth?: number | null;
     /** YouTube: прирост просмотров канала за период по снимкам. */
@@ -423,7 +423,7 @@ export type CommunityAnalytics = {
     };
     stats: null | {
       growth: number;
-      reach: number;
+      reach: number | null;
       dayGroups?: Array<{ date: string; dayIndex: number; reach: number | null; subscribed: number | null; unsubscribed: number | null }>;
     };
     wall: CommunityAnalytics['wall'] & { available: boolean };

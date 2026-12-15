@@ -218,6 +218,25 @@ test('YouTube: скрытые подписчики не показываются
 });
 
 
+test('VK: отсутствующий охват не попадает в PDF как ноль или сумма дней', () => {
+  const analytics = vkAnalytics({}, { reach: null, reachSubscribers: null });
+  const doc = buildReportDocument(analytics, null, 'vk');
+  assert.equal(doc.kpis[0].value, '—');
+  assert.equal(doc.kpis[0].unavailable, true);
+  assert.equal(doc.kpis[0].breakdown, null);
+  assert.equal(doc.kpis[0].change, null);
+  assert.equal(doc.kpis[1].value, '96');
+});
+
+test('VK: отсутствие охвата прошлого периода исключает сравнение, но не текущий охват', () => {
+  const analytics = vkAnalytics();
+  analytics.previous.stats!.reach = null;
+  const kpi = buildReportDocument(analytics, null, 'vk').kpis[0];
+  assert.equal(kpi.change, null);
+  assert.notEqual(kpi.value, '—');
+  assert.equal(kpi.unavailable, false);
+});
+
 test('VK: огромный процент охвата заменяется абсолютным приростом с пояснением', () => {
   const analytics = vkAnalytics({}, { reach: 4175 });
   analytics.previous.stats!.reach = 1;

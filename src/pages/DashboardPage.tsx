@@ -466,9 +466,9 @@ function SnapshotGrowthValue({ item, periodFrom }: { item?: DashboardSummaryItem
   return <span className="communities-table-pair snapshot-growth" title={title}><strong>{growth.total > 0 ? '+' : ''}{number(growth.total)}</strong><small><CalendarClock size={12} />{isPartial ? `с ${shortDate(growth.since!)}` : 'по срезам'}</small></span>;
 }
 
-function PairValue({ first, second, firstIcon: FirstIcon, secondIcon: SecondIcon, unavailable, loading }: { first?: number; second?: number; firstIcon?: typeof Users; secondIcon?: typeof Users; unavailable: boolean; loading: boolean }) {
+function PairValue({ first, second, firstIcon: FirstIcon, secondIcon: SecondIcon, unavailable, loading }: { first?: number | null; second?: number | null; firstIcon?: typeof Users; secondIcon?: typeof Users; unavailable: boolean; loading: boolean }) {
   if (loading || unavailable) return <MetricValue loading={loading} />;
-  return <span className="communities-table-pair"><strong>{FirstIcon && <FirstIcon size={13} />}{number(first ?? 0)}</strong><small>{SecondIcon && <SecondIcon size={13} />}{number(second ?? 0)}</small></span>;
+  return <span className="communities-table-pair"><strong>{FirstIcon && <FirstIcon size={13} />}{first == null ? '—' : number(first)}</strong><small>{SecondIcon && <SecondIcon size={13} />}{second == null ? '—' : number(second)}</small></span>;
 }
 
 function TripleValue({ item, loading, platform = 'vk' }: { item?: DashboardSummaryItem; loading: boolean; platform?: Platform }) {

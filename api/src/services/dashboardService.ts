@@ -2,7 +2,7 @@ import { getGroups, getVkAccessToken } from '../repositories/accountRepository.j
 import { DomainError } from '../errors/domainError.js';
 import type { SavedGroup, SocialPlatform } from '../store/types.js';
 import { isVkStatsUnavailableError, VkApiError, vkApiRequest } from './vkClient.js';
-import { fetchGeneralStatsByPeriod, fetchGeneralStatsTotal } from './partnerStatsClient.js';
+import { fetchGeneralStatsByPeriod, fetchGeneralStatsTotal, type PartnerStatsRequest } from './partnerStatsClient.js';
 import { TtlCache } from './ttlCache.js';
 import { RedisJsonCache } from './redisJsonCache.js';
 import { getYoutubeVideos, resolveYoutubeChannel } from './youtubeClient.js';
@@ -59,8 +59,8 @@ export type DashboardSummaryItem = {
     views: number;
   };
   reach: {
-    subscribers: number;
-    total: number;
+    subscribers: number | null;
+    total: number | null;
   };
   activity: {
     likes: number;
@@ -87,8 +87,9 @@ type DashboardSummaryResult = {
 };
 
 const DASHBOARD_SUMMARY_CACHE_TTL_MS = 60 * 60 * 1_000;
-const dashboardSummaryCache = new RedisJsonCache<DashboardSummaryResult>('dashboard:summary', DASHBOARD_SUMMARY_CACHE_TTL_MS);
-const dashboardSummaryItemCache = new RedisJsonCache<DashboardSummaryItem>('dashboard:summary-item', DASHBOARD_SUMMARY_CACHE_TTL_MS);
+// Старые записи могут содержать отказ VK или сумму дневных охватов вместо охвата за период.
+const dashboardSummaryCache = new RedisJsonCache<DashboardSummaryResult>('dashboard:summary:v2', DASHBOARD_SUMMARY_CACHE_TTL_MS);
+const dashboardSummaryItemCache = new RedisJsonCache<DashboardSummaryItem>('dashboard:summary-item:v2', DASHBOARD_SUMMARY_CACHE_TTL_MS);
 const managedGroupIdsCache = new TtlCache<Set<number>>(DASHBOARD_SUMMARY_CACHE_TTL_MS);
 const pendingSummaryItems = new Map<string, Promise<DashboardSummaryItem>>();
 const pendingManagedGroupIds = new Map<string, Promise<Set<number>>>();
@@ -268,17 +269,17 @@ async function getManagedGroupIds(userId: string, accessToken: string, forceRefr
   return request;
 }
 
-/** Статистика сообщества для дашборда: суммарный охват, а при его отказе — сумма дневных интервалов. */
-async function loadVkDashboardStats(accessToken: string, ownerId: number, period: { unixFrom: number; unixTo: number }, fields: string) {
+/** Дневные интервалы восстанавливают просмотры и подписки, но не уникальный охват за период. */
+export async function loadVkDashboardStats(accessToken: string, ownerId: number, period: { unixFrom: number; unixTo: number }, fields: string, request: PartnerStatsRequest = vkApiRequest) {
   try {
-    const total = await fetchGeneralStatsTotal(accessToken, { ownerId, unixFrom: period.unixFrom, unixTo: period.unixTo, fields });
+    const total = await fetchGeneralStatsTotal(accessToken, { ownerId, unixFrom: period.unixFrom, unixTo: period.unixTo, fields }, request);
     return {
       unavailable: false,
       subscribed: total.owner?.subscribe_action ?? 0,
       unsubscribed: total.owner?.unsubscribe_action ?? 0,
       views: total.owner?.views?.all ?? 0,
-      reach: total.owner?.reach?.all ?? 0,
-      reachSubscribers: total.owner?.reach?.subscribers ?? 0
+      reach: total.owner?.reach?.all ?? null,
+      reachSubscribers: total.owner?.reach?.subscribers ?? null
     };
   } catch (error) {
     if (!isVkStatsUnavailableError(error)) throw error;
@@ -287,11 +288,11 @@ async function loadVkDashboardStats(accessToken: string, ownerId: number, period
   // Суммарный охват VK может не отдать, даже когда дневные интервалы доступны. Доступ к статистике
   // от этого не пропадает: пробуем интервалы, прежде чем объявлять данные недоступными.
   try {
-    const intervals = await fetchGeneralStatsByPeriod(accessToken, { ownerId, unixFrom: period.unixFrom, unixTo: period.unixTo, fields });
-    return { unavailable: false, ...sumPartnerStatsDays(intervals) };
+    const intervals = await fetchGeneralStatsByPeriod(accessToken, { ownerId, unixFrom: period.unixFrom, unixTo: period.unixTo, fields }, request);
+    return { unavailable: false, ...sumPartnerStatsDays(intervals), reach: null, reachSubscribers: null };
   } catch (error) {
     if (!isVkStatsUnavailableError(error)) throw error;
-    return { unavailable: true, subscribed: 0, unsubscribed: 0, views: 0, reach: 0, reachSubscribers: 0 };
+    return { unavailable: true, subscribed: 0, unsubscribed: 0, views: 0, reach: null, reachSubscribers: null };
   }
 }
 
@@ -446,6 +447,11 @@ async function buildDashboardSummaryItem(
   }
 }
 
+export function isDashboardSummaryItemCacheable(item: DashboardSummaryItem) {
+  return !item.error && item.statsAvailable === true &&
+    (item.platform !== 'vk' || (item.reach.total !== null && item.reach.subscribers !== null));
+}
+
 async function loadDashboardSummaryItem(
   userId: string,
   savedGroup: SavedGroup,
@@ -458,7 +464,7 @@ async function loadDashboardSummaryItem(
   const cacheKey = getSummaryItemCacheKey(userId, savedGroup, period, includePremiumMetrics);
   if (!forceRefresh) {
     const cached = await dashboardSummaryItemCache.get(cacheKey);
-    if (cached) return cached;
+    if (cached && isDashboardSummaryItemCacheable(cached)) return cached;
   }
 
   const pendingKey = forceRefresh ? `${cacheKey}:refresh` : cacheKey;
@@ -467,8 +473,8 @@ async function loadDashboardSummaryItem(
 
   const request = buildDashboardSummaryItem(savedGroup, period, accessToken, managedGroupIds, forceRefresh, includePremiumMetrics)
     .then(async (item) => {
-      // A failed row is retried on the next load instead of staying empty for the cache lifetime.
-      if (!item.error) await dashboardSummaryItemCache.set(cacheKey, item);
+      // Отказ VK и неполную статистику повторяем при следующей загрузке, а не через час.
+      if (isDashboardSummaryItemCacheable(item)) await dashboardSummaryItemCache.set(cacheKey, item);
       return item;
     })
     .finally(() => pendingSummaryItems.delete(pendingKey));
@@ -502,7 +508,7 @@ export async function getDashboardSummary(userId: string, periodValue: unknown, 
 
   if (!forceRefresh) {
     const cached = await dashboardSummaryCache.get(cacheKey);
-    if (cached) return cached;
+    if (cached && cached.groups.every(isDashboardSummaryItemCacheable)) return cached;
   }
 
   const hasVkGroups = groups.some((group) => group.platform === 'vk');
@@ -526,7 +532,7 @@ export async function getDashboardSummary(userId: string, periodValue: unknown, 
     period: formatPeriod(period),
     groups: summaryGroups
   };
-  if (summaryGroups.every((item) => !item.error)) await dashboardSummaryCache.set(cacheKey, summary);
+  if (summaryGroups.every(isDashboardSummaryItemCacheable)) await dashboardSummaryCache.set(cacheKey, summary);
 
   return summary;
 }

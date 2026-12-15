@@ -314,7 +314,7 @@ function buildVkReport(analytics: CommunityAnalytics, history: SubscriberHistory
       }
       : {
         label: 'Охват сообщества',
-        value: num(stats.reach),
+        value: stats.reach === null ? '—' : num(stats.reach),
         change: (() => {
           const change = getChange(stats.reach, analytics.previous.stats?.reach ?? null);
           return change && change.percent !== null && Math.abs(change.percent) > 1000
@@ -322,6 +322,7 @@ function buildVkReport(analytics: CommunityAnalytics, history: SubscriberHistory
             : change;
         })(),
         breakdown: reachBreakdown(stats.reach, stats.reachSubscribers),
+        unavailable: stats.reach === null,
         caption: 'Уникальные люди, видевшие записи'
       },
     { label: 'Реакции', value: num(wall.actions), change: getChange(wall.actions, comparisonBase?.actions ?? null), caption: 'Лайки, репосты и комментарии' },
@@ -353,7 +354,7 @@ function buildVkReport(analytics: CommunityAnalytics, history: SubscriberHistory
     ...(previousWall ? [] : ['В прошлом периоде не было публикаций — сравнивать не с чем, дельты не показаны.']),
     ...(previousWall && previousWall.periodPosts > 0 && previousWall.periodPosts < 3 ? ['В прошлом периоде меньше трёх публикаций — проценты к нему не показываем: выборка слишком маленькая.'] : []),
     ...(wall.isComplete ? [] : ['Часть публикаций периода могла не попасть в выборку из-за лимитов VK.']),
-    ...(!statsUnavailable && analytics.previous.stats?.reach != null && analytics.previous.stats.reach > 0 && Math.abs((stats.reach - analytics.previous.stats.reach) / analytics.previous.stats.reach) > 10
+    ...(!statsUnavailable && stats.reach !== null && analytics.previous.stats?.reach != null && analytics.previous.stats.reach > 0 && Math.abs((stats.reach - analytics.previous.stats.reach) / analytics.previous.stats.reach) > 10
       ? [`Охват в прошлом периоде — ${num(analytics.previous.stats.reach)}. Изменение показано в людях: процент при таком различии слишком велик для полезного сравнения.`] : []),
     ...analytics.warnings
   ];

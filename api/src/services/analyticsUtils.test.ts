@@ -66,14 +66,14 @@ test('дневной ряд статистики сохраняет охват, 
   ]);
 });
 
-test('суммы partnerStats складывают подписки, отписки, просмотры и охват', () => {
+test('суммы partnerStats складывают события и просмотры, но не уникальный охват', () => {
   const sums = sumPartnerStatsDays([
     { period_from: 1, owner: { reach: { all: 10, subscribers: 4 }, views: { all: 100 }, subscribe_action: 2, unsubscribe_action: 1 } },
     { period_from: 2, owner: { reach: { all: 5, subscribers: 1 }, views: { all: 50 }, subscribe_action: 0, unsubscribe_action: 3 } },
     { period_from: 3 }
   ]);
 
-  assert.deepEqual(sums, { subscribed: 2, unsubscribed: 4, views: 150, reach: 15, reachSubscribers: 5 });
+  assert.deepEqual(sums, { subscribed: 2, unsubscribed: 4, views: 150 });
 });
 
 test('статистика постов дополняет публикации по id, а без данных оставляет null', () => {

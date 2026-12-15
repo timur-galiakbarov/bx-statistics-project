@@ -42,9 +42,16 @@ import { PostImageGenerator } from '../components/contentPlan/PostImageGenerator
 import './content.css';
 import './content-plan.css';
 
-function PlatformIcon({ platform }: { platform: 'vk' | 'telegram' }) {
+function PlatformIcon({ platform, decorative = false }: { platform: 'vk' | 'telegram'; decorative?: boolean }) {
   const label = platform === 'vk' ? 'ВКонтакте' : 'Telegram';
-  return <img className="cp-platform-icon" src={platform === 'vk' ? '/vk-network-logo.png' : '/telegram-logo.svg'} alt={label} title={label} width={18} height={18} />;
+  return <img className="cp-platform-icon" src={platform === 'vk' ? '/vk-network-logo.png' : '/telegram-logo.svg'} alt={decorative ? '' : label} title={decorative ? undefined : label} width={18} height={18} />;
+}
+
+function PlatformName({ platform }: { platform: 'vk' | 'telegram' }) {
+  return <span className="cp-platform-name">
+    <PlatformIcon platform={platform} decorative />
+    {platform === 'vk' ? 'ВКонтакте' : 'Telegram'}
+  </span>;
 }
 
 function PostThumbnail({ post }: { post: PlanPost }) {
@@ -333,7 +340,7 @@ function PostChannelPicker({ channels, selectedId, disabled, onSelect, onConnect
       <div className="cp-destination-copy">
         {selected && <ChannelAvatar channel={selected} />}
         <div><small>Площадка</small><strong>{selected?.title || 'Выберите группу или канал'}</strong>
-          {selected && <span>{selected.platform === 'vk' ? 'ВКонтакте' : 'Telegram'}</span>}</div>
+          {selected && <PlatformName platform={selected.platform} />}</div>
       </div>
       <button ref={trigger} type="button" className="secondary-button" disabled={disabled}
         aria-haspopup="dialog" onClick={() => { setSearch(''); setError(''); dialog.current?.showModal(); searchField.current?.focus(); }}>
@@ -354,7 +361,7 @@ function PostChannelPicker({ channels, selectedId, disabled, onSelect, onConnect
             else setError('Для Telegram оставьте одно фото или выберите канал ВК.');
           }}>
           <ChannelAvatar channel={channel} />
-          <span><strong>{channel.title}</strong><small>{channel.platform === 'vk' ? 'ВКонтакте' : 'Telegram'}
+          <span><strong>{channel.title}</strong><small><PlatformName platform={channel.platform} />
             {channel.status !== 'connected' || !channel.canPost ? ' · Нет доступа к публикации' : ''}</small></span>
           {selectedId === channel.id && <Check size={18} aria-hidden="true" />}
         </button>)}

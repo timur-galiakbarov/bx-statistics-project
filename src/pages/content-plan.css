@@ -2461,6 +2461,8 @@
 
 /* Превью и площадка в карточках календаря и списка. */
 .cp-platform-icon { display: inline-block; flex: 0 0 18px; width: 18px; height: 18px; object-fit: contain; }
+.cp-platform-name { display: inline-flex; align-items: center; gap: 5px; }
+.cp-platform-name .cp-platform-icon { flex: 0 0 14px; width: 14px; height: 14px; }
 .cp-post-channel.cp-platform-line,
 .cp-list-content .cp-platform-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .cp-post-thumbnail { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 5px; background: #f2f5f3; }

@@ -24,6 +24,7 @@ export type SavedGroup = SocialChannel & {
   id: string;
   source: 'free' | 'bonus' | 'bookmark' | 'favorite' | 'managed';
   isTracked: boolean;
+  trackedSince?: string;
   vkGroupId: string;
   membersCount?: number | null;
 };

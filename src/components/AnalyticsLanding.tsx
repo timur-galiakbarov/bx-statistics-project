@@ -3,6 +3,8 @@ import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Segment, SegmentedControl } from '@alfalab/core-components-segmented-control';
 import { PlatformSegmentTitle } from './PlatformSegmentTitle';
+import { QuickSourceTrackingButton } from './SourceTracking';
+import type { SavedGroup } from '../api/types';
 import { formatDate } from '../utils/date';
 
 export type AnalyticsPlatform = 'vk' | 'youtube' | 'telegram';
@@ -64,6 +66,7 @@ export function AnalyticsLanding({
   message,
   recentGroups,
   savedGroups,
+  allGroups,
   hasPaidAccess,
   isTrialActive,
   activeTo,
@@ -71,7 +74,9 @@ export function AnalyticsLanding({
   onPlatformChange,
   onSearch,
   onExample,
-  onPick
+  onPick,
+  onAccountChange,
+  onTrackError
 }: {
   query: string;
   searchPlatform: AnalyticsPlatform;
@@ -80,6 +85,7 @@ export function AnalyticsLanding({
   message: string | null;
   recentGroups: AnalyticsChannel[];
   savedGroups: AnalyticsChannel[];
+  allGroups: SavedGroup[];
   hasPaidAccess: boolean;
   isTrialActive: boolean;
   activeTo?: string;
@@ -88,6 +94,8 @@ export function AnalyticsLanding({
   onSearch: (event: FormEvent) => void;
   onExample: (example: (typeof analyticsExamples)[number]) => void;
   onPick: (group: AnalyticsChannel) => void;
+  onAccountChange?: () => Promise<void> | void;
+  onTrackError: (message: string | null) => void;
 }) {
   const quickGroups = [...recentGroups, ...savedGroups]
     .filter((group, index, list) => list.findIndex((item) => `${item.platform}:${item.id}` === `${group.platform}:${group.id}`) === index)
@@ -116,10 +124,26 @@ export function AnalyticsLanding({
         {searchResults.length > 0 && (
           <div className="analytics-landing-results">
             {searchResults.map((group) => (
-              <button className="analytics-result" key={`${group.platform}:${group.id}`} type="button" onClick={() => onPick(group)}>
-                {group.photo_100 ?? group.photo_50 ? <img src={group.photo_100 ?? group.photo_50} alt="" /> : <span className="community-avatar-placeholder" />}
-                <span><strong>{group.name}</strong><small>{[group.screen_name ?? group.id, formatMembers(group.members_count)].filter(Boolean).join(' · ')}</small></span>
-              </button>
+              <div className="analytics-result-row" key={`${group.platform}:${group.id}`}>
+                <button className="analytics-result" type="button" onClick={() => onPick(group)}>
+                  {group.photo_100 ?? group.photo_50 ? <img src={group.photo_100 ?? group.photo_50} alt="" /> : <span className="community-avatar-placeholder" />}
+                  <span><strong>{group.name}</strong><small>{[group.screen_name ?? group.id, formatMembers(group.members_count)].filter(Boolean).join(' · ')}</small></span>
+                </button>
+                <QuickSourceTrackingButton
+                  groups={allGroups}
+                  onAccountChange={onAccountChange}
+                  onError={onTrackError}
+                  source={{
+                    platform: group.platform,
+                    externalId: String(group.id),
+                    name: group.name,
+                    handle: group.screen_name,
+                    url: group.url,
+                    photo: group.photo_100 ?? group.photo_50,
+                    membersCount: group.members_count
+                  }}
+                />
+              </div>
             ))}
           </div>
         )}

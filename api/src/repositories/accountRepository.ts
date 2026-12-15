@@ -15,6 +15,44 @@ import type { ReportPassRecord } from '../services/reportPass.js';
 
 export const FREE_GROUP_LIMIT = 1;
 
+function escapeRegExp(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function sourceIdentityQuery(userId: string, platform: SavedGroup['platform'], externalId: string, handle?: string | null) {
+  const clauses: Record<string, unknown>[] = [];
+
+  if (platform === 'vk') {
+    clauses.push(
+      { platform: 'vk', externalId },
+      { platform: 'vk', vkGroupId: externalId },
+      { platform: { $exists: false }, vkGroupId: externalId }
+    );
+  } else {
+    clauses.push({ platform, externalId });
+  }
+
+  const normalizedHandle = handle?.trim().replace(/^@/, '');
+  if (normalizedHandle) {
+    const handlePattern = { $regex: `^@?${escapeRegExp(normalizedHandle)}$`, $options: 'i' };
+    if (platform === 'vk') {
+      clauses.push(
+        { platform: 'vk', externalId: handlePattern },
+        { platform: 'vk', vkGroupId: handlePattern },
+        { platform: 'vk', handle: handlePattern },
+        { platform: { $exists: false }, vkGroupId: handlePattern }
+      );
+    } else {
+      clauses.push(
+        { platform, externalId: handlePattern },
+        { platform, handle: handlePattern }
+      );
+    }
+  }
+
+  return { userId, $or: clauses };
+}
+
 type UserDocument = {
   _id: Types.ObjectId;
   vkId?: string;
@@ -34,6 +72,8 @@ type GroupDocument = {
   _id: Types.ObjectId;
   source: SavedGroup['source'];
   isTracked?: boolean;
+  trackedSince?: Date | null;
+  createdAt?: Date;
   vkGroupId: string;
   platform?: SavedGroup['platform'];
   externalId?: string | null;
@@ -109,10 +149,13 @@ export function mapUser(user: UserDocument): AccountUser {
 function mapGroup(group: GroupDocument): SavedGroup {
   const platform = group.platform ?? 'vk';
   const externalId = group.externalId ?? group.vkGroupId;
+  const isTracked = group.isTracked !== false;
+  const trackedSince = isTracked ? group.trackedSince ?? group.createdAt : undefined;
   return {
     id: group._id.toString(),
     source: group.source,
-    isTracked: group.isTracked !== false,
+    isTracked,
+    trackedSince: trackedSince?.toISOString(),
     vkGroupId: group.vkGroupId,
     platform,
     externalId,
@@ -475,7 +518,8 @@ export async function addGroup(
       $setOnInsert: {
         userId,
         source,
-        isTracked: !isAlreadyTracked
+        isTracked: !isAlreadyTracked,
+        ...(!isAlreadyTracked ? { trackedSince: new Date() } : {})
       }
     },
     { new: true, upsert: true }
@@ -490,11 +534,90 @@ export async function removeGroup(userId: string, groupId: string) {
   if (!group) return;
 
   if (group.source === 'free' || group.source === 'bonus') {
-    await SavedGroupModel.updateOne({ _id: groupId, userId }, { $set: { isTracked: false } });
+    await SavedGroupModel.updateOne({ _id: groupId, userId }, { $set: { isTracked: false }, $unset: { trackedSince: 1 } });
     return;
   }
 
   await SavedGroupModel.deleteOne({ _id: groupId, userId });
+}
+
+/** Добавляет источник в отслеживаемые, переиспользуя уже сохранённую запись, если она есть. */
+export async function trackSource(userId: string, group: Partial<SavedGroup>) {
+  const platform = group.platform ?? 'vk';
+  const externalId = String(group.externalId ?? group.vkGroupId ?? group.id ?? group.name ?? '').trim();
+  if (!externalId) {
+    throw new DomainError('Не передан идентификатор источника.', { status: 400, code: 'SOCIAL_SOURCE_ID_REQUIRED' });
+  }
+
+  const identityQuery = sourceIdentityQuery(userId, platform, externalId, group.handle);
+  const active = await SavedGroupModel.findOne({ ...identityQuery, isTracked: { $ne: false } }).sort({ createdAt: 1 });
+  if (active) return mapGroup(active);
+
+  const existingBookmark = await SavedGroupModel.findOne({ ...identityQuery, source: 'bookmark' }).sort({ createdAt: 1 });
+  const existing = existingBookmark
+    ?? await SavedGroupModel.findOne({ ...identityQuery, source: { $in: ['free', 'bonus'] } }).sort({ createdAt: 1 });
+  const now = new Date();
+  const fallbackUrl = platform === 'youtube'
+    ? `https://www.youtube.com/channel/${externalId}`
+    : platform === 'telegram'
+      ? `https://t.me/${group.handle?.replace(/^@/, '') ?? externalId}`
+      : `https://vk.com/${group.handle?.replace(/^@/, '') ?? externalId}`;
+  const metadata = {
+    name: group.name?.trim() || existing?.name || externalId,
+    platform,
+    externalId,
+    vkGroupId: group.vkGroupId ?? externalId,
+    handle: group.handle ?? existing?.handle ?? undefined,
+    url: group.url ?? existing?.url ?? fallbackUrl,
+    photo: group.photo ?? existing?.photo ?? undefined,
+    membersCount: group.membersCount ?? existing?.membersCount ?? null
+  };
+
+  if (existing) {
+    const updated = await SavedGroupModel.findOneAndUpdate(
+      { _id: existing._id, userId },
+      { $set: { ...metadata, isTracked: true, trackedSince: now } },
+      { returnDocument: 'after' }
+    );
+    return mapGroup(updated!);
+  }
+
+  const created = await SavedGroupModel.create({
+    userId,
+    source: 'bookmark',
+    ...metadata,
+    isTracked: true,
+    trackedSince: now
+  });
+  return mapGroup(created);
+}
+
+/** Снимает отметку отслеживания со всех записей источника, не отзывая бесплатный доступ. */
+export async function untrackSource(userId: string, platform: SavedGroup['platform'], externalId: string, handle?: string | null) {
+  const tracked = await SavedGroupModel.find({
+    ...sourceIdentityQuery(userId, platform, externalId, handle),
+    isTracked: { $ne: false }
+  }).select('_id source').lean<{ _id: Types.ObjectId; source: SavedGroup['source'] }[]>();
+  if (!tracked.length) return 0;
+
+  const preservedIds = tracked
+    .filter((group) => group.source === 'free' || group.source === 'bonus')
+    .map((group) => group._id);
+  const removableIds = tracked
+    .filter((group) => group.source !== 'free' && group.source !== 'bonus')
+    .map((group) => group._id);
+
+  if (preservedIds.length) {
+    await SavedGroupModel.updateMany(
+      { userId, _id: { $in: preservedIds } },
+      { $set: { isTracked: false }, $unset: { trackedSince: 1 } }
+    );
+  }
+  if (removableIds.length) {
+    await SavedGroupModel.deleteMany({ userId, _id: { $in: removableIds } });
+  }
+
+  return tracked.length;
 }
 
 export async function removeFreeGroups(userId: string) {

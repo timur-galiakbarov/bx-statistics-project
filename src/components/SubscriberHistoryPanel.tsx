@@ -61,7 +61,7 @@ export function SubscriberHistoryPanel({ platform, sourceId, period, currentSubs
   let chart;
   if (error) chart = <div className="empty-state">{error}</div>;
   else if (!history) chart = <div className="empty-state">Загружаем историю подписчиков...</div>;
-  else if (!first || !last) chart = <div className="empty-state">Срезов пока нет. Socstat сохраняет подписчиков раз в сутки, ночью: первая точка появится после ближайшего среза. Если источника ещё нет в отслеживаемых на главной, добавьте его — иначе история собираться не будет.</div>;
+  else if (!first || !last) chart = <div className="empty-state">Срезов пока нет. Socstat сохраняет подписчиков раз в сутки, ночью: первая точка появится после ближайшего среза.</div>;
   else if (first === last) chart = <div className="empty-state">Первый срез сделан {formatDate(first.date)}: {formatNumber(first.subscribers)} подписчиков. График появится, когда накопится хотя бы два дня.</div>;
   else chart = <Suspense fallback={<div className="empty-state">Загружаем график...</div>}>
     <AnalyticsChart kind="subscribers" title="Подписчики по дням" data={history.points.map((point) => ({ date: point.date, current: point.subscribers }))} currentPeriodLabel="Подписчики на утро дня" />
@@ -70,7 +70,7 @@ export function SubscriberHistoryPanel({ platform, sourceId, period, currentSubs
   return <div className="panel span-2 analytics-section subscriber-history">
     <div className="section-title"><div>
       <h2>Динамика подписчиков</h2>
-      <p><CalendarClock size={14} />Socstat начал сохранять число подписчиков, как только источник добавили в отслеживаемые, и делает это каждый день{first ? ` — первый срез ${formatDate(first.date)}` : ''}. Платформы не отдают историю задним числом, поэтому раньше этой даты данных нет.</p>
+      <p><CalendarClock size={14} />Socstat сохраняет число подписчиков каждый день{first ? ` — первый срез ${formatDate(first.date)}` : ''}. Платформы не отдают историю задним числом, поэтому раньше этой даты данных нет.</p>
     </div></div>
     <div className="subscriber-history-stats">
       <div><span>Подписчики сейчас</span><strong>{currentSubscribers === null ? 'Недоступно' : formatNumber(currentSubscribers)}</strong></div>

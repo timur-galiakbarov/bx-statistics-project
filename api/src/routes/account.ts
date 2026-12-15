@@ -17,7 +17,9 @@ import {
   reorderGroups,
   removeGroup,
   removeFreeGroups,
-  removeSession
+  removeSession,
+  trackSource,
+  untrackSource
 } from '../repositories/accountRepository.js';
 import { requireAdmin, requireUser } from '../middleware/auth.js';
 import { getUserReportPassState } from '../middleware/access.js';
@@ -543,6 +545,16 @@ accountRouter.post('/groups', requireUser, async (req, res, next) => {
   }
 });
 
+accountRouter.post('/groups/track', requireUser, async (req, res, next) => {
+  try {
+    const group = await trackSource(req.user!.id, savedSourceFromBody(req.body, 'bookmark'));
+    trackActivity(req, 'group_added', { platform: group.platform, label: group.name });
+    res.json({ success: true, data: group });
+  } catch (error) {
+    next(error);
+  }
+});
+
 accountRouter.post('/groups/order', requireUser, async (req, res, next) => {
   if (!Array.isArray(req.body?.groupIds) || !req.body.groupIds.every((id: unknown) => typeof id === 'string')) {
     res.status(400).json({ success: false, error: 'INVALID_GROUP_ORDER' });
@@ -567,6 +579,23 @@ accountRouter.post('/groups/:source', requireUser, async (req, res, next) => {
     });
 
     res.status(201).json({ success: true, data: group });
+  } catch (error) {
+    next(error);
+  }
+});
+
+accountRouter.delete('/groups/tracked/:platform/:externalId', requireUser, async (req, res, next) => {
+  const platform = req.params.platform;
+  if (platform !== 'vk' && platform !== 'youtube' && platform !== 'telegram') {
+    res.status(400).json({ success: false, error: 'INVALID_SOURCE_PLATFORM' });
+    return;
+  }
+
+  try {
+    const handle = typeof req.query.handle === 'string' ? req.query.handle : undefined;
+    const removed = await untrackSource(req.user!.id, platform, req.params.externalId, handle);
+    if (removed) trackActivity(req, 'group_removed');
+    res.json({ success: true, data: { isTracked: false, removed } });
   } catch (error) {
     next(error);
   }

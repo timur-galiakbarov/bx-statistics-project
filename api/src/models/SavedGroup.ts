@@ -10,6 +10,7 @@ const savedGroupSchema = new Schema(
       index: true
     },
     isTracked: { type: Boolean, default: true },
+    trackedSince: { type: Date },
     platform: { type: String, enum: ['vk', 'youtube', 'telegram'], default: 'vk', required: true, index: true },
     externalId: { type: String, index: true },
     // Kept for zero-downtime compatibility with existing documents and legacy clients.

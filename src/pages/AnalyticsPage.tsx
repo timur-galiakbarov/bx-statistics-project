@@ -31,6 +31,7 @@ import { highlightReportPassOffer, isReportPassFor, ReportPassNotice } from '../
 import { AnalyticsLanding, type AnalyticsChannel, type AnalyticsPlatform, analyticsExamples } from '../components/AnalyticsLanding';
 import { AnalyticsKpi as KpiCard } from '../components/AnalyticsKpi';
 import { PlatformSegmentTitle } from '../components/PlatformSegmentTitle';
+import { QuickSourceTrackingButton, SourceTrackingControl } from '../components/SourceTracking';
 import { PostCard } from '../components/PostCard';
 import { FormatRankingPanel } from '../components/FormatRankingPanel';
 import { PostingTimesPanel } from '../components/PostingTimesPanel';
@@ -198,7 +199,7 @@ export function AnalyticsPage(props: AnalyticsPageProps) {
   const [searchParams] = useSearchParams();
 
   if (searchParams.get('platform') === 'telegram' && searchParams.get('channel')) {
-    return <TelegramPage isAdmin={props.isAdmin} hasPaidAccess={props.hasPaidAccess} activeTo={props.activeTo} reportPass={props.reportPass ?? null} />;
+    return <TelegramPage groups={props.groups} isAdmin={props.isAdmin} hasPaidAccess={props.hasPaidAccess} activeTo={props.activeTo} reportPass={props.reportPass ?? null} onAccountChange={props.onAccountChange} />;
   }
 
   return <CommunityAnalyticsPage {...props} />;
@@ -598,6 +599,17 @@ function CommunityAnalyticsPage({
     ? Math.min(Date.now(), customDateFromTimestamp + (MAX_CUSTOM_PERIOD_DAYS - 1) * 86_400_000)
     : Date.now();
   const activeLoadingSteps = selectedGroup?.platform === 'youtube' ? youtubeLoadingSteps : analyticsLoadingSteps;
+  const selectedTrackingSource = selectedGroup && analytics
+    && String(analytics.group.id) === String(selectedGroup.id)
+    && (!analytics.platform || analytics.platform === selectedGroup.platform) ? {
+    platform: selectedGroup.platform,
+    externalId: String(analytics.group.externalId ?? selectedGroup.id),
+    name: analytics.group.name ?? selectedGroup.name,
+    handle: analytics.group.screenName ?? selectedGroup.screen_name,
+    url: analytics.group.url ?? selectedGroup.url,
+    photo: analytics.group.photo ?? selectedGroup.photo_100 ?? selectedGroup.photo_50,
+    membersCount: analytics.group.membersCount ?? selectedGroup.members_count ?? null
+  } : null;
 
   return <>
     <section className="page-grid analytics-page">
@@ -609,6 +621,7 @@ function CommunityAnalyticsPage({
       message={message}
       recentGroups={recentGroups}
       savedGroups={[...trackedGroups, ...bonusGroups]}
+      allGroups={groups}
       hasPaidAccess={hasPaidAccess}
       isTrialActive={isTrialActive}
       activeTo={activeTo}
@@ -617,6 +630,8 @@ function CommunityAnalyticsPage({
       onSearch={search}
       onExample={openExample}
       onPick={(group) => loadAnalytics(group)}
+      onAccountChange={onAccountChange}
+      onTrackError={setMessage}
     /> : <>
       <header className="span-2 analytics-hero">
         {selectedGroup.photo_100 ?? selectedGroup.photo_50 ? <img className="analytics-hero-avatar" src={selectedGroup.photo_100 ?? selectedGroup.photo_50} alt="" /> : <span className="analytics-hero-avatar community-avatar-placeholder" />}
@@ -626,8 +641,9 @@ function CommunityAnalyticsPage({
           {analytics && <p>{analytics.group.membersCount !== null && `${formatNumber(analytics.group.membersCount)} ${plural(analytics.group.membersCount, 'подписчик', 'подписчика', 'подписчиков')}`}{analytics.group.membersCount !== null && analyticsSection !== 'competitors' && ' · '}{analyticsSection !== 'competitors' && analyticsCommunityPeriodLabel}</p>}
         </div>
         <div className="analytics-actions"><Button className="analytics-action-button" client="desktop" leftAddons={<ArrowLeftRight size={16} />} size={40} type="button" view="secondary" onClick={() => setIsCommunityPickerOpen((value) => !value)}>Сменить</Button>{analyticsSection !== 'competitors' && !isPlatformLocked && <Button className="analytics-action-button" client="desktop" disabled={isLoadingAnalytics} leftAddons={<RefreshCw size={16} />} size={40} type="button" view="secondary" onClick={() => isPreview ? unlockPreview('refresh') : loadAnalytics(selectedGroup, period, true)}>Обновить</Button>}{analytics && !isPreview && !isPlatformLocked && !isLoadingAnalytics && selectedGroup.platform !== 'telegram' && <Button className="analytics-action-button pdf-download-button" client="desktop" href={appHref(buildReportPath({ platform: selectedGroup.platform, id: String(analytics.group.id), period, dateFrom: customDateFrom, dateTo: customDateTo }))} leftAddons={<FileDown size={16} />} onClick={() => trackPdfReportOpen(selectedGroup.platform === 'youtube' ? 'youtube' : 'vk')} rel="noreferrer" size={40} target="_blank" view="primary">Скачать PDF</Button>}<Button className="analytics-action-button" client="desktop" href={analytics?.group.url ?? selectedGroup.url ?? `https://vk.com/${analytics?.group.screenName ?? selectedGroup.screen_name ?? `club${selectedGroup.id}`}`} leftAddons={<ExternalLink size={16} />} rel="noreferrer" size={40} target="_blank" view="secondary">Открыть {selectedGroup.platform === 'youtube' ? 'YouTube' : 'VK'}</Button>{isAdmin && selectedGroup.platform !== 'youtube' && <Button className="analytics-action-button" client="desktop" leftAddons={<ClipboardCheck size={16} />} size={40} type="button" view="secondary" onClick={() => navigate(`/ad-check?platform=vk&q=${encodeURIComponent(String(analytics?.group.id ?? selectedGroup.id))}`)}>Проверить перед рекламой</Button>}</div>
+        {selectedTrackingSource && <SourceTrackingControl groups={groups} onAccountChange={onAccountChange} source={selectedTrackingSource} />}
       </header>
-      {isCommunityPickerOpen && <div className="panel span-2 community-picker">{recentGroups.length > 0 && <div className="community-picker-section"><div className="community-picker-title"><Clock3 size={17} /><strong>Недавно анализировали</strong></div><div className="community-options">{recentGroups.map((group) => renderCommunityOption(group, 'недавний анализ'))}</div></div>}{bonusGroups.length > 0 && <div className="community-picker-section"><div className="community-picker-title"><Users size={17} /><strong>Бонусные источники</strong></div><div className="community-options">{bonusGroups.map((group) => renderCommunityOption(group, 'доступно без тарифа'))}</div></div>}{trackedGroups.length > 0 && <div className="community-picker-section"><div className="community-picker-title"><Users size={17} /><strong>Отслеживаемые источники</strong></div><div className="community-options">{trackedGroups.map((group) => renderCommunityOption(group))}</div></div>}<SegmentedControl className="social-platform-switcher" onChange={(id) => { setSearchPlatform(id as AnalyticsPlatform); setSearchResults([]); setMessage(null); }} selectedId={searchPlatform} size={40}><Segment id="vk" title={<PlatformSegmentTitle platform="vk" />} /><Segment id="youtube" title={<PlatformSegmentTitle platform="youtube" />} /><Segment id="telegram" title={<PlatformSegmentTitle platform="telegram" />} /></SegmentedControl><form className="search-form" onSubmit={search}><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={searchPlatform === 'youtube' ? 'URL, @handle, channel ID или название' : searchPlatform === 'telegram' ? '@username или ссылка t.me' : 'Название, screen name или ссылка VK'} /><button type="submit" disabled={isSearching}><Search size={18} />{isSearching ? 'Ищем' : 'Найти'}</button></form>{searchResults.length > 0 && <div className="search-results">{searchResults.map((group) => <button className="analytics-result" key={`${group.platform}:${group.id}`} type="button" onClick={() => loadAnalytics(group)}>{group.photo_100 ?? group.photo_50 ? <img src={group.photo_100 ?? group.photo_50} alt="" /> : <span className="community-avatar-placeholder" />}<span><strong>{group.name}</strong><small>{group.screen_name ?? group.id}{group.members_count === null ? ' · Подписчики: Недоступно' : group.members_count ? ` · ${formatNumber(group.members_count)} подписчиков` : ''}</small></span></button>)}</div>}</div>}
+      {isCommunityPickerOpen && <div className="panel span-2 community-picker">{recentGroups.length > 0 && <div className="community-picker-section"><div className="community-picker-title"><Clock3 size={17} /><strong>Недавно анализировали</strong></div><div className="community-options">{recentGroups.map((group) => renderCommunityOption(group, 'недавний анализ'))}</div></div>}{bonusGroups.length > 0 && <div className="community-picker-section"><div className="community-picker-title"><Users size={17} /><strong>Бонусные источники</strong></div><div className="community-options">{bonusGroups.map((group) => renderCommunityOption(group, 'доступно без тарифа'))}</div></div>}{trackedGroups.length > 0 && <div className="community-picker-section"><div className="community-picker-title"><Users size={17} /><strong>Отслеживаемые источники</strong></div><div className="community-options">{trackedGroups.map((group) => renderCommunityOption(group))}</div></div>}<SegmentedControl className="social-platform-switcher" onChange={(id) => { setSearchPlatform(id as AnalyticsPlatform); setSearchResults([]); setMessage(null); }} selectedId={searchPlatform} size={40}><Segment id="vk" title={<PlatformSegmentTitle platform="vk" />} /><Segment id="youtube" title={<PlatformSegmentTitle platform="youtube" />} /><Segment id="telegram" title={<PlatformSegmentTitle platform="telegram" />} /></SegmentedControl><form className="search-form" onSubmit={search}><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={searchPlatform === 'youtube' ? 'URL, @handle, channel ID или название' : searchPlatform === 'telegram' ? '@username или ссылка t.me' : 'Название, screen name или ссылка VK'} /><button type="submit" disabled={isSearching}><Search size={18} />{isSearching ? 'Ищем' : 'Найти'}</button></form>{searchResults.length > 0 && <div className="search-results">{searchResults.map((group) => <div className="analytics-result-row" key={`${group.platform}:${group.id}`}><button className="analytics-result" type="button" onClick={() => loadAnalytics(group)}>{group.photo_100 ?? group.photo_50 ? <img src={group.photo_100 ?? group.photo_50} alt="" /> : <span className="community-avatar-placeholder" />}<span><strong>{group.name}</strong><small>{group.screen_name ?? group.id}{group.members_count === null ? ' · Подписчики: Недоступно' : group.members_count ? ` · ${formatNumber(group.members_count)} подписчиков` : ''}</small></span></button><QuickSourceTrackingButton groups={groups} onAccountChange={onAccountChange} onError={setMessage} source={{ platform: group.platform, externalId: String(group.id), name: group.name, handle: group.screen_name, url: group.url, photo: group.photo_100 ?? group.photo_50, membersCount: group.members_count }} /></div>)}</div>}</div>}
       {message && <div className="span-2 form-message">{message}</div>}
       {isPlatformLocked && <PlatformAccessLock platform="youtube" activeTo={activeTo} reportPass={reportPass} isActivatingPass={isActivatingPass} onActivatePass={activateReportPass} />}
       {analytics?.reportPass && !isLoadingAnalytics && <ReportPassNotice expiresAt={analytics.reportPass.expiresAt} />}

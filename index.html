@@ -6,6 +6,9 @@
     <title>Socstat</title>
     <!-- Yandex.Metrika counter -->
     <script>
+      // Страница приглашения содержит одноразовый токен в адресе: счётчики
+      // подключаем только после перехода в остальную часть приложения.
+      if (!/^\/app\/invite(?:\/|$)/.test(window.location.pathname)) {
       (function (m, e, t, r, i, k, a) {
         m[i] = m[i] || function () { (m[i].a = m[i].a || []).push(arguments); };
         m[i].l = 1 * new Date();
@@ -27,10 +30,12 @@
         trackHash: true,
         defer: true
       });
+      }
     </script>
     <!-- /Yandex.Metrika counter -->
     <!-- Top.Mail.Ru counter -->
     <script type="text/javascript">
+      if (!/^\/app\/invite(?:\/|$)/.test(window.location.pathname)) {
       var _tmr = window._tmr || (window._tmr = []);
       _tmr.push({ id: "3798785", type: "pageView", start: (new Date()).getTime() });
       (function (d, w, id) {
@@ -40,6 +45,7 @@
         var f = function () { var s = d.getElementsByTagName("script")[0]; s.parentNode.insertBefore(ts, s); };
         if (w.opera == "[object Opera]") { d.addEventListener("DOMContentLoaded", f, false); } else { f(); }
       })(document, window, "tmr-code");
+      }
     </script>
     <!-- /Top.Mail.Ru counter -->
     <script src="/acquisition.js"></script>

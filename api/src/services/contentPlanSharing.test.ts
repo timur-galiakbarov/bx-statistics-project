@@ -6,6 +6,7 @@ import type { AddressInfo } from 'node:net';
 import express, { type ErrorRequestHandler } from 'express';
 import { Types } from 'mongoose';
 import { ContentPlanMemberModel } from '../models/ContentPlanMember.js';
+import { ContentPlanInvitationModel } from '../models/ContentPlanInvitation.js';
 import { ContentPlanChannelModel } from '../models/ContentPlanChannel.js';
 import { ContentPlanPostModel } from '../models/ContentPlanPost.js';
 import { ActivityEventModel } from '../models/ActivityEvent.js';
@@ -94,6 +95,7 @@ test('только администратор управляет участни�
   const lookup = t.mock.method(UserModel, 'findOne', (query: any) => ({ select: () => ({ lean: async () => ({ _id: query._id, firstName: 'Человек', lastName: 'Socstat' }) }) }));
   t.mock.method(ContentPlanMemberModel, 'updateOne', async (...args: any[]) => { writes.push(args); return {}; });
   t.mock.method(ContentPlanMemberModel, 'deleteOne', async (query: any) => { writes.push(query); return {}; });
+  t.mock.method(ContentPlanInvitationModel, 'updateMany', async () => ({}));
   const app = express(); app.use(express.json());
   app.use((req, _res, next) => { req.user = actor; next(); });
   app.use('/access', contentPlanSharingRouter);

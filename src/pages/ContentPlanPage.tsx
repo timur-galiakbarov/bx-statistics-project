@@ -1,4 +1,5 @@
 import { ContentPlanCabinetSwitcher } from '../components/ContentPlanCabinetSwitcher';
+import { ContentPlanInviteDialog } from '../components/ContentPlanInviteDialog';
 import { ContentPlanOwnerContext, useContentPlanApi } from '../api/contentPlanScope';
 import type { ContentPlanAccess } from '../components/ContentPlanSharing';
 import { trackContentPlanEvent } from '../utils/visit';
@@ -32,7 +33,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { ApiError, apiGet } from '../api/client';
 import { renderContentPlanMarkdown } from '../utils/contentPlanMarkdown';
@@ -531,6 +532,9 @@ export function ContentPlanPage({ adminOnly = false, userId, isAdmin = false, he
   adminOnly?: boolean; userId: string; isAdmin?: boolean; headerSlot: HTMLElement | null;
 }) {
   const [access, setAccess] = useState<ContentPlanAccess>();
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedCabinet = searchParams.get('cabinet');
   const preferenceKey = 'socstat:content-plan:cabinet:' + userId;
   const [ownerId, setOwnerId] = useState(() => {
     try { return localStorage.getItem(preferenceKey) ?? ''; } catch { return ''; }
@@ -548,7 +552,15 @@ export function ContentPlanPage({ adminOnly = false, userId, isAdmin = false, he
         const data = await apiGet<ContentPlanAccess>('/api/account/content-plan-access');
         if (!active || current !== request) return;
         setAccess(data); setError('');
-        setOwnerId(previous => data.cabinets.some(cabinet => cabinet.id === previous) ? previous : data.cabinets[0]?.id ?? '');
+        setOwnerId(previous => {
+          if (requestedCabinet && data.cabinets.some(cabinet => cabinet.id === requestedCabinet)) return requestedCabinet;
+          return data.cabinets.some(cabinet => cabinet.id === previous) ? previous : data.cabinets[0]?.id ?? '';
+        });
+        if (requestedCabinet) {
+          const next = new URLSearchParams(searchParams);
+          next.delete('cabinet');
+          setSearchParams(next, { replace: true });
+        }
       } catch (reason) {
         if (active && current === request) setError(reason instanceof Error ? reason.message : 'Не удалось загрузить кабинеты.');
       } finally {
@@ -568,13 +580,15 @@ export function ContentPlanPage({ adminOnly = false, userId, isAdmin = false, he
 
   return <>
     {headerSlot && createPortal(<ContentPlanCabinetSwitcher cabinets={access?.cabinets ?? []} ownerId={selected?.id ?? ''}
-      isAdmin={isAdmin} loading={loading} error={error} onSelect={setOwnerId} onRetry={() => setRetry(current => current + 1)} />, headerSlot)}
+      isAdmin={isAdmin} loading={loading} error={error} onSelect={setOwnerId} onRetry={() => setRetry(current => current + 1)}
+      onInvite={() => setInviteOpen(true)} />, headerSlot)}
     {!selected && <div className="content-page cp-page"><div className="content-message" role={error ? 'alert' : 'status'}>
       {error || (loading ? 'Загружаем контент-план…' : 'Доступных кабинетов нет.')}
     </div></div>}
     {selected && <ContentPlanOwnerContext.Provider value={selected.id}>
       <ContentPlanWorkspace key={userId + ':' + selected.id} userId={selected.id === userId ? userId : userId + ':' + selected.id} adminOnly={adminOnly} />
     </ContentPlanOwnerContext.Provider>}
+    {inviteOpen && <ContentPlanInviteDialog onClose={() => setInviteOpen(false)} />}
   </>;
 }
 

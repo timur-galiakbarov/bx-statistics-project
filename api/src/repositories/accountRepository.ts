@@ -9,6 +9,7 @@ import { VkTokenModel } from '../models/VkToken.js';
 import type { SavedGroup } from '../store/types.js';
 import { DomainError } from '../errors/domainError.js';
 import { getPaidUserIds } from '../services/paidUsers.js';
+import { redactInvitationTokens } from '../services/invitationPrivacy.js';
 import { env } from '../config/env.js';
 import type { ReportPassRecord } from '../services/reportPass.js';
 
@@ -222,7 +223,10 @@ export function parseAcquisitionCookie(raw: unknown): Acquisition | undefined {
   for (const [cookieKey, field] of Object.entries(acquisitionCookieFields)) {
     const value = (payload as Record<string, unknown>)[cookieKey];
     if (typeof value === 'string' && value.trim()) {
-      (acquisition as Record<string, string>)[field] = value.trim().slice(0, 200);
+      const normalized = field === 'landingPath' || field === 'referrer'
+        ? redactInvitationTokens(value.trim())
+        : value.trim();
+      (acquisition as Record<string, string>)[field] = normalized.slice(0, 200);
     }
   }
 

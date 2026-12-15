@@ -2,6 +2,7 @@ import type { Request } from 'express';
 import { ActivityEventModel, type ActivityEventType } from '../models/ActivityEvent.js';
 import { UserModel } from '../models/User.js';
 import { VisitModel } from '../models/Visit.js';
+import { redactInvitationTokens } from './invitationPrivacy.js';
 
 const VISIT_ID_PATTERN = /^[a-z0-9-]{8,64}$/i;
 
@@ -15,7 +16,7 @@ function normalizePath(value: unknown) {
   }
 
   // Только pathname: query-параметры содержат id сообществ и не нужны для статистики страниц.
-  return value.split(/[?#]/)[0].slice(0, 120) || '/';
+  return redactInvitationTokens(value.split(/[?#]/)[0]).slice(0, 120) || '/';
 }
 
 /**

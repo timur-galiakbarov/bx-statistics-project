@@ -16,7 +16,7 @@ import {
   Users
 } from 'lucide-react';
 import { IconButton } from '@alfalab/core-components-icon-button';
-import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, Navigate, Route, Routes, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiGet, apiPost } from './api/client';
 import type { SavedGroup, User } from './api/types';
@@ -38,9 +38,11 @@ import { NotFoundPage } from './pages/NotFoundPage';
 import { PostsPage } from './pages/PostsPage';
 import { ContentPage } from './pages/ContentPage';
 import { ContentPlanPage } from './pages/ContentPlanPage';
+import { ContentPlanInvitePage } from './pages/ContentPlanInvitePage';
 import { VkImplicitCallbackPage } from './pages/VkImplicitCallbackPage';
 import { getAfterLoginPath, takeAfterLogin } from './utils/afterLogin';
 import { formatAccessEnd } from './utils/date';
+import { safeAnalyticsPath } from './utils/analyticsPath';
 import { startVisitHeartbeat, trackPageView } from './utils/visit';
 
 type NavItem = { to: string; label: string; icon: typeof Home; description?: string; adminOnly?: boolean; feature?: 'placements' | 'contentPlan' };
@@ -73,6 +75,10 @@ function TelegramAnalyticsRedirect() {
 export function App() {
   const location = useLocation();
   const navigate = useNavigate();
+  const inviteMatch = useMatch('/invite/:token');
+  const inviteToken = inviteMatch?.params.token
+    ?? (location.pathname.replace(/\/+$/, '') === '/invite' ? 'invalid' : undefined);
+  const isInvitePage = Boolean(inviteToken);
   const [user, setUser] = useState<User | null>(null);
   const isSendingGoalsRef = useRef(false);
   const [groups, setGroups] = useState<SavedGroup[]>([]);
@@ -83,31 +89,43 @@ export function App() {
   const [expiredAccessEnd, setExpiredAccessEnd] = useState<string>();
   const menuRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
-  const topMailLastUrlRef = useRef(`${location.pathname}${location.search}`);
+  const accountQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const analyticsUrl = useMemo(() => safeAnalyticsPath(location.pathname, location.search), [location.pathname, location.search]);
+  const topMailLastUrlRef = useRef(analyticsUrl);
 
-  const loadAccount = useCallback(
-    () =>
-      Promise.all([
-        apiGet<{ user: User }>('/api/account/me'),
-        apiGet<SavedGroup[]>('/api/account/groups')
-      ])
-        .then(([profile, nextGroups]) => {
-          setUser(profile.user);
-          setGroups(nextGroups);
-          setIsUnauthorized(false);
-        })
-        .catch(() => {
-          setUser(null);
-          setGroups([]);
-          setIsUnauthorized(true);
-        })
-        .finally(() => setIsLoading(false)),
-    []
-  );
+  // Запросы обновления аккаунта идут по очереди: старый ответ не перетрёт свежий
+  // и не вернёт приглашённого на дашборд из-за устаревшего contentPlanEnabled.
+  const refreshAccount = useCallback(() => {
+    const task = accountQueue.current.catch(() => undefined).then(async () => {
+      try {
+        const [profile, nextGroups] = await Promise.all([
+          apiGet<{ user: User }>('/api/account/me'),
+          apiGet<SavedGroup[]>('/api/account/groups')
+        ]);
+        setUser(profile.user);
+        setGroups(nextGroups);
+        setIsUnauthorized(false);
+        return profile.user;
+      } catch {
+        setUser(null);
+        setGroups([]);
+        setIsUnauthorized(true);
+        return null;
+      } finally {
+        setIsLoading(false);
+      }
+    });
+    accountQueue.current = task;
+    return task;
+  }, []);
+
+  const loadAccount = useCallback(async () => {
+    await refreshAccount();
+  }, [refreshAccount]);
 
   useEffect(() => {
-    loadAccount();
-  }, [loadAccount]);
+    void refreshAccount();
+  }, [refreshAccount]);
 
   useEffect(() => {
     const exact = user?.activeToExact;
@@ -122,36 +140,39 @@ export function App() {
   }, [loadAccount, user?.activeToExact]);
 
   useEffect(() => {
+    if (isInvitePage) return;
     if (import.meta.env.PROD) {
-      window.ym?.(38791285, 'hit', `${location.pathname}${location.search}`);
+      window.ym?.(38791285, 'hit', analyticsUrl);
     }
 
-    const currentUrl = `${location.pathname}${location.search}`;
-    if (topMailLastUrlRef.current !== currentUrl) {
-      topMailLastUrlRef.current = currentUrl;
-      window._tmr?.push({ id: '3798785', type: 'pageView', url: currentUrl });
+    if (topMailLastUrlRef.current !== analyticsUrl) {
+      topMailLastUrlRef.current = analyticsUrl;
+      window._tmr?.push({ id: '3798785', type: 'pageView', url: analyticsUrl });
     }
-  }, [location.pathname, location.search]);
+  }, [analyticsUrl, isInvitePage]);
 
   useEffect(() => {
-    if (user) {
+    if (user && !isInvitePage) {
       trackPageView(location.pathname);
     }
-  }, [location.pathname, user?.id]);
+  }, [location.pathname, user?.id, isInvitePage]);
 
   useEffect(() => (user ? startVisitHeartbeat() : undefined), [user?.id]);
 
-  // После входа через VK сервер всегда возвращает на /dashboard; если вход начинали с лендинга, ведём туда, куда звали.
+  // Если вход начинали с лендинга или dev-входа, сервер может вернуть на /dashboard — ведём туда, куда звали.
   useEffect(() => {
     if (!user) {
       return;
     }
 
     const next = takeAfterLogin();
+    // На странице приглашения возврат уже обработан сервером. Старый адрес
+    // из localStorage только забираем, чтобы он не увёл с приглашения.
+    if (isInvitePage) return;
     if (next && (next !== '/placements' || user.placementsEnabled)) {
       navigate(next, { replace: true });
     }
-  }, [user?.id]);
+  }, [user?.id, isInvitePage]);
 
   useEffect(() => {
     if (!user) {
@@ -184,7 +205,7 @@ export function App() {
   }, [user]);
 
   useEffect(() => {
-    if (!user) {
+    if (!user || isInvitePage) {
       return;
     }
 
@@ -196,7 +217,7 @@ export function App() {
       events.removeEventListener('account-updated', refreshAccount);
       events.close();
     };
-  }, [loadAccount, user?.id]);
+  }, [loadAccount, user?.id, isInvitePage]);
 
   useEffect(() => {
     setIsMobileMenuOpen(false);
@@ -247,6 +268,15 @@ export function App() {
     setIsUnauthorized(true);
   };
 
+  const openInvitedCabinet = useCallback(async (ownerId: string) => {
+    // Сначала получаем свежий профиль: иначе старый contentPlanEnabled успеет
+    // перенаправить приглашённого на дашборд до открытия нужного кабинета.
+    const fresh = await refreshAccount();
+    if (!fresh) throw new Error('Не удалось обновить данные аккаунта. Попробуйте ещё раз.');
+    if (!fresh.contentPlanEnabled) throw new Error('Контент-план сейчас недоступен. Попробуйте открыть его позже.');
+    navigate(`/content-plan?cabinet=${encodeURIComponent(ownerId)}`, { replace: true });
+  }, [navigate, refreshAccount]);
+
   const closeMobileMenu = () => setIsMobileMenuOpen(false);
 
   const legacyPaymentPath = getLegacyPaymentPath(location.search, location.hash);
@@ -269,6 +299,10 @@ export function App() {
   // Одна плашка за раз и одна просьба за визит: пока не подключён отчёт во VK, предлагаем его,
   // а запрос push после показанной в этом визите плашки отчёта ждёт следующего визита.
   const showVkReportPrompt = Boolean(user?.vkReports?.enabled && !user.vkReports.vkConnected && groups.length > 0 && !isVkReportPromptDismissed());
+
+  if (inviteToken) {
+    return <ContentPlanInvitePage key={inviteToken} token={inviteToken} onOpenCabinet={openInvitedCabinet} onLogout={logout} />;
+  }
 
   if (location.pathname === '/auth/vk/implicit-callback') {
     return <VkImplicitCallbackPage />;

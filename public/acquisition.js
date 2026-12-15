@@ -6,7 +6,9 @@
   var params = new URLSearchParams(window.location.search);
   // yclid Директ добавляет сам, даже когда в объявлении нет UTM-меток.
   var keys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'rb_clickid', 'yclid'];
-  var data = { path: window.location.pathname, ts: Date.now() };
+  var safePath = window.location.pathname
+    .replace(/^\/app\/invite\/[^/]+$/, '/app/invite');
+  var data = { path: safePath, ts: Date.now() };
   var hasMarks = false;
   keys.forEach(function (key) {
     var value = params.get(key);

@@ -1,16 +1,17 @@
+import { safeReturnPath } from '../../api/src/services/authReturn';
+
 const STORAGE_KEY = 'socstat-after-login';
 // Вход через VK занимает минуты; брошенный вход не должен через день увести человека не туда.
 const MAX_AGE_MS = 30 * 60_000;
-// Только свои страницы: адрес приходит из ссылки и не должен уводить на чужой сайт.
-const ALLOWED_PATHS = ['/placements'];
 
 type StoredTarget = { path: string; savedAt: number };
 
 export function getAfterLoginPath(next: string | null) {
-  return next && ALLOWED_PATHS.includes(next) ? next : null;
+  // Только свои страницы: адрес приходит из ссылки и не должен уводить на чужой сайт.
+  return safeReturnPath(next);
 }
 
-/** Remembers where to go after VK login: the server always redirects to /dashboard. */
+/** Запоминает, куда вернуться, если сервер не вернул разрешённый адрес напрямую. */
 export function rememberAfterLogin(next: string | null) {
   const path = getAfterLoginPath(next);
   if (!path) {

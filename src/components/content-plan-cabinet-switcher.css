@@ -16,7 +16,8 @@
 .cabinet-switcher-option .cabinet-switcher-copy strong { overflow-wrap: anywhere; white-space: normal; }
 .cabinet-switcher-option > svg { flex-shrink: 0; }
 .cabinet-switcher-mark { align-items: center; background: #e9edeb; border-radius: 6px; color: #4a5851; display: flex; flex: 0 0 32px; font-size: 14px; font-weight: 500; height: 32px; justify-content: center; }
-.cabinet-switcher-settings { align-items: center; border-top: 1px solid #dfe5e1; color: #3c4858; display: flex; font-size: 13px; gap: 10px; margin-top: 6px; min-height: 44px; padding: 12px 10px 8px; text-decoration: none; }
+.cabinet-switcher-actions { border-top: 1px solid #dfe5e1; display: grid; gap: 2px; margin-top: 6px; padding-top: 4px; }
+.cabinet-switcher-settings { align-items: center; background: transparent; border: 0; border-radius: 6px; color: #3c4858; cursor: pointer; display: flex; font: inherit; font-size: 13px; gap: 10px; min-height: 42px; padding: 10px; text-align: left; text-decoration: none; width: 100%; }
 .cabinet-switcher :is(button, a):hover:enabled, .cabinet-switcher-settings:hover { background: #f1f3f1; }
 .cabinet-switcher :is(button, a):focus-visible { box-shadow: none; outline: 2px solid #59635e; outline-offset: -3px; }
 .cabinet-switcher-trigger:hover:enabled, .cabinet-switcher-trigger:focus-visible { border-color: #dfe5e1; }

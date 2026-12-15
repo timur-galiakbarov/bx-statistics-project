@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Settings2, PanelsTopLeft } from 'lucide-react';
+import { Check, ChevronDown, Settings2, PanelsTopLeft, UserPlus } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { Cabinet } from './ContentPlanSharing';
@@ -7,7 +7,7 @@ import './content-plan-cabinet-switcher.css';
 const cabinetName = (cabinet: Cabinet) => cabinet.name.replace(/^Кабинет:\s*/, '') || 'Кабинет';
 const roleName = (cabinet: Cabinet) => cabinet.role === 'owner' ? 'Владелец' : 'Редактор';
 
-export function ContentPlanCabinetSwitcher({ cabinets, ownerId, isAdmin, loading, error, onSelect, onRetry }: {
+export function ContentPlanCabinetSwitcher({ cabinets, ownerId, isAdmin, loading, error, onSelect, onRetry, onInvite }: {
   cabinets: Cabinet[];
   ownerId: string;
   isAdmin: boolean;
@@ -15,6 +15,7 @@ export function ContentPlanCabinetSwitcher({ cabinets, ownerId, isAdmin, loading
   error: string;
   onSelect: (id: string) => void;
   onRetry: () => void;
+  onInvite?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -91,8 +92,14 @@ export function ContentPlanCabinetSwitcher({ cabinets, ownerId, isAdmin, loading
         <button type="button" role="menuitem" tabIndex={-1} disabled={loading} onClick={onRetry}>Повторить загрузку</button>
       </div>}
       {!loading && !error && !cabinets.length && <p className="cabinet-switcher-empty">Доступных кабинетов нет.</p>}
-      {isAdmin && selected?.role === 'owner' && <Link className="cabinet-switcher-settings" to="/account" role="menuitem" tabIndex={-1}
-        onClick={() => setOpen(false)}><Settings2 size={16} aria-hidden="true" />Управление доступом</Link>}
+      {isAdmin && selected?.role === 'owner' && <div className="cabinet-switcher-actions">
+        {onInvite && <button className="cabinet-switcher-settings" type="button" role="menuitem" tabIndex={-1}
+          onClick={() => { setOpen(false); trigger.current?.focus(); onInvite(); }}>
+          <UserPlus size={16} aria-hidden="true" />Пригласить человека
+        </button>}
+        <Link className="cabinet-switcher-settings" to="/account" role="menuitem" tabIndex={-1}
+          onClick={() => setOpen(false)}><Settings2 size={16} aria-hidden="true" />Управление доступом</Link>
+      </div>}
     </div>}
   </div>;
 }

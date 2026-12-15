@@ -72,7 +72,11 @@ export default defineConfig({
         // Общие модули импортируются фронтендом: их должен преобразовать Vite.
         bypass(req) {
           const path = req.url?.split('?')[0];
-          if (path === '/api/src/services/telegramRichText.ts' || path === '/api/src/models/contentPlanActivity.ts') return req.url;
+          if (
+            path === '/api/src/services/telegramRichText.ts'
+            || path === '/api/src/models/contentPlanActivity.ts'
+            || path === '/api/src/services/authReturn.ts'
+          ) return req.url;
         }
       },
       '/controllers': 'http://localhost:4000'

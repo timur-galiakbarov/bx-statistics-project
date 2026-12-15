@@ -10,6 +10,7 @@ COPY index.html tsconfig.json tsconfig.node.json vite.config.ts ./
 COPY src ./src
 COPY api/src/services/telegramRichText.ts ./api/src/services/telegramRichText.ts
 COPY api/src/models/contentPlanActivity.ts ./api/src/models/contentPlanActivity.ts
+COPY api/src/services/authReturn.ts ./api/src/services/authReturn.ts
 COPY public ./public
 COPY legacy/local/templates/site ./legacy-site
 RUN npm run build:frontend

@@ -1,7 +1,8 @@
 import { refreshVkManagement } from '../services/vkManagementService.js';
 import { randomBytes } from 'node:crypto';
-import { Router } from 'express';
+import { Router, type Request, type Response } from 'express';
 import { env } from '../config/env.js';
+import { appReturnUrl, safeReturnPath } from '../services/authReturn.js';
 import {
   acquisitionCookieName,
   createSession,
@@ -74,13 +75,19 @@ const sessionCookieOptions = {
 
 const acquisitionCookie = acquisitionCookieName;
 const vkPublishingCookie = 'socstat_vk_publishing';
+const oauthReturnCookie = 'socstat_oauth_return';
 
 export const authRouter = Router();
 
-function redirectToLoginWithError(res: Parameters<Parameters<typeof authRouter.get>[1]>[1], error: string, details?: string) {
-  const redirectUrl = new URL(env.authSuccessRedirectUrl);
-  redirectUrl.pathname = '/app/login';
-  redirectUrl.search = '';
+function redirectToLoginWithError(res: Response, error: string, details?: string, returnPath?: string | null) {
+  const safePath = safeReturnPath(returnPath);
+  const inviteUrl = safePath?.startsWith('/invite/') ? appReturnUrl(safePath, env.authSuccessRedirectUrl) : null;
+  const redirectUrl = new URL(inviteUrl ?? env.authSuccessRedirectUrl);
+  if (!inviteUrl) {
+    redirectUrl.pathname = '/app/login';
+    redirectUrl.search = '';
+    if (safePath) redirectUrl.searchParams.set('next', safePath);
+  }
   redirectUrl.searchParams.set('authError', error);
 
   if (details) {
@@ -89,7 +96,53 @@ function redirectToLoginWithError(res: Parameters<Parameters<typeof authRouter.g
 
   res.clearCookie(env.oauthStateCookie, { path: '/' });
   res.clearCookie(vkPublishingCookie, { path: '/' });
+  res.clearCookie(oauthReturnCookie, { path: '/' });
   res.redirect(redirectUrl.toString());
+}
+
+function readOAuthReturnPath(req: Request, state: string) {
+  const raw = req.cookies?.[oauthReturnCookie];
+  if (typeof raw !== 'string') return null;
+  try {
+    const stored = JSON.parse(raw) as { state?: unknown; path?: unknown };
+    return stored.state === state ? safeReturnPath(stored.path) : null;
+  } catch {
+    return null;
+  }
+}
+
+function startVkAuth(req: Request, res: Response, implicit = false) {
+  if (implicit && env.nodeEnv === 'production') {
+    res.status(404).json({ success: false, error: 'NOT_FOUND' });
+    return;
+  }
+
+  const state = randomBytes(24).toString('hex');
+  const next = safeReturnPath(req.method === 'POST' ? req.body?.next : req.query.next);
+  const cookieOptions = { ...sessionCookieOptions, maxAge: 10 * 60 * 1000 };
+
+  res.clearCookie(vkPublishingCookie, { path: '/' });
+  res.cookie(env.oauthStateCookie, state, cookieOptions);
+  if (next) {
+    // Возврат хранится отдельной cookie, привязанной к OAuth state. Подменить
+    // адрес возврата в state нельзя, а внешние адреса отбрасывает safeReturnPath.
+    res.cookie(oauthReturnCookie, JSON.stringify({ state, path: next }), cookieOptions);
+  } else {
+    res.clearCookie(oauthReturnCookie, { path: '/' });
+  }
+
+  const authorizeUrl = buildVkAuthorizeUrl({
+    responseType: implicit ? 'token' : 'code',
+    redirectUrl: implicit ? env.vkImplicitRedirectUrl : env.vkPublicRedirectUrl,
+    state
+  });
+
+  if (req.method === 'POST') {
+    res.set('Cache-Control', 'no-store');
+    res.json({ success: true, data: { authorizeUrl } });
+    return;
+  }
+  res.redirect(authorizeUrl);
 }
 
 class VkUserFetchError extends Error {
@@ -208,30 +261,19 @@ async function createVkSession(options: {
 }
 
 authRouter.get('/vk/start', (_req, res) => {
-  const state = randomBytes(24).toString('hex');
-
-  res.clearCookie(vkPublishingCookie, { path: '/' });
-  res.cookie(env.oauthStateCookie, state, {
-    ...sessionCookieOptions,
-    maxAge: 10 * 60 * 1000
-  });
-  res.redirect(buildVkAuthorizeUrl({ responseType: 'code', redirectUrl: env.vkPublicRedirectUrl, state }));
+  startVkAuth(_req, res);
 });
 
-authRouter.get('/vk/implicit-start', (_req, res) => {
-  if (env.nodeEnv === 'production') {
-    res.status(404).json({ success: false, error: 'NOT_FOUND' });
-    return;
-  }
+authRouter.post('/vk/start', (req, res) => {
+  startVkAuth(req, res);
+});
 
-  const state = randomBytes(24).toString('hex');
+authRouter.get('/vk/implicit-start', (req, res) => {
+  startVkAuth(req, res, true);
+});
 
-  res.clearCookie(vkPublishingCookie, { path: '/' });
-  res.cookie(env.oauthStateCookie, state, {
-    ...sessionCookieOptions,
-    maxAge: 10 * 60 * 1000
-  });
-  res.redirect(buildVkAuthorizeUrl({ responseType: 'token', redirectUrl: env.vkImplicitRedirectUrl, state }));
+authRouter.post('/vk/implicit-start', (req, res) => {
+  startVkAuth(req, res, true);
 });
 
 authRouter.get('/vk/publishing-start', (_req, res) => {
@@ -239,6 +281,7 @@ authRouter.get('/vk/publishing-start', (_req, res) => {
   const options = { ...sessionCookieOptions, maxAge: 10 * 60 * 1000 };
   res.cookie(env.oauthStateCookie, state, options);
   res.cookie(vkPublishingCookie, '1', options);
+  res.clearCookie(oauthReturnCookie, { path: '/' });
   res.redirect(buildVkAuthorizeUrl({
     responseType: 'code',
     redirectUrl: env.vkPublicRedirectUrl,
@@ -277,6 +320,8 @@ authRouter.get('/vk/callback', async (req, res, next) => {
       return;
     }
 
+    const returnPath = readOAuthReturnPath(req, state);
+
     const tokenParams = new URLSearchParams({
       client_id: env.vkClientId,
       client_secret: env.vkClientSecret,
@@ -291,7 +336,8 @@ authRouter.get('/vk/callback', async (req, res, next) => {
       redirectToLoginWithError(
         res,
         'VK_TOKEN_EXCHANGE_FAILED',
-        tokenPayload.error_description ?? tokenPayload.error
+        tokenPayload.error_description ?? tokenPayload.error,
+        returnPath
       );
       return;
     }
@@ -308,11 +354,13 @@ authRouter.get('/vk/callback', async (req, res, next) => {
     res.clearCookie(env.oauthStateCookie, { path: '/' });
     res.clearCookie(acquisitionCookie, { path: '/' });
     res.clearCookie(vkPublishingCookie, { path: '/' });
+    res.clearCookie(oauthReturnCookie, { path: '/' });
     res.cookie(env.sessionCookie, session.token, {
       ...sessionCookieOptions,
       expires: session.expiresAt
     });
-    res.redirect(isPublishing ? afterVkPublishingRedirect() : env.authSuccessRedirectUrl);
+    const returnUrl = isPublishing ? afterVkPublishingRedirect() : appReturnUrl(returnPath ?? '', env.authSuccessRedirectUrl);
+    res.redirect(returnUrl ?? env.authSuccessRedirectUrl);
   } catch (error) {
     next(error);
   }
@@ -342,6 +390,7 @@ authRouter.post('/vk/implicit-callback', async (req, res, next) => {
       return;
     }
 
+    const returnPath = readOAuthReturnPath(req, body.state);
     const session = await createVkSession({
       accessToken: body.accessToken,
       userId: body.userId,
@@ -352,11 +401,15 @@ authRouter.post('/vk/implicit-callback', async (req, res, next) => {
 
     res.clearCookie(env.oauthStateCookie, { path: '/' });
     res.clearCookie(acquisitionCookie, { path: '/' });
+    res.clearCookie(oauthReturnCookie, { path: '/' });
     res.cookie(env.sessionCookie, session.token, {
       ...sessionCookieOptions,
       expires: session.expiresAt
     });
-    res.json({ success: true, data: { redirectUrl: env.authSuccessRedirectUrl } });
+    res.json({
+      success: true,
+      data: { redirectUrl: appReturnUrl(returnPath ?? '', env.authSuccessRedirectUrl) ?? env.authSuccessRedirectUrl }
+    });
   } catch (error) {
     if (error instanceof VkUserFetchError) {
       res.status(502).json({

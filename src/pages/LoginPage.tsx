@@ -1,7 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { apiPost } from '../api/client';
-import { rememberAfterLogin } from '../utils/afterLogin';
+import { getAfterLoginPath, rememberAfterLogin } from '../utils/afterLogin';
 
 type Props = {
   onDevLogin: () => Promise<void>;
@@ -20,11 +20,26 @@ export function LoginPage({ onDevLogin }: Props) {
   const authError = searchParams.get('authError');
   const details = searchParams.get('details');
   const next = searchParams.get('next');
+  const safeNext = getAfterLoginPath(next);
+  const [busy, setBusy] = useState(false);
+  const [loginError, setLoginError] = useState('');
 
-  // Лендинг ведёт на /app/login?next=…, а после VK сервер возвращает на /dashboard — запоминаем, куда шли.
+  // Лендинг ведёт на /app/login?next=…; запоминаем адрес на случай, если вход вернёт на /dashboard.
   useEffect(() => {
     rememberAfterLogin(next);
   }, [next]);
+
+  async function startVk(path = '/api/auth/vk/start') {
+    setBusy(true);
+    setLoginError('');
+    try {
+      const result = await apiPost<{ authorizeUrl: string }>(path, { next: safeNext ?? undefined });
+      window.location.assign(result.authorizeUrl);
+    } catch (error) {
+      setLoginError(error instanceof Error ? error.message : 'Не удалось начать вход через ВК.');
+      setBusy(false);
+    }
+  }
   const authErrorMessage =
     authError === 'VK_TOKEN_EXCHANGE_FAILED'
       ? 'VK не принял код авторизации. Обычно это значит, что ссылка была открыта повторно, код устарел или вход был начат в другой вкладке.'
@@ -47,11 +62,12 @@ export function LoginPage({ onDevLogin }: Props) {
             {details && <span>{details}</span>}
           </div>
         )}
+        {loginError && <div className="login-error"><strong>{loginError}</strong></div>}
         <div className="login-actions">
-          <a className="vk-login-button" href="/api/auth/vk/start">
+          <button className="vk-login-button" type="button" disabled={busy} onClick={() => void startVk()}>
             <VkIcon />
-            Войти через VK
-          </a>
+            {busy ? 'Переходим во ВКонтакте…' : 'Войти через VK'}
+          </button>
           <a className="login-promo-link" href="/">
             ← Подробнее о сервисе
           </a>
@@ -59,9 +75,10 @@ export function LoginPage({ onDevLogin }: Props) {
         {import.meta.env.DEV && (
           <div className="login-dev-tools">
             <div className="login-dev-actions">
-              <a className="secondary-button" href="/api/auth/vk/implicit-start">
+              <button className="secondary-button" type="button" disabled={busy}
+                onClick={() => void startVk('/api/auth/vk/implicit-start')}>
                 VK legacy token
-              </a>
+              </button>
               <button
                 className="secondary-button"
                 type="button"

@@ -19,6 +19,7 @@ import { placementsRouter } from './routes/placements.js';
 import { postsRouter } from './routes/posts.js';
 import { contentRouter } from './routes/content.js';
 import { contentPlanRouter } from './routes/contentPlan.js';
+import { contentPlanInvitationsRouter } from './routes/contentPlanInvitations.js';
 import { pushRouter } from './routes/push.js';
 import { vkRouter } from './routes/vk.js';
 import { youtubeRouter } from './routes/youtube.js';
@@ -26,6 +27,7 @@ import { telegramRouter } from './routes/telegram.js';
 import { snapshotsRouter } from './routes/snapshots.js';
 import { VkApiError } from './services/vkClient.js';
 import { DomainError } from './errors/domainError.js';
+import { redactInvitationTokens } from './services/invitationPrivacy.js';
 
 export function createApp() {
   const app = express();
@@ -36,6 +38,8 @@ export function createApp() {
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
   app.use(cookieParser());
+  // Токен приглашения живёт в адресе. В журнал запросов он попадать не должен.
+  morgan.token('url', (req) => redactInvitationTokens((req as express.Request).originalUrl ?? req.url));
   app.use(morgan('dev'));
   app.use(attachUser);
 
@@ -55,6 +59,7 @@ export function createApp() {
   app.use('/api/posts', postsRouter);
   app.use('/api/content', contentRouter);
   app.use('/api/content-plan', contentPlanRouter);
+  app.use('/api/content-plan-invitations', contentPlanInvitationsRouter);
   app.use('/api/push', pushRouter);
   app.use('/api/notifications', notificationsRouter);
   app.use('/api/vk', vkRouter);

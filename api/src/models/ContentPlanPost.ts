@@ -10,6 +10,9 @@ export type ContentPlanStatus = (typeof contentPlanStatuses)[number];
 const schema = new Schema(
   {
     userId: { type: Schema.Types.ObjectId, required: true, index: true },
+    revision: { type: Number, default: 0 },
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    updatedBy: { type: Schema.Types.ObjectId, ref: 'User' },
     channelId: { type: Schema.Types.ObjectId, ref: 'ContentPlanChannel', required: true, index: true },
     platform: { type: String, enum: ['vk', 'telegram'], required: true },
     mediaId: { type: String },

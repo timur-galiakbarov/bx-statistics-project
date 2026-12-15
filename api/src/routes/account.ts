@@ -1,3 +1,5 @@
+import { contentPlanSharingRouter } from './contentPlanSharing.js';
+import { listContentPlanCabinets } from '../services/contentPlanSharing.js';
 import { contentPlanUiLabels } from '../models/contentPlanActivity.js';
 import { Router, type Request } from 'express';
 import { getServerMetrics } from '../services/serverMetrics.js';
@@ -19,7 +21,7 @@ import {
 } from '../repositories/accountRepository.js';
 import { requireAdmin, requireUser } from '../middleware/auth.js';
 import { getUserReportPassState } from '../middleware/access.js';
-import { getFeatureMode, getFeatureModes, isFeatureEnabledFor, isFeatureKey, isFeatureMode, isFeatureOnFor, setFeatureMode } from '../services/featureFlags.js';
+import { getFeatureMode, getFeatureModes, isFeatureEnabledFor, isFeatureKey, isFeatureMode, setFeatureMode } from '../services/featureFlags.js';
 import { getNotificationSettings } from './notifications.js';
 import { env } from '../config/env.js';
 import { subscribeToAccountEvents } from '../services/accountEvents.js';
@@ -40,6 +42,7 @@ import { getAdminPlacementStats } from '../services/placementStatsService.js';
 import { refreshSavedSourceCounts } from '../services/savedSourceService.js';
 
 export const accountRouter = Router();
+accountRouter.use('/content-plan-access', requireUser, contentPlanSharingRouter);
 
 function savedSourceFromBody(body: any, source: 'free' | 'bonus' | 'bookmark' | 'managed') {
   const requestedPlatform = body?.platform ?? body?.group?.platform;
@@ -93,7 +96,7 @@ accountRouter.get('/me', requireUser, async (req, res, next) => {
           reportPass: getUserReportPassState(user),
           vkReports: await getNotificationSettings(user),
           placementsEnabled: await isFeatureEnabledFor('placements', user),
-          contentPlanEnabled: isFeatureOnFor(contentPlanMode, user),
+          contentPlanEnabled: (await listContentPlanCabinets(user)).length > 0,
           contentPlanMode
         }
       }

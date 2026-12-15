@@ -1,3 +1,4 @@
+import { postConflict, postRevisionFilter } from './contentPlanRevision.js';
 import { assertContentPlanPublishAccess } from './contentPlanAccess.js';
 import { trackActivity } from './activityTracking.js';
 import type { PublishProgress } from './contentPlanProgress.js';
@@ -188,13 +189,13 @@ async function publishClaimedPost(post: any, mode: 'manual' | 'auto') {
 }
 
 /** Ручная публикация: разрешена для черновика, запланированного и упавшего поста. */
-export async function publishNow(userId: string, postId: string): Promise<ContentPlanPostDto> {
+export async function publishNow(userId: string, postId: string, expectedRevision?: number): Promise<ContentPlanPostDto> {
   if (!mongoose.isValidObjectId(postId)) {
     throw new DomainError('Пост не найден.', { status: 404, code: 'CONTENT_PLAN_POST_NOT_FOUND' });
   }
   await assertContentPlanPublishAccess(userId);
   const post = await ContentPlanPostModel.findOneAndUpdate(
-    { _id: postId, userId, status: { $in: ['draft', 'scheduled', 'failed'] } },
+    { _id: postId, userId, ...(expectedRevision === undefined ? {} : postRevisionFilter(expectedRevision)), status: { $in: ['draft', 'scheduled', 'failed'] } },
     { $set: { status: 'publishing', error: '' }, $unset: { publishProgress: 1 }, $inc: { attempts: 1 } },
     { new: true }
   );
@@ -203,6 +204,7 @@ export async function publishNow(userId: string, postId: string): Promise<Conten
     if (!existing) {
       throw new DomainError('Пост не найден.', { status: 404, code: 'CONTENT_PLAN_POST_NOT_FOUND' });
     }
+    if (expectedRevision !== undefined && (existing.revision ?? 0) !== expectedRevision) throw postConflict();
     throw new DomainError('Пост уже публикуется или опубликован.', { status: 409, code: 'CONTENT_PLAN_POST_LOCKED' });
   }
   return publishClaimedPost(post, 'manual');

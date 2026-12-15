@@ -1,3 +1,5 @@
+import { ContentPlanOwnerContext, useContentPlanApi } from '../api/contentPlanScope';
+import type { ContentPlanAccess } from '../components/ContentPlanSharing';
 import { trackContentPlanEvent } from '../utils/visit';
 import { PostPhotoOrder } from '../components/contentPlan/PostPhotoOrder';
 import { uploadPostMedia } from '../utils/uploadPostMedia';
@@ -31,7 +33,7 @@ import {
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { createPortal } from 'react-dom';
-import { ApiError, apiDelete, apiGet, apiPatch, apiPost } from '../api/client';
+import { ApiError, apiGet } from '../api/client';
 import { renderContentPlanMarkdown } from '../utils/contentPlanMarkdown';
 import { GenerationRules, type RuleScope, type SaveRules } from '../components/contentPlan/GenerationRules';
 import { PostImageGenerator } from '../components/contentPlan/PostImageGenerator';
@@ -63,6 +65,7 @@ function PostTextGenerator({ platform, caption, disabled, text, channel, commonR
   onInsert: (text: string) => void;
   onSaveRules: SaveRules;
 }) {
+  const { apiGet, apiPost } = useContentPlanApi();
   const id = useId();
   const [open, setOpen] = useState(false);
   const active = useRef(false);
@@ -300,7 +303,7 @@ function PostChannelPicker({ channels, selectedId, disabled, onSelect, onConnect
   selectedId: string;
   disabled: boolean;
   onSelect: (channel: PlanChannel) => boolean;
-  onConnect: () => void;
+  onConnect?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -344,14 +347,15 @@ function PostChannelPicker({ channels, selectedId, disabled, onSelect, onConnect
         {!filtered.length && <p className="cp-muted">{channels.length ? 'Ничего не найдено' : 'Пока нет подключённых площадок'}</p>}
       </div>
       {error && <p className="cp-error" role="alert">{error}</p>}
-      <footer><button type="button" className="secondary-button" disabled={disabled} onClick={() => { close(); onConnect(); }}>
+      {onConnect && <footer><button type="button" className="secondary-button" disabled={disabled} onClick={() => { close(); onConnect(); }}>
         <Plus size={16} aria-hidden="true" /> Подключить канал или группу
-      </button></footer>
+      </button></footer>}
     </dialog>
   </>;
 }
 
 type PlanPost = {
+  revision: number;
   thumbnailPreviewUrl?: string;
   id: string;
   channelId: string;
@@ -388,6 +392,8 @@ type VkGroup = {
 };
 type VkGroupsData = { items: VkGroup[] };
 type Meta = {
+  canPublish: boolean;
+  canManageChannels: boolean;
   channels: PlanChannel[];
   posts: PlanPost[];
   telegramBot: TelegramBot;
@@ -398,6 +404,7 @@ type Meta = {
   vkPhotoEnabled?: boolean;
 };
 type EditorState = {
+  revision?: number;
   postId: string | null;
   channelId: string;
   date: string;
@@ -519,9 +526,44 @@ const STATUS_LABELS: Record<PlanPost['status'], string> = {
   failed: 'Ошибка публикации',
 };
 
-export function ContentPlanPage({ adminOnly = false, userId, canPublish }: { adminOnly?: boolean; userId: string; canPublish: boolean }) {
+export function ContentPlanPage({ adminOnly = false, userId }: { adminOnly?: boolean; userId: string }) {
+  const [access, setAccess] = useState<ContentPlanAccess>();
+  const [ownerId, setOwnerId] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let active = true;
+    const load = () => apiGet<ContentPlanAccess>('/api/account/content-plan-access').then(data => {
+      if (!active) return;
+      setAccess(data); setError('');
+      setOwnerId(current => data.cabinets.some(cabinet => cabinet.id === current) ? current : data.cabinets[0]?.id ?? '');
+    }).catch(reason => { if (active) setError(reason instanceof Error ? reason.message : 'Не удалось загрузить кабинеты.'); });
+    void load();
+    window.addEventListener('focus', load);
+    return () => { active = false; window.removeEventListener('focus', load); };
+  }, [userId]);
+  return <>
+    <div className="cp-cabinet-bar">
+      <label htmlFor="content-plan-cabinet">Кабинет</label>
+      <select id="content-plan-cabinet" value={ownerId} disabled={!access} onChange={event => setOwnerId(event.target.value)}>
+        {!access && <option value="">Загружаем…</option>}
+        {access?.cabinets.map(cabinet => <option key={cabinet.id} value={cabinet.id}>{cabinet.name}</option>)}
+      </select>
+      {ownerId && ownerId !== userId && <span>Вы редактор. Тариф и лимиты общие с владельцем.</span>}
+      {error && <span role="alert">{error}</span>}
+      {access && !access.cabinets.length && <span>Доступных кабинетов нет.</span>}
+    </div>
+    {ownerId && <ContentPlanOwnerContext.Provider value={ownerId}>
+      <ContentPlanWorkspace key={userId + ':' + ownerId} userId={ownerId === userId ? userId : userId + ':' + ownerId} adminOnly={adminOnly} />
+    </ContentPlanOwnerContext.Provider>}
+  </>;
+}
+
+function ContentPlanWorkspace({ adminOnly, userId }: { adminOnly: boolean; userId: string }) {
+  const { apiGet, apiPost, apiPatch, apiDelete } = useContentPlanApi();
   const viewTracked = useRef(false);
   const [meta, setMeta] = useState<Meta | null>(null);
+  const canPublish = Boolean(meta?.canPublish);
+  const canManageChannels = Boolean(meta?.canManageChannels);
   const [error, setError] = useState('');
   const [month, setMonth] = useState(() => startOfMonth(new Date()));
   const [filter, setFilter] = useState('all');
@@ -586,6 +628,7 @@ export function ContentPlanPage({ adminOnly = false, userId, canPublish }: { adm
   const [composerTools, setComposerTools] = useState<HTMLDivElement | null>(null);
   const editorContent = useRef<HTMLDivElement>(null);
   const [editorError, setEditorError] = useState('');
+  const [conflict, setConflict] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<{ label: string; percent?: number; failed?: boolean } | null>(null);
   const [activePublishPostId, setActivePublishPostId] = useState<string | null>(null);
@@ -687,6 +730,7 @@ export function ContentPlanPage({ adminOnly = false, userId, canPublish }: { adm
       return;
     if (backup && backup.postId !== value.postId) persistDraft(null);
     if (backup && backup.postId === value.postId) value = backup;
+    setConflict(false);
     const openingPostId = value.postId;
     const openingChannelId = value.channelId;
     for (const photo of postPhotos(value).filter((photo) => !photo.url)) {
@@ -723,7 +767,7 @@ export function ContentPlanPage({ adminOnly = false, userId, canPublish }: { adm
         if (!current) return;
         setError(
           reason instanceof ApiError && reason.status === 403
-            ? 'Раздел пока недоступен. Включите его в «Админке → Настройки → Фичи».'
+            ? reason.message
             : reason instanceof Error
               ? reason.message
               : 'Не удалось загрузить контент-план.',
@@ -997,6 +1041,7 @@ export function ContentPlanPage({ adminOnly = false, userId, canPublish }: { adm
     const channel = meta.channels.find((item) => item.id === post.channelId);
     startEditor({
       postId: post.id,
+      revision: post.revision,
       channelId: channel?.id || '',
       date: localDate(post.scheduledAt),
       time: localTime(post.scheduledAt),
@@ -1014,7 +1059,7 @@ export function ContentPlanPage({ adminOnly = false, userId, canPublish }: { adm
   const save = async (status: 'draft' | 'scheduled') => {
     if (status === 'scheduled' && !canPublish) {
       trackContentPlanEvent('content_plan_save_blocked', 'no_access');
-      setEditorError('Для автопостинга нужен действующий тариф. Продлите доступ в разделе оплаты.');
+      setEditorError(canManageChannels ? 'Для автопостинга нужен действующий тариф. Продлите доступ в разделе оплаты.' : 'Для автопостинга нужен действующий тариф владельца. Попросите его продлить доступ.');
       return;
     }
     if (!editor || !meta || saving) return;
@@ -1072,6 +1117,7 @@ export function ContentPlanPage({ adminOnly = false, userId, canPublish }: { adm
     setEditor((current) => (current ? { ...current, failure: '' } : current));
     try {
       const payload = {
+        expectedRevision: editor.revision,
         channelId: editor.channelId,
         text: editor.text,
         telegramHtml: editor.telegramHtml,
@@ -1097,6 +1143,7 @@ export function ContentPlanPage({ adminOnly = false, userId, canPublish }: { adm
       setEditor(null);
       showToast(status === 'draft' ? 'Черновик сохранён' : 'Пост запланирован');
     } catch (reason) {
+      setConflict(reason instanceof ApiError && reason.status === 409);
       setEditorError(reason instanceof Error ? reason.message : 'Не удалось сохранить пост.');
     } finally {
       setSaving(false);
@@ -1105,7 +1152,7 @@ export function ContentPlanPage({ adminOnly = false, userId, canPublish }: { adm
 
   const publishNowAction = async () => {
     if (!canPublish) {
-      setEditorError('Для публикации нужен действующий тариф. Продлите доступ в разделе оплаты.');
+      setEditorError(canManageChannels ? 'Для публикации нужен действующий тариф. Продлите доступ в разделе оплаты.' : 'Для публикации нужен действующий тариф владельца. Попросите его продлить доступ.');
       return;
     }
     if (!editor || !meta || saving) return;
@@ -1128,6 +1175,7 @@ export function ContentPlanPage({ adminOnly = false, userId, canPublish }: { adm
     setEditorError('');
     setEditor((current) => (current ? { ...current, failure: '' } : current));
     let postId = editor.postId;
+    let revision = editor.revision;
     try {
       if (!postId) {
         const created = await apiPost<PlanPost>('/api/content-plan/posts', {
@@ -1141,12 +1189,14 @@ export function ContentPlanPage({ adminOnly = false, userId, canPublish }: { adm
           timeZone,
         });
         postId = created.id;
+        revision = created.revision;
         setMeta((current) => (current ? { ...current, posts: [...current.posts, created] } : current));
-        setEditor((current) => (current ? { ...current, postId: created.id } : current));
+        setEditor((current) => (current ? { ...current, postId: created.id, revision: created.revision } : current));
       }
       // Сначала сохраняем текущую версию: публикация принимает только id поста.
       else {
         const updated = await apiPatch<PlanPost>(`/api/content-plan/posts/${postId}`, {
+          expectedRevision: editor.revision,
           channelId: editor.channelId,
           text: editor.text,
           telegramHtml: editor.telegramHtml,
@@ -1156,6 +1206,8 @@ export function ContentPlanPage({ adminOnly = false, userId, canPublish }: { adm
           scheduledAt: new Date().toISOString(),
           timeZone,
         });
+        revision = updated.revision;
+        setEditor(current => current ? { ...current, revision: updated.revision } : current);
         setMeta((current) =>
           current
             ? {
@@ -1169,7 +1221,7 @@ export function ContentPlanPage({ adminOnly = false, userId, canPublish }: { adm
         completed: 0, current: 0, attempt: 0, maxAttempts: channel.platform === 'vk' ? 3 : 1 } });
       setProgressUnavailable(false);
       setActivePublishPostId(postId);
-      const post = await apiPost<PlanPost>(`/api/content-plan/posts/${postId}/publish`);
+      const post = await apiPost<PlanPost>(`/api/content-plan/posts/${postId}/publish`, { expectedRevision: revision });
       setMeta((current) =>
         current
           ? {
@@ -1184,6 +1236,7 @@ export function ContentPlanPage({ adminOnly = false, userId, canPublish }: { adm
       showToast('Опубликовано в ' + (channel.platform === 'vk' ? 'ВКонтакте' : 'Telegram'));
     } catch (reason) {
       setPublishProgress(current => current?.progress ? { ...current, status: 'failed', progress: { ...current.progress, phase: 'failed' } } : current);
+      setConflict(reason instanceof ApiError && reason.status === 409);
       setEditorError(reason instanceof Error ? reason.message : 'Не удалось опубликовать пост.');
     } finally {
       setActivePublishPostId(null);
@@ -1528,14 +1581,14 @@ export function ContentPlanPage({ adminOnly = false, userId, canPublish }: { adm
           <h2>Контент-план <span className="beta-badge">Beta</span></h2>
         </div>
         <div className="cp-actions">
-          {adminOnly && (
+          {adminOnly && canManageChannels && (
             <span className="content-tag">
               <ShieldCheck size={13} /> Только для админов
             </span>
           )}
-          <button className="secondary-button" type="button" onClick={() => { trackContentPlanEvent('content_plan_channels', 'open'); setChannelsOpen(true); }}>
+          {canManageChannels && <button className="secondary-button" type="button" onClick={() => { trackContentPlanEvent('content_plan_channels', 'open'); setChannelsOpen(true); }}>
             <Settings2 size={16} /> Каналы <span className="cp-count">{meta.channels.length}</span>
-          </button>
+          </button>}
           <button className="primary-button" type="button" onClick={() => openNew(todayKey)}>
             <Plus size={16} /> Новый пост
           </button>
@@ -1544,8 +1597,8 @@ export function ContentPlanPage({ adminOnly = false, userId, canPublish }: { adm
 
       {!canPublish && (
         <div className="cp-recovery" role="status">
-          <div><strong>Автопостинг доступен с действующим тарифом</strong><p>Черновики можно сохранять. Для публикации сейчас или по расписанию продлите доступ.</p></div>
-          <Link className="secondary-button" to="/payment">Выбрать тариф</Link>
+          <div><strong>Автопостинг доступен с действующим тарифом</strong><p>Черновики можно сохранять. Для публикации сейчас или по расписанию {canManageChannels ? 'продлите доступ.' : 'владельцу нужно продлить доступ.'}</p></div>
+          {canManageChannels ? <Link className="secondary-button" to="/payment">Выбрать тариф</Link> : <span>Попросите владельца продлить доступ.</span>}
         </div>
       )}
 
@@ -1601,7 +1654,7 @@ export function ContentPlanPage({ adminOnly = false, userId, canPublish }: { adm
               Показать ошибки
             </button>
           )}
-          {brokenChannels.length > 0 && (
+          {brokenChannels.length > 0 && canManageChannels && (
             <button className="secondary-button" type="button" onClick={() => { trackContentPlanEvent('content_plan_channels', 'open'); setChannelsOpen(true); }}>
               Проверить каналы
             </button>
@@ -1724,7 +1777,7 @@ export function ContentPlanPage({ adminOnly = false, userId, canPublish }: { adm
           </span>
         </div>
       )}
-      {!meta.channels.length && (
+      {!meta.channels.length && canManageChannels && (
         <div className="cp-onboarding">
           <div>
             <strong>Подключите канал для первой публикации</strong>
@@ -1867,7 +1920,7 @@ export function ContentPlanPage({ adminOnly = false, userId, canPublish }: { adm
           </section>
         </div>
       )}
-      {(channelsOpen || connectOpen || botOpen || vkOpen) && (
+      {canManageChannels && (channelsOpen || connectOpen || botOpen || vkOpen) && (
         <div className="cp-modal-overlay cp-connection-overlay" onClick={closeConnections}>
           <section className={'cp-modal cp-connections-modal cp-channels-modal' + (connectOpen || botOpen || vkOpen ? ' cp-connection-form-modal' : '')} role="dialog" aria-modal="true"
             aria-label="Каналы и доступ" onClick={event => event.stopPropagation()}>
@@ -2336,13 +2389,13 @@ export function ContentPlanPage({ adminOnly = false, userId, canPublish }: { adm
               <div className="cp-compact-main">
               <section className="cp-compact-channel" aria-label="Канал публикации">
                 <PostChannelPicker channels={meta.channels} selectedId={editor.channelId} disabled={saving}
-                  onConnect={() => setChannelsOpen(true)} onSelect={channel => {
+                  onConnect={canManageChannels ? () => setChannelsOpen(true) : undefined} onSelect={channel => {
                     if (channel.platform === 'telegram' && editorPhotos.length > 1) return false;
                     setEditorError('');
                     setEditor(current => current ? { ...current, channelId: channel.id } : current);
                     return true;
                   }} />
-                {editorChannel && (editorChannel.status !== 'connected' || !editorChannel.canPost) && (
+                {canManageChannels && editorChannel && (editorChannel.status !== 'connected' || !editorChannel.canPost) && (
                   <div className="cp-editor-note">
                     <AlertCircle size={16} aria-hidden="true" />
                     <span>У выбранной площадки нет доступа к публикации.</span>
@@ -2475,9 +2528,17 @@ export function ContentPlanPage({ adminOnly = false, userId, canPublish }: { adm
                   </div>
               </section>
               </div>
-              {!canPublish && <p className="cp-muted">Публикация сейчас и по расписанию доступна с действующим тарифом. <Link to="/payment">Выбрать тариф</Link></p>}
+              {!canPublish && <p className="cp-muted">Публикация сейчас и по расписанию доступна с действующим тарифом. {canManageChannels ? <Link to="/payment">Выбрать тариф</Link> : <span>Попросите владельца продлить доступ.</span>}</p>}
               {storageError && <p className="cp-error" role="alert">Текст не сохранился на этом устройстве. Сохраните черновик.</p>}
               {editorError && <div className="cp-error" role="alert">{editorError}</div>}
+              {conflict && <button className="secondary-button" type="button" disabled={saving} onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(editor.text);
+                  const data = await apiGet<Meta>('/api/content-plan');
+                  setMeta(data); persistDraft(null); setEditor(null); setConflict(false);
+                  showToast('Ваш текст скопирован. Откройте актуальный пост из плана.');
+                } catch { setEditorError('Не удалось скопировать текст или обновить план. Скопируйте текст вручную и обновите страницу.'); }
+              }}>Скопировать мой текст и обновить план</button>}
             </div>
             <div className="cp-editor-foot cp-composer-footer">
               <div className="cp-draft-actions">

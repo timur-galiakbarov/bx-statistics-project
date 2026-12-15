@@ -1,7 +1,8 @@
+import { useContentPlanApi } from '../../api/contentPlanScope';
 import { trackContentPlanEvent } from '../../utils/visit';
 import { Sparkles, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { ApiError, apiGet, apiPost } from '../../api/client';
+import { ApiError } from '../../api/client';
 import { GenerationRules, ruleLines, type RuleScope, type SaveRules } from './GenerationRules';
 
 type ImageQuota = { remaining: number | null; period: 'trial' | 'day' | 'unlimited' };
@@ -25,6 +26,7 @@ export function PostImageGenerator({ disabled, hasPhoto, channelId, commonRules,
   onStage: (file: File) => Promise<StagedImage>;
   onAttach: (image: StagedImage) => void;
 }) {
+  const { apiGet, apiPost } = useContentPlanApi();
   const id = useId();
   const limitTracked = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);

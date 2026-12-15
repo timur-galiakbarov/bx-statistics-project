@@ -17,7 +17,7 @@ export type User = {
   vkReports?: VkReportSettings;
   /** Подбор площадок включён этому пользователю переключателем фичи. */
   placementsEnabled?: boolean;
-  /** Контент-план включён этому пользователю переключателем фичи. */
+  /** Пользователю доступен собственный или совместный контент-план. */
   contentPlanEnabled?: boolean;
   /** Режим фичи contentPlan: по нему показываем плашку «только для админов». */
   contentPlanMode?: FeatureMode;

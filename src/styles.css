@@ -5697,3 +5697,17 @@ p.competitors-error { margin-top: 12px !important; padding: 10px 12px; border-ra
   .cp-launch-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cp-launch-columns { grid-template-columns: 1fr; }
 }
+
+.profile-sharing { padding: 20px; }
+.profile-sharing h2 { color: #202b3a; font-size: 16px; font-weight: 500; margin: 0 0 14px; }
+.profile-sharing p { color: #65716c; font-size: 13px; line-height: 1.6; max-width: 760px; }
+.profile-sharing-id, .profile-sharing-form > div, .profile-sharing-person { align-items: center; display: flex; flex-wrap: wrap; gap: 12px; }
+.profile-sharing-id code { overflow-wrap: anywhere; user-select: all; }
+.profile-sharing-form { display: grid; gap: 8px; margin: 22px 0; }
+.profile-sharing-form label { font-size: 13px; }
+.profile-sharing-form input { background: #fff; border: 1px solid #dfe5e1; border-radius: 6px; color: #3c4858; font: inherit; max-width: 100%; padding: 10px 12px; width: 320px; }
+.profile-sharing-form input:focus-visible { outline: 2px solid #59635e; outline-offset: 3px; }
+.profile-sharing-person { border-top: 1px solid #dfe5e1; padding: 14px 0; }
+.profile-sharing-person img { border-radius: 50%; }
+.profile-sharing-person small { color: #65716c; display: block; margin-top: 4px; }
+.profile-sharing-person button { margin-left: auto; }

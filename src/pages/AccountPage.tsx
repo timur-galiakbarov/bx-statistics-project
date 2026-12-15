@@ -1,3 +1,4 @@
+import { ContentPlanSharing } from '../components/ContentPlanSharing';
 import { LogOut, MessageCircle, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -89,6 +90,7 @@ export function AccountPage({ user, groups, hasPaidAccess, onAccountChanged, onL
           </a>
         </section>
       </div>
+      {user?.id && <ContentPlanSharing key={user.id} userId={user.id} canManage={user.isAdmin} />}
       {message && <div className="form-message" role="alert">{message}</div>}
       <section className="panel profile-history">
         <div className="panel-header compact">

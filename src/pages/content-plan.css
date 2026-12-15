@@ -2815,3 +2815,10 @@
   .cp-photo-viewer header, .cp-photo-viewer footer { padding: 10px; gap: 8px; }
   .cp-photo-viewer footer > span { display: none; }
 }
+
+.cp-cabinet-bar { align-items: center; display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 30px 0; }
+.cp-cabinet-bar label { color: #3c4858; font-size: 13px; }
+.cp-cabinet-bar select { background: #fff; border: 1px solid #dfe5e1; border-radius: 6px; color: #3c4858; font: inherit; max-width: 100%; padding: 10px 12px; }
+.cp-cabinet-bar select:focus-visible { outline: 2px solid #59635e; outline-offset: 3px; }
+.cp-cabinet-bar span { color: #65716c; font-size: 13px; }
+@media (max-width: 760px) { .cp-cabinet-bar { margin: 16px 16px 0; } .profile-sharing-person button { margin-left: 0; } }

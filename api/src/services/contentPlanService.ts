@@ -1,3 +1,4 @@
+import { postConflict, postRevisionFilter, requirePostRevision } from './contentPlanRevision.js';
 import { assertContentPlanPublishAccess } from './contentPlanAccess.js';
 import { MAX_VK_PHOTOS, postMediaIds } from './contentPlanAttachments.js';
 import { normalizeTelegramRichText } from './telegramRichText.js';
@@ -31,6 +32,9 @@ function normalizeTimeZone(value: unknown) {
 }
 
 export type ContentPlanPostDto = {
+  revision: number;
+  createdBy?: string;
+  updatedBy?: string;
   id: string;
   channelId: string;
   mediaId?: string;
@@ -51,6 +55,7 @@ export type ContentPlanPostDto = {
 };
 
 type PostInput = {
+  expectedRevision?: unknown;
   channelId?: unknown;
   mediaId?: unknown;
   mediaIds?: unknown;
@@ -99,6 +104,9 @@ export function toPostDto(doc: any): ContentPlanPostDto {
   const previews = ids.length && doc.status !== 'published' && mediaEnabled() ? ids.map(mediaReadUrl) : [];
   return {
     id: String(doc._id),
+    revision: doc.revision ?? 0,
+    createdBy: String(doc.createdBy ?? doc.userId),
+    updatedBy: String(doc.updatedBy ?? doc.userId),
     channelId: String(doc.channelId),
     platform: doc.platform,
     title: doc.title ?? '',
@@ -367,7 +375,7 @@ async function validatePostMedia(userId: string, platform: string, value: unknow
   return confirmed;
 }
 
-export async function createPost(userId: string, input: PostInput): Promise<ContentPlanPostDto> {
+export async function createPost(userId: string, input: PostInput, actorId = userId): Promise<ContentPlanPostDto> {
   const channel = await ownedChannel(userId, input.channelId);
   if (input.status === 'scheduled') await assertContentPlanPublishAccess(userId);
   const mediaIds = await validatePostMedia(userId, channel.platform, input.mediaIds !== undefined ? input.mediaIds : input.mediaId);
@@ -375,6 +383,8 @@ export async function createPost(userId: string, input: PostInput): Promise<Cont
   const fields = postFields(input, channel, mediaId);
   const doc = await ContentPlanPostModel.create({
     userId,
+    createdBy: actorId,
+    updatedBy: actorId,
     channelId: channel._id,
     platform: channel.platform,
     mediaId,
@@ -384,7 +394,7 @@ export async function createPost(userId: string, input: PostInput): Promise<Cont
   return toPostDto(doc.toObject());
 }
 
-export async function updatePost(userId: string, id: string, input: PostInput): Promise<ContentPlanPostDto> {
+export async function updatePost(userId: string, id: string, input: PostInput, actorId = userId): Promise<ContentPlanPostDto> {
   if (!mongoose.isValidObjectId(id)) {
     throw new DomainError('Пост не найден.', { status: 404, code: 'CONTENT_PLAN_POST_NOT_FOUND' });
   }
@@ -395,6 +405,8 @@ export async function updatePost(userId: string, id: string, input: PostInput): 
   if (post.status === 'published' || post.status === 'publishing') {
     throw new DomainError('Опубликованный пост нельзя редактировать.', { status: 409, code: 'CONTENT_PLAN_POST_LOCKED' });
   }
+  const revision = input.expectedRevision === undefined ? post.revision ?? 0 : requirePostRevision(input.expectedRevision);
+  if (revision !== (post.revision ?? 0)) throw postConflict();
   const channel = await ownedChannel(userId, input.channelId ?? String(post.channelId));
   if (input.status === 'scheduled') await assertContentPlanPublishAccess(userId);
   const mediaIds = await validatePostMedia(userId, channel.platform, input.mediaIds !== undefined ? input.mediaIds
@@ -402,11 +414,11 @@ export async function updatePost(userId: string, id: string, input: PostInput): 
   const mediaId = mediaIds[0];
   const fields = postFields(input, channel, mediaId);
   const updated = await ContentPlanPostModel.findOneAndUpdate(
-    { _id: id, userId, status: { $nin: ['published', 'publishing'] } },
-    { $set: { ...fields, channelId: channel._id, platform: channel.platform, error: '', nextAttemptAt: null, ...(mediaId ? { mediaId, mediaIds } : {}) }, $unset: { publishProgress: 1, ...(mediaId ? {} : { mediaId: 1, mediaIds: 1 }), ...(fields.telegramHtml === undefined ? { telegramHtml: 1 } : {}) } },
+    { _id: id, userId, ...postRevisionFilter(revision), status: { $nin: ['published', 'publishing'] } },
+    { $inc: { revision: 1 }, $set: { updatedBy: actorId, ...fields, channelId: channel._id, platform: channel.platform, error: '', nextAttemptAt: null, ...(mediaId ? { mediaId, mediaIds } : {}) }, $unset: { publishProgress: 1, ...(mediaId ? {} : { mediaId: 1, mediaIds: 1 }), ...(fields.telegramHtml === undefined ? { telegramHtml: 1 } : {}) } },
     { new: true }
   );
-  if (!updated) throw new DomainError('Пост уже отправляется или опубликован.', { status: 409, code: 'CONTENT_PLAN_POST_LOCKED' });
+  if (!updated) throw postConflict();
   return toPostDto(updated);
 }
 

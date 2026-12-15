@@ -259,7 +259,7 @@ export function App() {
   };
   const visibleNavItems = [...navItems, adminNavItem].filter((item) => (!item.adminOnly || user?.isAdmin) && (!item.feature || featureEnabled[item.feature]));
   // «Только для админов» показываем и у фич, которые сейчас включены в режиме admins.
-  const showAdminBadge = (item: NavItem) => Boolean(item.adminOnly || (item.feature === 'contentPlan' && user?.contentPlanMode === 'admins'));
+  const showAdminBadge = (item: NavItem) => Boolean(item.adminOnly || (item.feature === 'contentPlan' && user?.isAdmin && user.contentPlanMode === 'admins'));
   const hasPaidAccess = (user?.isAdmin && !user.enforceAccessRestrictions)
     || ((!user?.activeToExact || user.activeToExact !== expiredAccessEnd)
       && isAccessActive(user?.activeTo, user?.activeToExact));
@@ -384,7 +384,7 @@ export function App() {
           <Route path="/analytics/report" element={<Suspense fallback={<div className="page-grid"><div className="panel span-2">Загружаем отчёт…</div></div>}><AnalyticsReportPage /></Suspense>} />
           <Route path="/ad-check" element={user?.isAdmin ? <AdCheckPage /> : <Navigate to="/dashboard" replace />} />
           <Route path="/placements" element={user?.placementsEnabled ? <PlacementsPage groups={groups} /> : <Navigate to="/dashboard" replace />} />
-          <Route path="/content-plan" element={user?.contentPlanEnabled ? <ContentPlanPage canPublish={Boolean(hasPaidAccess)} key={user.id || user.vkId} userId={user.id || user.vkId || ''} adminOnly={user.contentPlanMode === 'admins'} /> : <Navigate to="/dashboard" replace />} />
+          <Route path="/content-plan" element={user?.contentPlanEnabled ? <ContentPlanPage key={user.id || user.vkId} userId={user.id || user.vkId || ''} adminOnly={user.contentPlanMode === 'admins'} /> : <Navigate to="/dashboard" replace />} />
           <Route path="/compare" element={hasPaidAccess ? <ComparePage groups={groups} user={user} /> : <CompareShowcase />} />
           <Route path="/posts" element={hasPaidAccess ? <PostsPage groups={groups} /> : <PostsShowcase />} />
           <Route path="/content" element={user?.isAdmin ? <ContentPage /> : <Navigate to="/dashboard" replace />} />

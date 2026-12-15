@@ -273,6 +273,7 @@
 }
 
 .cp-post {
+  --cp-post-bg: #f3f6f4;
   align-items: flex-start;
   background: #f3f6f4;
   border: 0;
@@ -293,11 +294,11 @@
   filter: brightness(.97);
 }
 
-.cp-post.draft { background: #fff7e8; border-left-color: #d9a441; }
-.cp-post.scheduled { background: #edf3ff; border-left-color: #5b8def; }
-.cp-post.published { background: #f1f3f5; border-left-color: #74808d; }
-.cp-post.failed { background: #fff0ef; border-left-color: #b42318; }
-.cp-post.publishing { background: #f3f6f4; border-left-color: #8b978f; }
+.cp-post.draft { --cp-post-bg: #fff7e8; background: #fff7e8; border-left-color: #d9a441; }
+.cp-post.scheduled { --cp-post-bg: #edf3ff; background: #edf3ff; border-left-color: #5b8def; }
+.cp-post.published { --cp-post-bg: #f1f3f5; background: #f1f3f5; border-left-color: #74808d; }
+.cp-post.failed { --cp-post-bg: #fff0ef; background: #fff0ef; border-left-color: #b42318; }
+.cp-post.publishing { --cp-post-bg: #f3f6f4; background: #f3f6f4; border-left-color: #8b978f; }
 
 .cp-post-time {
   color: #6b7770;
@@ -1677,7 +1678,12 @@
 .cp-post { gap: 5px; padding: 8px; line-height: 1.4; border-radius: 7px; font-size: 13px; }
 .cp-post > .cp-dot { margin-top: 5px; }
 .cp-post-content { display: grid; gap: 4px; min-width: 0; flex: 1; }
-.cp-post-time { font-size: 12px; font-weight: 600; color: #46594e; }
+.cp-post-time { flex: none; font-size: 12px; font-weight: 600; color: #46594e; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.cp-post-channel-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.cp-post-channel-row .cp-channel-avatar { flex: 0 0 22px; width: 22px; height: 22px; }
+.cp-post-channel-row .cp-channel-avatar-fallback .cp-platform-icon { flex: 0 0 14px; width: 14px; height: 14px; }
+.cp-post-channel-name { flex: 1; min-width: 0; overflow: hidden; color: #344154; font-size: 12px; font-weight: 600; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.cp-post-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .cp-post-title { font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
 .cp-post-channel { color: #66756b; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
 .cp-more { background: transparent; border: 0; border-radius: 5px; color: #426450; text-align: left; font-size: 12px; padding: 5px; }
@@ -2609,8 +2615,13 @@
 .cp-destination-copy small, .cp-destination-copy span { color: #66717e; font-size: 12px; }
 .cp-destination-copy strong { font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
 .cp-destination > button { flex: none; }
-.cp-channel-avatar { display: block; flex: 0 0 40px; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #e9ecef; }
+.cp-channel-avatar { position: relative; display: block; flex: 0 0 40px; width: 40px; height: 40px; border-radius: 50%; background: #e9ecef; }
+.cp-channel-avatar-image { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 .cp-channel-avatar-fallback { display: inline-grid; place-items: center; }
+.cp-channel-badge { position: absolute; right: -3px; bottom: -3px; display: block; width: 12px; height: 12px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1.5px var(--cp-post-bg, #fff); }
+.cp-channel-badge-vk { border-radius: 3px; }
+.cp-channel-badge-telegram { border-radius: 50%; }
+.cp-channel-badge .cp-platform-icon { display: block; flex: none; width: 100%; height: 100%; object-fit: contain; }
 .cp-destination .cp-channel-avatar { flex-basis: 36px; width: 36px; height: 36px; }
 .cp-compact-compose { display: grid; gap: 12px; min-width: 0; }
 .cp-compact-heading, .cp-composer-tools, .cp-composer-tools > div { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }

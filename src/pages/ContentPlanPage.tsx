@@ -307,11 +307,19 @@ type PlanChannel = {
   imageRules?: string;
 };
 
-function ChannelAvatar({ channel }: { channel: Pick<PlanChannel, 'platform' | 'avatar'> }) {
+function ChannelAvatar({ channel, badge = false }: {
+  channel: Pick<PlanChannel, 'platform' | 'avatar'>;
+  badge?: boolean;
+}) {
   const [failed, setFailed] = useState<string>();
   if (channel.avatar && failed !== channel.avatar) {
-    return <img className="cp-channel-avatar" src={channel.avatar} alt="" loading="lazy"
-      onError={() => setFailed(channel.avatar)} />;
+    return <span className="cp-channel-avatar cp-channel-avatar-photo">
+      <img className="cp-channel-avatar-image" src={channel.avatar} alt="" loading="lazy"
+        onError={() => setFailed(channel.avatar)} />
+      {badge && <span className={`cp-channel-badge cp-channel-badge-${channel.platform}`}>
+        <PlatformIcon platform={channel.platform} />
+      </span>}
+    </span>;
   }
   return <span className="cp-channel-avatar cp-channel-avatar-fallback">
     <PlatformIcon platform={channel.platform} />
@@ -1889,14 +1897,16 @@ function ContentPlanWorkspace({ adminOnly, userId }: { adminOnly: boolean; userI
                       >
                         <span className="cp-post-content">
                           <PostThumbnail post={post} />
-                          <span className="cp-post-channel cp-platform-line">
-                            <PlatformIcon platform={post.platform} />
-                            {post.scheduledAt ? formatTime(post.scheduledAt) : ''}
+                          <span className="cp-post-channel-row">
+                            <ChannelAvatar badge channel={{ platform: post.platform, avatar: channel?.avatar ?? '' }} />
+                            <span className="cp-post-channel-name">{channel?.title || 'Канал отключён'}</span>
                           </span>
                           <span className="cp-post-title">{titleFrom(post.text)}</span>
-                          <span className="cp-post-channel">{channel?.title || 'Канал отключён'}</span>
-                          <span className={'cp-post-status cp-status-label ' + post.status}>
-                            {STATUS_LABELS[post.status]}
+                          <span className="cp-post-footer">
+                            <span className={'cp-post-status cp-status-label ' + post.status}>
+                              {STATUS_LABELS[post.status]}
+                            </span>
+                            <span className="cp-post-time">{post.scheduledAt ? formatTime(post.scheduledAt) : ''}</span>
                           </span>
                         </span>
                       </button>

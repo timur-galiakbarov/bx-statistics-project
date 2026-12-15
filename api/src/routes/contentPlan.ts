@@ -9,7 +9,7 @@ import { confirmMedia, createMediaUpload } from '../services/contentPlanMedia.js
 import { Router } from 'express';
 import { requireUser } from '../middleware/auth.js';
 import { isFeatureEnabledFor } from '../services/featureFlags.js';
-import { connectBot, connectTelegramChannel, createPost, deleteChannel, deletePost, disconnectBot, getPlanMeta, getOwnedChannel, listChannels, saveWritingRules, updatePost } from '../services/contentPlanService.js';
+import { connectBot, connectTelegramChannel, createPost, deleteChannel, deletePost, disconnectBot, getChannelAvatar, getPlanMeta, getOwnedChannel, listChannels, saveWritingRules, updatePost } from '../services/contentPlanService.js';
 import { publishNow } from '../services/contentPlanPublisher.js';
 import { connectVkGroup, listVkGroups } from '../services/vkContentPlanService.js';
 
@@ -183,6 +183,23 @@ contentPlanRouter.post('/channels/vk', async (req, res, next) => {
 contentPlanRouter.get('/channels', async (req, res, next) => {
   try {
     res.json({ success: true, data: await listChannels(req.contentPlanOwner!.id) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+contentPlanRouter.get('/channels/:id/avatar', async (req, res, next) => {
+  try {
+    const avatar = await getChannelAvatar(req.contentPlanOwner!.id, req.params.id);
+    if (!avatar) {
+      res.status(404).end();
+      return;
+    }
+    res.set({
+      'Cache-Control': 'private, max-age=3600',
+      'Content-Type': avatar.contentType
+    });
+    res.send(avatar.data);
   } catch (error) {
     next(error);
   }

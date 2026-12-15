@@ -292,12 +292,24 @@ type PlanChannel = {
   platform: 'vk' | 'telegram';
   title: string;
   handle: string;
+  avatar: string;
   status: 'connected' | 'needs_reauth' | 'error';
   canPost: boolean;
   error: string;
   writingRules: string;
   imageRules?: string;
 };
+
+function ChannelAvatar({ channel }: { channel: Pick<PlanChannel, 'platform' | 'avatar'> }) {
+  const [failed, setFailed] = useState<string>();
+  if (channel.avatar && failed !== channel.avatar) {
+    return <img className="cp-channel-avatar" src={channel.avatar} alt="" loading="lazy"
+      onError={() => setFailed(channel.avatar)} />;
+  }
+  return <span className="cp-channel-avatar cp-channel-avatar-fallback">
+    <PlatformIcon platform={channel.platform} />
+  </span>;
+}
 
 
 function PostChannelPicker({ channels, selectedId, disabled, onSelect, onConnect }: {
@@ -319,7 +331,7 @@ function PostChannelPicker({ channels, selectedId, disabled, onSelect, onConnect
   return <>
     <div className="cp-destination">
       <div className="cp-destination-copy">
-        {selected && <PlatformIcon platform={selected.platform} />}
+        {selected && <ChannelAvatar channel={selected} />}
         <div><small>Площадка</small><strong>{selected?.title || 'Выберите группу или канал'}</strong>
           {selected && <span>{selected.platform === 'vk' ? 'ВКонтакте' : 'Telegram'}</span>}</div>
       </div>
@@ -341,7 +353,7 @@ function PostChannelPicker({ channels, selectedId, disabled, onSelect, onConnect
             if (onSelect(channel)) close();
             else setError('Для Telegram оставьте одно фото или выберите канал ВК.');
           }}>
-          <PlatformIcon platform={channel.platform} />
+          <ChannelAvatar channel={channel} />
           <span><strong>{channel.title}</strong><small>{channel.platform === 'vk' ? 'ВКонтакте' : 'Telegram'}
             {channel.status !== 'connected' || !channel.canPost ? ' · Нет доступа к публикации' : ''}</small></span>
           {selectedId === channel.id && <Check size={18} aria-hidden="true" />}

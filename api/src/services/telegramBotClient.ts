@@ -17,7 +17,8 @@ type BotApiResponse<T> = {
 };
 
 export type TelegramBotInfo = { id: number; username: string; name: string; url: string };
-export type ResolvedTelegramChannel = { externalId: string; title: string; handle: string; canPost: true };
+type TelegramChatPhoto = { big_file_id?: string; small_file_id?: string };
+export type ResolvedTelegramChannel = { externalId: string; title: string; handle: string; canPost: true; photoFileId: string };
 export type SentTelegramMessage = { messageId: number; url: string };
 
 class BotApiError extends Error {
@@ -68,6 +69,40 @@ function telegramRequest(url: string, body: string, agent: SocksProxyAgent | und
     req.on('timeout', () => req.destroy(new Error('Telegram Bot API timeout')));
     req.on('error', reject);
     req.end(body);
+  });
+}
+
+const MAX_TELEGRAM_FILE_BYTES = 2 * 1024 * 1024;
+
+/** Скачивает файл бота (например, аватарку канала) по уже полученному file_path. */
+function telegramFileRequest(url: string, agent: SocksProxyAgent | undefined): Promise<{ status: number; data: Buffer }> {
+  return new Promise((resolve, reject) => {
+    const target = new URL(url);
+    const req = httpsRequest({
+      hostname: target.hostname,
+      port: target.port || 443,
+      path: target.pathname + target.search,
+      method: 'GET',
+      agent,
+      timeout: 10_000
+    }, (response) => {
+      const chunks: Buffer[] = [];
+      let size = 0;
+      response.on('data', (chunk) => {
+        const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        size += buffer.length;
+        if (size > MAX_TELEGRAM_FILE_BYTES) {
+          req.destroy(new Error('Telegram file is too large'));
+          return;
+        }
+        chunks.push(buffer);
+      });
+      response.on('error', reject);
+      response.on('end', () => resolve({ status: response.statusCode ?? 0, data: Buffer.concat(chunks) }));
+    });
+    req.on('timeout', () => req.destroy(new Error('Telegram file request timeout')));
+    req.on('error', reject);
+    req.end();
   });
 }
 
@@ -140,13 +175,55 @@ export async function getTelegramBotInfo(token: string): Promise<TelegramBotInfo
   return value;
 }
 
+/** Возвращает file_id аватарки канала; пустая строка значит, что аватарки нет. */
+export async function getTelegramChatPhotoFileId(token: string, chatId: string): Promise<string> {
+  const chat = await botCall<{ photo?: TelegramChatPhoto }>(token, 'getChat', { chat_id: chatId });
+  return chat.photo?.big_file_id ?? chat.photo?.small_file_id ?? '';
+}
+
+export async function downloadTelegramFile(token: string, fileId: string): Promise<{ data: Buffer; contentType: string }> {
+  if (!fileId) {
+    throw new DomainError('Аватарка канала не найдена.', { status: 404, code: 'TELEGRAM_PHOTO_NOT_FOUND' });
+  }
+  const file = await botCall<{ file_path?: string }>(token, 'getFile', { file_id: fileId });
+  const filePath = file.file_path ?? '';
+  // Telegram возвращает относительный путь вида photos/file_1.jpg; не даём ему выйти за пределы файлового хранилища.
+  if (!filePath || filePath.split('/').some((part) => !/^[A-Za-z0-9._-]+$/.test(part) || part === '.' || part === '..')) {
+    throw new DomainError('Telegram вернул некорректный путь к файлу.', { status: 502, code: 'TELEGRAM_FILE_INVALID' });
+  }
+
+  let agent: SocksProxyAgent | undefined;
+  try {
+    agent = botApiAgent();
+  } catch (error) {
+    console.error('Telegram Bot API proxy config failed', error instanceof Error ? error.message : error);
+    throw new DomainError('Прокси Telegram настроен неверно. Проверьте TELEGRAM_PROXY_*.', {
+      status: 503,
+      code: 'TELEGRAM_PROXY_INVALID'
+    });
+  }
+  let response: { status: number; data: Buffer };
+  try {
+    response = await telegramFileRequest(`https://api.telegram.org/file/bot${token}/${filePath}`, agent);
+  } catch (error) {
+    console.error('Telegram file download failed', error instanceof Error ? error.message : error);
+    throw new DomainError('Не удалось загрузить аватарку из Telegram.', { status: 502, code: 'TELEGRAM_FILE_UNAVAILABLE' });
+  }
+  if (response.status !== 200 || !response.data.length) {
+    throw new DomainError('Не удалось загрузить аватарку из Telegram.', { status: 502, code: 'TELEGRAM_FILE_UNAVAILABLE' });
+  }
+  const lower = filePath.toLowerCase();
+  const contentType = lower.endsWith('.png') ? 'image/png' : lower.endsWith('.webp') ? 'image/webp' : 'image/jpeg';
+  return { data: response.data, contentType };
+}
+
 export async function resolveTelegramChannel(token: string, input: unknown): Promise<ResolvedTelegramChannel> {
   const ref = normalizeTelegramChannelRef(input);
   const bot = await getTelegramBotInfo(token);
 
-  let chat: { id: number; type: string; title?: string; username?: string };
+  let chat: { id: number; type: string; title?: string; username?: string; photo?: TelegramChatPhoto };
   try {
-    chat = await botCall<{ id: number; type: string; title?: string; username?: string }>(token, 'getChat', { chat_id: ref });
+    chat = await botCall<{ id: number; type: string; title?: string; username?: string; photo?: TelegramChatPhoto }>(token, 'getChat', { chat_id: ref });
   } catch (error) {
     if (error instanceof DomainError) throw error;
     if (error instanceof BotApiError && (error.code === 400 || error.code === 403)) {
@@ -192,7 +269,8 @@ export async function resolveTelegramChannel(token: string, input: unknown): Pro
     externalId: String(chat.id),
     title: chat.title || chat.username || String(chat.id),
     handle: chat.username ? '@' + chat.username : '',
-    canPost: true
+    canPost: true,
+    photoFileId: chat.photo?.big_file_id ?? chat.photo?.small_file_id ?? ''
   };
 }
 

@@ -3,7 +3,7 @@ import { assertContentPlanPublishAccess } from './contentPlanAccess.js';
 import { MAX_VK_PHOTOS, postMediaIds } from './contentPlanAttachments.js';
 import { normalizeTelegramRichText } from './telegramRichText.js';
 import { randomUUID } from 'node:crypto';
-import { deleteVkPost, vkPhotoEnabled } from './vkContentPlanService.js';
+import { deleteVkPost, listVkGroups, vkPhotoEnabled } from './vkContentPlanService.js';
 import { confirmMedia, mediaEnabled, mediaReadUrl } from './contentPlanMedia.js';
 import mongoose from 'mongoose';
 import { DomainError } from '../errors/domainError.js';
@@ -12,7 +12,7 @@ import { ContentPlanChannelModel } from '../models/ContentPlanChannel.js';
 import { ContentPlanPostModel, type ContentPlanStatus } from '../models/ContentPlanPost.js';
 import { UserModel } from '../models/User.js';
 import { decryptBotToken, encryptBotToken, botTokenLooksValid } from './contentPlanSecrets.js';
-import { deleteTelegramMessage, getTelegramBotInfo, resolveTelegramChannel } from './telegramBotClient.js';
+import { deleteTelegramMessage, downloadTelegramFile, getTelegramBotInfo, getTelegramChatPhotoFileId, resolveTelegramChannel } from './telegramBotClient.js';
 
 const TEXT_LIMITS: Record<'vk' | 'telegram', number> = { telegram: 4096, vk: 16000 };
 
@@ -71,6 +71,7 @@ export type ContentPlanChannelDto = {
   platform: 'vk' | 'telegram';
   title: string;
   handle: string;
+  avatar: string;
   status: 'connected' | 'needs_reauth' | 'error';
   canPost: boolean;
   error: string;
@@ -123,12 +124,15 @@ export function toPostDto(doc: any): ContentPlanPostDto {
   };
 }
 
-function toDto(doc: { _id: mongoose.Types.ObjectId; platform: 'vk' | 'telegram'; title: string; handle?: string; status: 'connected' | 'needs_reauth' | 'error'; canPost: boolean; error?: string; writingRules?: string; imageRules?: string }): ContentPlanChannelDto {
+function toDto(doc: { _id: mongoose.Types.ObjectId; platform: 'vk' | 'telegram'; title: string; handle?: string; avatarUrl?: string; avatarFileId?: string; status: 'connected' | 'needs_reauth' | 'error'; canPost: boolean; error?: string; writingRules?: string; imageRules?: string }): ContentPlanChannelDto {
   return {
     id: String(doc._id),
     platform: doc.platform,
     title: doc.title,
     handle: doc.handle ?? '',
+    avatar: doc.platform === 'vk'
+      ? doc.avatarUrl ?? ''
+      : doc.avatarFileId ? `/api/content-plan/channels/${String(doc._id)}/avatar` : '',
     status: doc.status,
     canPost: doc.canPost,
     error: doc.error ?? '',
@@ -248,7 +252,59 @@ export async function getBotTokenForChannel(channel: any): Promise<{ token: stri
 
 export async function listChannels(userId: string): Promise<ContentPlanChannelDto[]> {
   const docs = await ContentPlanChannelModel.find({ userId }).sort({ createdAt: 1 }).lean();
+  await fillMissingChannelAvatars(userId, docs);
   return docs.map(toDto);
+}
+
+const AVATAR_RETRY_MS = 60 * 60 * 1000;
+const AVATAR_CACHE_TTL_MS = 60 * 60 * 1000;
+const avatarCache = new Map<string, { data: Buffer; contentType: string; expiresAt: number }>();
+
+/**
+ * Добирает аватарки для каналов, подключённых до появления этой возможности.
+ * Сеть не должна ломать загрузку списка: при ошибке оставляем заглушку и пробуем снова через час.
+ */
+async function fillMissingChannelAvatars(userId: string, docs: any[]): Promise<void> {
+  const now = Date.now();
+  const due = (doc: any) => !doc.avatarCheckedAt || now - new Date(doc.avatarCheckedAt).getTime() >= AVATAR_RETRY_MS;
+  const markChecked = async (doc: any, update: Record<string, unknown>) => {
+    const checkedAt = new Date();
+    doc.avatarCheckedAt = checkedAt;
+    try {
+      await ContentPlanChannelModel.updateOne({ _id: doc._id, userId }, { $set: { ...update, avatarCheckedAt: checkedAt } });
+    } catch {
+      // Аватарка не критична для работы контент-плана.
+    }
+  };
+
+  const vkDocs = docs.filter((doc) => doc.platform === 'vk' && !doc.avatarUrl && due(doc));
+  if (vkDocs.length) {
+    let photos = new Map<string, string>();
+    try {
+      const items = await listVkGroups(userId);
+      photos = new Map(items.items.map((item) => [String(item.id), item.photo]));
+    } catch {
+      // Нет токена ВК или ВК недоступен — оставим заглушку.
+    }
+    await Promise.all(vkDocs.map(async (doc) => {
+      const avatarUrl = photos.get(String(doc.externalId)) ?? '';
+      if (avatarUrl) doc.avatarUrl = avatarUrl;
+      await markChecked(doc, avatarUrl ? { avatarUrl } : {});
+    }));
+  }
+
+  const telegramDocs = docs.filter((doc) => doc.platform === 'telegram' && !doc.avatarFileId && due(doc));
+  await Promise.all(telegramDocs.map(async (doc) => {
+    let avatarFileId = '';
+    try {
+      const bot = await getBotTokenForChannel(doc);
+      avatarFileId = await getTelegramChatPhotoFileId(bot.token, doc.externalId);
+    } catch {
+      // Бот отключён или Telegram недоступен — покажем логотип площадки.
+    }
+    if (avatarFileId) doc.avatarFileId = avatarFileId;
+    await markChecked(doc, avatarFileId ? { avatarFileId } : {});
+  }));
 }
 
 export async function connectTelegramChannel(userId: string, ref: unknown): Promise<ContentPlanChannelDto> {
@@ -261,6 +317,8 @@ export async function connectTelegramChannel(userId: string, ref: unknown): Prom
         botId: bot._id,
         title: resolved.title,
         handle: resolved.handle,
+        avatarFileId: resolved.photoFileId,
+        avatarCheckedAt: new Date(),
         status: 'connected',
         canPost: true,
         lastCheckedAt: new Date(),
@@ -292,6 +350,21 @@ export async function getOwnedChannel(userId: string, channelId: unknown) {
     throw new DomainError('Канал не найден.', { status: 404, code: 'CONTENT_PLAN_CHANNEL_NOT_FOUND' });
   }
   return channel;
+}
+
+/** Аватарка Telegram-канала отдаётся только владельцу канала и без раскрытия токена бота. */
+export async function getChannelAvatar(userId: string, channelId: unknown): Promise<{ data: Buffer; contentType: string } | null> {
+  const channel = await getOwnedChannel(userId, channelId);
+  if (channel.platform !== 'telegram' || !channel.avatarFileId) return null;
+  const cacheKey = `${String(channel._id)}:${channel.avatarFileId}`;
+  const cached = avatarCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return cached;
+  const bot = await getBotTokenForChannel(channel);
+  const avatar = await downloadTelegramFile(bot.token, channel.avatarFileId);
+  if (avatarCache.size >= 100) avatarCache.clear();
+  const value = { ...avatar, expiresAt: Date.now() + AVATAR_CACHE_TTL_MS };
+  avatarCache.set(cacheKey, value);
+  return value;
 }
 
 async function ownedChannel(userId: string, channelId: unknown) {

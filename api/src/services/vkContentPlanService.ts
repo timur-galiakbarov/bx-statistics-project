@@ -103,6 +103,8 @@ export async function connectVkGroup(userId: string, groupId: unknown, community
         accessTokenEncrypted: encryptContentPlanSecret(token),
         title: String(group.name ?? 'Группа ВК'),
         handle: screenName ? 'vk.com/' + screenName : '',
+        avatarUrl: String(group.photo_200 ?? ''),
+        avatarCheckedAt: new Date(),
         status: 'connected',
         canPost: true,
         lastCheckedAt: new Date(),
@@ -116,6 +118,7 @@ export async function connectVkGroup(userId: string, groupId: unknown, community
     platform: 'vk' as const,
     title: doc.title,
     handle: doc.handle ?? '',
+    avatar: doc.avatarUrl ?? '',
     status: doc.status,
     canPost: doc.canPost,
     error: doc.error ?? ''

@@ -17,6 +17,12 @@ const schema = new Schema(
     imageRules: { type: String, default: '' },
     writingRules: { type: String, default: '' },
     handle: { type: String, default: '' },
+    // Аватарка сообщества ВК: прямой URL из photo_200.
+    avatarUrl: { type: String, default: '' },
+    // Файл аватарки Telegram-канала, который бот получил через getChat.
+    avatarFileId: { type: String, default: '' },
+    // Когда последний раз пытались получить аватарку, чтобы не дёргать соцсеть на каждый запрос.
+    avatarCheckedAt: { type: Date, default: null },
     status: { type: String, enum: ['connected', 'needs_reauth', 'error'], default: 'connected' },
     canPost: { type: Boolean, default: true },
     lastCheckedAt: { type: Date, default: null },

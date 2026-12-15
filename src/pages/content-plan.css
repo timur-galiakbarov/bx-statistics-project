@@ -2607,6 +2607,9 @@
 .cp-destination-copy small, .cp-destination-copy span { color: #66717e; font-size: 12px; }
 .cp-destination-copy strong { font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
 .cp-destination > button { flex: none; }
+.cp-channel-avatar { display: block; flex: 0 0 40px; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #e9ecef; }
+.cp-channel-avatar-fallback { display: inline-grid; place-items: center; }
+.cp-destination .cp-channel-avatar { flex-basis: 36px; width: 36px; height: 36px; }
 .cp-compact-compose { display: grid; gap: 12px; min-width: 0; }
 .cp-compact-heading, .cp-composer-tools, .cp-composer-tools > div { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .cp-compact-heading { justify-content: space-between; gap: 12px; }
@@ -2691,7 +2694,7 @@
 .cp-channel-dialog .cp-field input { box-sizing: border-box; width: 100%; padding: 10px 12px; border: 1px solid #dce1e5; border-radius: 8px; background: #fff; color: #344154; font: inherit; }
 .cp-channel-dialog-list { display: grid; gap: 4px; padding: 0 12px 12px; min-height: 0; overflow-y: auto; }
 .cp-page .cp-channel-choice { display: flex; align-items: center; gap: 12px; padding: 12px; width: 100%; border: 0; border-radius: 8px; background: #fff; color: #344154; text-align: left; }
-.cp-channel-choice > span { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.cp-channel-choice > span:not(.cp-channel-avatar) { flex: 1; min-width: 0; display: grid; gap: 3px; }
 .cp-channel-choice strong { font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
 .cp-channel-choice small { font-size: 12px; color: #66717e; }
 .cp-channel-choice > svg { flex: none; }

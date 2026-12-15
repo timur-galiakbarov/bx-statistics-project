@@ -108,6 +108,7 @@
 }
 
 .cp-filter {
+  --cp-filter-bg: #fff;
   align-items: center;
   background: #fff;
   border: 1px solid #e0e5e2;
@@ -123,21 +124,26 @@
 }
 
 .cp-filter:hover {
+  --cp-filter-bg: #f0f1f3;
   background: #f0f1f3;
   color: #20332f;
 }
 
 .cp-filter[aria-pressed="true"] {
+  --cp-filter-bg: #344154;
   background: #344154;
   color: #fff;
   font-weight: 600;
 }
 
-.cp-filter[aria-pressed="true"]:hover { background: #293547; }
+.cp-filter[aria-pressed="true"]:hover { --cp-filter-bg: #293547; background: #293547; }
 .cp-filter > svg { flex-shrink: 0; }
 .cp-page .cp-filter:focus-visible { outline: 2px solid #74808d; outline-offset: 3px; }
 .cp-filter > span { overflow-wrap: anywhere; min-width: 0; }
 .cp-filter .cp-platform-icon { flex-shrink: 0; }
+.cp-filter .cp-channel-avatar { flex: 0 0 20px; width: 20px; height: 20px; }
+.cp-filter .cp-channel-avatar-fallback .cp-platform-icon { flex: 0 0 14px; width: 14px; height: 14px; }
+.cp-filter .cp-channel-badge { right: -2px; bottom: -2px; width: 10px; height: 10px; box-shadow: 0 0 0 1.5px var(--cp-filter-bg, #fff); }
 
 .cp-month {
   align-items: center;

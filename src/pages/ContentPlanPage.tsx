@@ -1777,7 +1777,7 @@ function ContentPlanWorkspace({ adminOnly, userId }: { adminOnly: boolean; userI
               </button>
               {meta.channels.map((channel) => (
                 <button key={channel.id} type="button" className="cp-filter" aria-pressed={filter === channel.id} onClick={() => setFilter(channel.id)}>
-                  <PlatformIcon platform={channel.platform} />
+                  <ChannelAvatar badge channel={channel} />
                   <span>{channel.title}</span>
                   {filter === channel.id && <Check size={16} aria-hidden="true" />}
                 </button>

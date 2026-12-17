@@ -23,6 +23,7 @@ import {
   ExternalLink,
   List,
   ImagePlus,
+  ImageOff,
   Plus,
   Pencil,
   Send,
@@ -57,7 +58,13 @@ function PlatformName({ platform }: { platform: 'vk' | 'telegram' }) {
 function PostThumbnail({ post }: { post: PlanPost }) {
   const url = postDisplayPhotos(post)[0]?.url;
   const [failedUrl, setFailedUrl] = useState<string>();
-  if (!url || url === failedUrl) return null;
+  if (!url || url === failedUrl) {
+    return (
+      <span className="cp-post-thumbnail cp-post-thumbnail-placeholder" role="img" aria-label="Нет изображения">
+        <ImageOff aria-hidden="true" />
+      </span>
+    );
+  }
   return <img className="cp-post-thumbnail" src={url} alt="Превью изображения поста" loading="lazy" onError={() => setFailedUrl(url)} />;
 }
 

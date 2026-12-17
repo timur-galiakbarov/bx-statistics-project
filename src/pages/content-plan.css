@@ -2478,12 +2478,15 @@
 .cp-post-channel.cp-platform-line,
 .cp-list-content .cp-platform-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .cp-post-thumbnail { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 5px; background: #f2f5f3; }
+.cp-post-thumbnail-placeholder { display: flex; align-items: center; justify-content: center; color: #92a097; }
+.cp-post-thumbnail-placeholder svg { width: 28px; height: 28px; }
 .cp-list-summary { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .cp-list-summary .cp-post-thumbnail { width: 72px; height: 72px; flex: 0 0 72px; }
 .cp-list-copy { display: grid; gap: 6px; min-width: 0; }
 @media (max-width: 600px) {
   .cp-list-summary { gap: 8px; }
   .cp-list-summary .cp-post-thumbnail { width: 52px; height: 52px; flex-basis: 52px; }
+  .cp-list-summary .cp-post-thumbnail-placeholder svg { width: 20px; height: 20px; }
 }
 
 /* Channel connections use the service's neutral surfaces and green actions. */

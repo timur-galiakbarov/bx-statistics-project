@@ -1,3 +1,4 @@
+import { VkStatsNotice } from '../components/VkStatsNotice';
 import { vkSearchQuery } from '../utils/sourceQuery';
 import { ArrowDown, ArrowUp, CalendarClock, CalendarDays, Check, CircleHelp, ExternalLink, GripVertical, Heart, LockKeyhole, MessageCircle, MoreHorizontal, Plus, RefreshCw, Share2, Trash2, Users } from 'lucide-react';
 import { IconButton } from '@alfalab/core-components-icon-button';
@@ -234,6 +235,7 @@ export function DashboardPage({ groups, hasPaidAccess, isTrialActive, freeGroups
     .map((group) => `${group.platform}:${group.externalId}`);
   const managementProps = { platform, setPlatform: (next: Platform) => { setPlatform(next); setResults([]); setSearchError(''); }, query, setQuery: updateQuery, searchError, isSearching, results, search, add, isVkGroupsLoading, managedVkGroups, subscribedVkGroups, savedGroupIds };
   return <div className="page-grid dashboard-page">
+    {summary?.groups.some(item => item.vkStatsLimited) && <VkStatsNotice />}
     <div className="span-2 dashboard-top-row">
       <CommunitiesTable groups={trackedGroups} vkReports={vkReports} onAccountChanged={onGroupsChanged} summary={summary} period={period} customRange={customRange} hasPaidAccess={hasPaidAccess} onPeriodChange={setPeriod} onCustomRangeApply={setCustomRange} onAdd={() => openAddModal('tracked')} onRefresh={() => isPeriodReady && void loadSummary(true)} onReorder={async (groupIds) => { await apiPost('/api/account/groups/order', { groupIds }); await onGroupsChanged(); }} onRemove={remove} onSelect={(group) => navigate(group.platform === 'telegram' ? `/analytics?platform=telegram&channel=${encodeURIComponent(group.handle ?? group.externalId)}` : `/analytics?groupId=${encodeURIComponent(group.externalId)}&platform=${group.platform}`)} deletingGroupId={deletingGroupId} isRefreshing={isSummaryLoading} />
       <CompetitorsWidget groups={groups} locked={!hasPaidAccess} />

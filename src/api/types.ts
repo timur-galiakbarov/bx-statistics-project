@@ -178,6 +178,7 @@ export type VkListResponse<T> = {
 export type DashboardPeriod = 'today' | 'yesterday' | 'last7days' | 'last30days' | 'last90days' | 'currentMonth' | 'custom';
 
 export type DashboardSummaryItem = {
+  vkStatsLimited?: boolean;
   savedGroupId: string;
   source: string;
   platform: SocialPlatform;
@@ -310,6 +311,7 @@ export type VkChannelDebug = {
 export type AnalyticsPeriod = 'week' | 'twoWeek' | 'month' | 'currentMonth' | 'previousMonth' | 'custom';
 
 export type CommunityAnalytics = {
+  vkStatsLimited?: boolean;
   platform?: 'vk' | 'youtube' | 'telegram';
   period: {
     key: AnalyticsPeriod;

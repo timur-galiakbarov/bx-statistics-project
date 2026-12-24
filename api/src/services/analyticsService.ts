@@ -1,3 +1,4 @@
+import { partnerStatsForUser } from './partnerStatsPause.js';
 import { getVkAccessToken } from '../repositories/accountRepository.js';
 import { isVkStatsUnavailableError, VkApiError, vkApiRequest } from './vkClient.js';
 import { fetchContentStatsAllTime, fetchContentStatsByPeriod, fetchGeneralStatsByPeriod, fetchGeneralStatsTotal, type PartnerStatsRequest } from './partnerStatsClient.js';
@@ -340,7 +341,7 @@ async function optionalVkRequest<T>(
     return await request;
   } catch (error) {
     if (error instanceof VkApiError && error.vkCode !== 5) {
-      warnings.push(`${label}: ${error.message}`);
+      if (error.code !== 'VK_STATS_PAUSED') warnings.push(`${label}: ${error.message}`);
       return fallback;
     }
 
@@ -452,16 +453,17 @@ async function loadCommunityAnalytics(
     });
   }
 
+  const partner = partnerStatsForUser(userId);
   let statsUnavailable = false;
   let statsUnavailableReason: string | null = null;
   const stats = await getStatsForPeriod(accessToken, groupInfo.id, period, (reason) => {
     statsUnavailable = true;
     statsUnavailableReason = reason;
-  }, warnings);
+  }, warnings, partner.request);
   let previousStatsUnavailable = false;
   const previousStats = await getStatsForPeriod(accessToken, groupInfo.id, previousPeriod, () => {
     previousStatsUnavailable = true;
-  }, []);
+  }, [], partner.request);
 
   const WALL_PAGE_SIZE = 100;
   // A busy community can publish more than 1,000 posts within the compared periods.
@@ -500,12 +502,12 @@ async function loadCommunityAnalytics(
           contentIds: postIds,
           unixFrom: period.unixFrom,
           unixTo: period.unixTo
-        }), []),
+        }, partner.request), []),
         optionalVkRequest(warnings, 'Подписки и клики с постов', fetchContentStatsAllTime(accessToken, {
           ownerId: groupInfo.id,
           contentType: 'post',
           contentIds: postIds
-        }), [])
+        }, partner.request), [])
       ])
     : [[], []];
   const wallWithContentStats = {
@@ -621,6 +623,7 @@ async function loadCommunityAnalytics(
     },
     photos: photoSummary,
     videos: summarizeVideos(videos, period.unixFrom, period.unixTo),
+    ...(partner.limited && { vkStatsLimited: true }),
     warnings
   };
 }
@@ -628,7 +631,7 @@ async function loadCommunityAnalytics(
 export type CommunityAnalyticsResult = Awaited<ReturnType<typeof loadCommunityAnalytics>>;
 
 export function isCommunityAnalyticsCacheable(analytics: CommunityAnalyticsResult) {
-  return !analytics.stats.unavailable && analytics.stats.reach !== null &&
+  return !analytics.vkStatsLimited && !analytics.stats.unavailable && analytics.stats.reach !== null &&
     analytics.stats.reachSubscribers !== null && analytics.previous.stats !== null &&
     analytics.previous.stats.reach !== null;
 }

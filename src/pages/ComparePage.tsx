@@ -1,3 +1,4 @@
+import { VkStatsNotice } from '../components/VkStatsNotice';
 import { ArrowDownUp, BarChart3, BookmarkPlus } from 'lucide-react';
 import { FormEvent, Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { apiDelete, apiGet, apiPatch, apiPost } from '../api/client';
@@ -384,6 +385,7 @@ export function ComparePage({ groups, user }: Props) {
         </div>}
       </SourceSetup>
 
+      {compare?.items.some(item => item.analytics?.vkStatsLimited) && <VkStatsNotice />}
       {compare && (
         <div className="panel span-2">
           <div className="panel-header compact">

@@ -1,0 +1,81 @@
+import type { PartnerStatsRequest } from './partnerStatsClient.js';
+import { redis } from './redis.js';
+import { TtlCache } from './ttlCache.js';
+import { VkApiError, vkApiRequest } from './vkClient.js';
+
+const delays = [15, 60, 360].map(minutes => minutes * 60_000);
+const historyMs = 24 * 60 * 60_000;
+type Pause = { until: number; level: number };
+const local = new TtlCache<Pause | undefined>(historyMs, () => Date.now(), 10_000);
+const queues = new Map<string, Promise<void>>();
+
+async function readPause(key: string) {
+  const cached = local.get(key);
+  if (!redis.isReady || (cached && cached.until > Date.now())) return cached;
+  try {
+    const value = await redis.get(key);
+    if (!value) return cached;
+    const state: Pause = JSON.parse(value);
+    if (Number.isFinite(state.until) && Number.isInteger(state.level) && delays[state.level] && (!cached || state.until > cached.until)) {
+      local.set(key, state, state.until - delays[state.level] + historyMs - Date.now());
+      return state;
+    }
+  } catch {
+    // При сбое Redis отчёт продолжает работать с локальной паузой.
+  }
+  return cached;
+}
+
+async function savePause(key: string, state?: Pause) {
+  local.set(key, state);
+  if (!redis.isReady) return;
+  try {
+    if (state) await redis.set(key, JSON.stringify(state), { PX: historyMs });
+    else await redis.del(key);
+  } catch {
+    console.warn('vk_partner_stats_pause_storage_unavailable');
+  }
+}
+
+// Сравнение и главная запускают запросы параллельно. Проверяем паузу после
+// предыдущего ответа этого пользователя, в том числе между страницами одного отчёта.
+async function inOrder<T>(key: string, run: () => Promise<T>) {
+  const previous = queues.get(key);
+  let release!: () => void;
+  const current = new Promise<void>(resolve => { release = resolve; });
+  queues.set(key, current);
+  try {
+    await previous;
+    return await run();
+  } finally {
+    release();
+    if (queues.get(key) === current) queues.delete(key);
+  }
+}
+
+export function partnerStatsForUser(userId: string, send: PartnerStatsRequest = vkApiRequest) {
+  const key = 'vk:partnerStats:pause:' + userId;
+  let limited = false;
+  const request: PartnerStatsRequest = <T>(...args: Parameters<PartnerStatsRequest>) => inOrder(key, async () => {
+    const state = await readPause(key);
+    if (!state || state.until <= Date.now()) {
+      try {
+        const result = await send<T>(...args);
+        if (state) await savePause(key);
+        return result;
+      } catch (error) {
+        if (!(error instanceof VkApiError) || error.vkCode !== 9) throw error;
+        const level = Math.min((state?.level ?? -1) + 1, delays.length - 1);
+        await savePause(key, { level, until: Date.now() + delays[level] });
+        console.warn('vk_partner_stats_flood', JSON.stringify({
+          userId, groupId: error.groupId ?? null, method: args[0], vkCode: 9, pauseMinutes: delays[level] / 60_000
+        }));
+      }
+    }
+    limited = true;
+    throw new VkApiError('ВКонтакте временно ограничил запросы расширенной статистики', {
+      code: 'VK_STATS_PAUSED', status: 429, vkCode: 9
+    });
+  });
+  return { request, get limited() { return limited; } };
+}

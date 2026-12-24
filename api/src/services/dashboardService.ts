@@ -1,3 +1,4 @@
+import { partnerStatsForUser } from './partnerStatsPause.js';
 import { getGroups, getVkAccessToken } from '../repositories/accountRepository.js';
 import { DomainError } from '../errors/domainError.js';
 import type { SavedGroup, SocialPlatform } from '../store/types.js';
@@ -38,6 +39,7 @@ type VkWallResponse = {
 };
 
 export type DashboardSummaryItem = {
+  vkStatsLimited?: boolean;
   savedGroupId: string;
   source: string;
   platform: SocialPlatform;
@@ -383,11 +385,13 @@ async function buildDashboardSummaryItem(
       return { ...fallback, error: { code: 'VK_GROUP_NOT_FOUND', message: 'Группа не найдена.' } };
     }
 
+    const partner = partnerStatsForUser(userId);
     const stats = await loadVkDashboardStats(
       accessToken!,
       groupInfo.id,
       period,
-      includePremiumMetrics ? 'reach,views,subscribe_action,unsubscribe_action' : 'views,subscribe_action,unsubscribe_action'
+      includePremiumMetrics ? 'reach,views,subscribe_action,unsubscribe_action' : 'views,subscribe_action,unsubscribe_action',
+      partner.request
     );
     const statsUnavailable = stats.unavailable;
 
@@ -428,6 +432,7 @@ async function buildDashboardSummaryItem(
       // своего сообщества, даже если VK не вернул is_admin (каналы, владелец без подписки).
       isManagedByUser: isManagedByUser || !statsUnavailable,
       statsAvailable: !statsUnavailable,
+      ...(partner.limited && { vkStatsLimited: true }),
       growth: {
         total: stat.subscribed - stat.unsubscribed,
         subscribed: stat.subscribed,
@@ -449,7 +454,7 @@ async function buildDashboardSummaryItem(
 }
 
 export function isDashboardSummaryItemCacheable(item: DashboardSummaryItem) {
-  return !item.error && item.statsAvailable === true &&
+  return !item.vkStatsLimited && !item.error && item.statsAvailable === true &&
     (item.platform !== 'vk' || (item.reach.total !== null && item.reach.subscribers !== null));
 }
 

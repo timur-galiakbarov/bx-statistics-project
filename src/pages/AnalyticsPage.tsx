@@ -1,3 +1,4 @@
+import { VkStatsNotice } from '../components/VkStatsNotice';
 import { SurveyCard } from '../components/SurveyCard';
 import { CompetitorsPanel } from '../components/CompetitorsPanel';
 import {
@@ -658,6 +659,7 @@ function CommunityAnalyticsPage({
       {!isPlatformLocked && analyticsSection !== 'competitors' && period === 'custom' && <div className="panel span-2"><div className="custom-period-form"><div className="custom-period-fields"><CalendarInput className="custom-period-picker" client="desktop" label="Дата начала" maxDate={customDateToTimestamp ?? Date.now()} size={40} value={formatDatePickerValue(customDateFrom)} onChange={(_, { date }) => !Number.isNaN(date.getTime()) && setCustomDateFrom(formatIsoDate(date))} /><CalendarInput className="custom-period-picker" client="desktop" label="Дата окончания" maxDate={customPeriodEndMaxDate} minDate={customDateFromTimestamp} size={40} value={formatDatePickerValue(customDateTo)} onChange={(_, { date }) => !Number.isNaN(date.getTime()) && setCustomDateTo(formatIsoDate(date))} /><Button className="custom-period-submit" client="desktop" disabled={!selectedGroup || !customDateFrom || !customDateTo || isLoadingAnalytics} size={40} type="button" view="primary" onClick={() => selectedGroup && loadAnalytics(selectedGroup, 'custom')}>Применить период</Button></div><span className="custom-period-hint">Можно выбрать период до {MAX_CUSTOM_PERIOD_DAYS} дней включительно.</span></div></div>}
     </>}
     {isLoadingAnalytics && <div className="panel span-2 analytics-loading" aria-live="polite" role="status"><div><strong>Готовим аналитику</strong><span>{activeLoadingSteps[analyticsLoadingStep].label}</span></div><div aria-label={activeLoadingSteps[analyticsLoadingStep].label} className="analytics-loading-progress" role="progressbar"><span /></div></div>}
+    {analytics?.vkStatsLimited && !isLoadingAnalytics && analyticsSection !== 'competitors' && <VkStatsNotice />}
     {analytics && !isLoadingAnalytics && isPreview && <AnalyticsPreviewView analytics={analytics} section={analyticsSection} reportPass={reportPass} isActivatingPass={isActivatingPass} onActivatePass={activateReportPass} />}
     {analytics && !isLoadingAnalytics && !isPreview && <>
       {analyticsSection === 'competitors' && <CompetitorsPanel platform={analytics.platform ?? 'vk'} sourceId={analytics.group.externalId ?? analytics.group.id} sourceName={analytics.group.name} />}
@@ -672,9 +674,11 @@ function CommunityAnalyticsPage({
           <h2>Динамика видимости</h2>
           <p>{showReachChart
             ? 'Вы управляете этим сообществом. Показываем охват по дням из статистики VK.'
-            : analytics.group.isManagedByCurrentUser
-              ? 'Вы управляете этим сообществом, но доступ к статистике VK не предоставлен. Показываем средние просмотры поста.'
-              : 'Для сообществ, которыми вы не управляете, показываем средние просмотры поста по открытым данным публикаций.'}</p>
+            : analytics.vkStatsLimited
+              ? 'Пока охват недоступен, показываем средние просмотры поста по открытым данным публикаций.'
+              : analytics.group.isManagedByCurrentUser
+                ? 'Вы управляете этим сообществом, но доступ к статистике VK не предоставлен. Показываем средние просмотры поста.'
+                : 'Для сообществ, которыми вы не управляете, показываем средние просмотры поста по открытым данным публикаций.'}</p>
         </div></div>
         {hasVisibilityData ? <Suspense fallback={<div className="empty-state">Загружаем график...</div>}>
           <AnalyticsChart

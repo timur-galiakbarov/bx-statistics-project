@@ -1,3 +1,4 @@
+import { partnerStatsForUser } from '../services/partnerStatsPause.js';
 import { searchVkGroups } from '../services/vkGroupSearch.js';
 import { Router } from 'express';
 import { env } from '../config/env.js';
@@ -263,7 +264,7 @@ vkRouter.get('/groups/:groupId/channel-debug', requireUser, requireActiveAccess,
             contentIds: postIds,
             unixFrom: debugUnixFrom,
             unixTo: debugUnixTo
-          })
+          }, partnerStatsForUser(req.user!.id).request)
         )
       : null;
     const stats = await optionalVkDebugRequest(
@@ -273,7 +274,7 @@ vkRouter.get('/groups/:groupId/channel-debug', requireUser, requireActiveAccess,
         ownerId: resolvedGroupId,
         unixFrom: debugUnixFrom,
         unixTo: debugUnixTo
-      })
+      }, partnerStatsForUser(req.user!.id).request)
     );
 
     res.json({
@@ -392,7 +393,7 @@ vkRouter.get('/groups/:groupId/stats', requireUser, requireActiveAccess, async (
       ownerId: Number(req.params.groupId),
       unixFrom,
       unixTo
-    });
+    }, partnerStatsForUser(req.user!.id).request);
 
     res.json({ success: true, data });
   } catch (error) {

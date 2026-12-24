@@ -59,6 +59,7 @@ export function isVkPermissionDeniedError(error: unknown): error is VkApiError {
 export function isVkStatsUnavailableError(error: unknown): error is VkApiError {
   return (
     isVkPermissionDeniedError(error) ||
+    (error instanceof VkApiError && error.vkCode === 9) ||
     (error instanceof VkApiError && (error.vkCode === VK_INTERNAL_ERROR_CODE || error.vkCode === VK_UNKNOWN_METHOD_CODE))
   );
 }

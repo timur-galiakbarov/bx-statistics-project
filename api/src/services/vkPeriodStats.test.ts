@@ -99,6 +99,7 @@ test('аналитика не кеширует отказы и отсутств�
     previous: { stats: { reach: 10 } }
   } as CommunityAnalyticsResult;
   assert.equal(isCommunityAnalyticsCacheable(complete), true);
+  assert.equal(isCommunityAnalyticsCacheable({ ...complete, vkStatsLimited: true }), false);
   assert.equal(isCommunityAnalyticsCacheable({ ...complete, stats: { ...complete.stats, unavailable: true } }), false);
   assert.equal(isCommunityAnalyticsCacheable({ ...complete, stats: { ...complete.stats, reach: null } }), false);
   assert.equal(isCommunityAnalyticsCacheable({ ...complete, stats: { ...complete.stats, reachSubscribers: null } }), false);

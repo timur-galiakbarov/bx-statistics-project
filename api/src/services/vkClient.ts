@@ -20,6 +20,8 @@ export class VkApiError extends Error {
   status: number;
   code: string;
   vkCode?: number;
+  method?: string;
+  groupId?: string;
 
   constructor(message: string, options: { status?: number; code?: string; vkCode?: number } = {}) {
     super(message);
@@ -28,6 +30,20 @@ export class VkApiError extends Error {
     this.code = options.code ?? 'VK_API_ERROR';
     this.vkCode = options.vkCode;
   }
+}
+
+// Только разрешённые поля. Тело ошибки и параметры запроса могут содержать токен.
+export function describeVkFailure(error: VkApiError, userId: string | undefined, userToken: boolean) {
+  if (error.method) {
+    console.error('vk_api_error', JSON.stringify({
+      method: error.method, vkCode: error.vkCode ?? null,
+      userId: userId ?? null, groupId: error.groupId ?? null
+    }));
+  }
+  if (userToken && (error.vkCode === 5 || error.code === 'VK_TOKEN_REQUIRED')) {
+    return { code: 'VK_RECONNECT_REQUIRED', message: 'Чтобы продолжить, войдите через ВКонтакте ещё раз.', vkCode: error.vkCode };
+  }
+  return { code: error.code, message: error.message, vkCode: error.vkCode };
 }
 
 /** VK uses both 7 (permission denied) and 15 (access denied) for restricted data. */
@@ -110,6 +126,11 @@ export async function vkApiRequest<T>(
         continue;
       }
 
+      if (error instanceof VkApiError) {
+        error.method = method;
+        const id = String(params.group_id ?? params.owner_id ?? '');
+        if (/^-?[1-9]\d{0,14}$/.test(id)) error.groupId = id.replace(/^-/, '');
+      }
       throw error;
     }
   }

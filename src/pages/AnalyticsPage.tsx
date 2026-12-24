@@ -46,7 +46,7 @@ import { reachBreakdown } from '../utils/reachBreakdown';
 import { formatDate, MAX_CUSTOM_PERIOD_DAYS } from '../utils/date';
 import { appHref } from '../utils/appPaths';
 import { buildReportPath } from '../utils/reportFile';
-import { detectPlatform, normalizeVkQuery } from '../utils/sourceQuery';
+import { detectPlatform, matchesVkGroup, normalizeVkQuery, vkSearchQuery } from '../utils/sourceQuery';
 import { trackPdfReportOpen, trackPreviewUnlock, type PreviewUnlockTarget } from '../utils/visit';
 
 type ChartMetric = 'views' | 'activity' | 'comments' | 'engagement';
@@ -359,11 +359,11 @@ function CommunityAnalyticsPage({
         results = data.items.map((channel) => ({ id: channel.id, name: channel.name, platform: 'youtube', screen_name: channel.handle, photo_100: channel.photo, members_count: channel.followersCount, url: channel.url }));
         if (!results.length) setMessage('YouTube-каналы не найдены.');
       } else {
-        const data = await apiGet<VkListResponse<VkGroup>>(`/api/vk/groups/search?q=${encodeURIComponent(normalized)}&count=10`);
+        const data = await apiGet<VkListResponse<VkGroup>>(`/api/vk/groups/search?q=${encodeURIComponent(vkSearchQuery(text))}&count=10`);
         results = data.items.map((group) => ({ ...group, platform: 'vk' }));
         if (!results.length) setMessage('Сообщества не найдены.');
       }
-      const exactMatch = platform === 'vk' ? results.find((group) => group.screen_name?.toLowerCase() === normalized.toLowerCase()) : undefined;
+      const exactMatch = platform === 'vk' ? results.find((group) => matchesVkGroup(group, text)) : undefined;
       if (exactMatch || (openSingleResult && results.length)) {
         loadAnalytics(exactMatch ?? results[0]);
         return;

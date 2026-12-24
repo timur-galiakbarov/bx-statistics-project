@@ -1,6 +1,6 @@
 import { DomainError } from '../errors/domainError.js';
 import { getVkAccessToken } from '../repositories/accountRepository.js';
-import { vkApiRequest, VkApiError } from './vkClient.js';
+import { describeVkFailure, vkApiRequest, VkApiError } from './vkClient.js';
 import { getYoutubeChannelAnalytics } from './youtubeAnalyticsService.js';
 import { getTelegramChannelAnalytics } from './telegramClient.js';
 import { rememberViewedSource } from './snapshotService.js';
@@ -460,11 +460,7 @@ export async function getPostsAnalysis(userId: string, groupIdsValue: unknown, p
           groupId,
           group: null,
           summary: null,
-          error: {
-            code: error.code,
-            message: error.message,
-            vkCode: error.vkCode
-          }
+          error: describeVkFailure(error, userId, true)
         });
         continue;
       }

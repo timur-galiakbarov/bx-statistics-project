@@ -1,3 +1,4 @@
+import { vkSearchQuery } from '../utils/sourceQuery';
 import { ArrowDown, ArrowUp, CalendarClock, CalendarDays, Check, CircleHelp, ExternalLink, GripVertical, Heart, LockKeyhole, MessageCircle, MoreHorizontal, Plus, RefreshCw, Share2, Trash2, Users } from 'lucide-react';
 import { IconButton } from '@alfalab/core-components-icon-button';
 import { Input } from '@alfalab/core-components-input';
@@ -207,7 +208,7 @@ export function DashboardPage({ groups, hasPaidAccess, isTrialActive, freeGroups
         return;
       }
       const path = platform === 'youtube' ? '/api/youtube/channels/search' : '/api/vk/groups/search';
-      const items = (await apiGet<VkListResponse<SearchResult>>(`${path}?q=${encodeURIComponent(query.trim())}`)).items;
+      const items = (await apiGet<VkListResponse<SearchResult>>(`${path}?q=${encodeURIComponent(platform === 'vk' ? vkSearchQuery(query) : query.trim())}`)).items;
       setResults(items);
       if (!items.length) setSearchError(platform === 'youtube' ? 'YouTube-каналы не найдены.' : 'Сообщества не найдены.');
     } catch (error) {

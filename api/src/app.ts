@@ -25,7 +25,7 @@ import { vkRouter } from './routes/vk.js';
 import { youtubeRouter } from './routes/youtube.js';
 import { telegramRouter } from './routes/telegram.js';
 import { snapshotsRouter } from './routes/snapshots.js';
-import { VkApiError } from './services/vkClient.js';
+import { describeVkFailure, VkApiError } from './services/vkClient.js';
 import { DomainError } from './errors/domainError.js';
 import { redactInvitationTokens } from './services/invitationPrivacy.js';
 
@@ -68,7 +68,7 @@ export function createApp() {
   app.use('/api/snapshots', snapshotsRouter);
   app.use('/controllers', legacyRouter);
 
-  app.use((error: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  app.use((error: Error, req: express.Request, res: express.Response, _next: express.NextFunction) => {
     if (error instanceof DomainError) {
       res.status(error.status).json({
         success: false,
@@ -79,11 +79,10 @@ export function createApp() {
     }
 
     if (error instanceof VkApiError) {
-      res.status(error.status).json({
-        success: false,
-        error: error.code,
-        message: error.message,
-        vkCode: error.vkCode
+      const userTokenRoute = /^\/api\/(?:analytics\/community|vk\/groups|posts|compare|dashboard)(?:\/|$)/.test(req.path);
+      const failure = describeVkFailure(error, req.user?.id, userTokenRoute);
+      res.status(failure.code === 'VK_RECONNECT_REQUIRED' ? 409 : error.status).json({
+        success: false, error: failure.code, message: failure.message, vkCode: failure.vkCode
       });
       return;
     }

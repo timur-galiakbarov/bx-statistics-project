@@ -18,7 +18,7 @@ import {
 import { IconButton } from '@alfalab/core-components-icon-button';
 import { NavLink, Navigate, Route, Routes, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { apiGet, apiPost } from './api/client';
+import { apiGet, apiPost, vkReconnectEvent } from './api/client';
 import type { SavedGroup, User } from './api/types';
 import { isAccessActive } from './components/AccessLock';
 import { CompareShowcase, PostsShowcase } from './components/FeatureShowcase';
@@ -84,6 +84,12 @@ export function App() {
   const [groups, setGroups] = useState<SavedGroup[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isUnauthorized, setIsUnauthorized] = useState(false);
+  const [vkReconnect, setVkReconnect] = useState(false);
+  useEffect(() => {
+    const prompt = () => setVkReconnect(true);
+    window.addEventListener(vkReconnectEvent, prompt);
+    return () => window.removeEventListener(vkReconnectEvent, prompt);
+  }, []);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [contentPlanHeader, setContentPlanHeader] = useState<HTMLDivElement | null>(null);
   const [expiredAccessEnd, setExpiredAccessEnd] = useState<string>();
@@ -392,6 +398,13 @@ export function App() {
           )}
         </header>
 
+        {user && vkReconnect && (
+          <div className="form-message" role="alert">
+            Доступ к ВКонтакте нужно обновить.{' '}
+            <a href={`${import.meta.env.VITE_API_BASE ?? ''}/api/auth/vk/start`}>Переподключить ВК</a>{' '}
+            <button type="button" className="secondary-button" onClick={() => setVkReconnect(false)}>Закрыть</button>
+          </div>
+        )}
         {showVkReportPrompt && user?.vkReports && <VkReportPrompt settings={user.vkReports} onChanged={loadAccount} />}
         {!showVkReportPrompt && !wasVkReportPromptShownThisVisit() && hasPaidAccess && groups.length > 0 && <PushPrompt activeTo={user?.activeTo} isTrial={isTrialActive} />}
 

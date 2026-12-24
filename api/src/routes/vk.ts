@@ -1,3 +1,4 @@
+import { searchVkGroups } from '../services/vkGroupSearch.js';
 import { Router } from 'express';
 import { env } from '../config/env.js';
 import { requireActiveAccess } from '../middleware/access.js';
@@ -300,11 +301,9 @@ vkRouter.get('/groups/search', requireUser, async (req, res, next) => {
       return;
     }
 
-    const data = await vkApiRequest('groups.search', accessToken, {
-      q: query,
-      count: toPositiveInt(req.query.count, 20, 100),
-      offset: toPositiveInt(req.query.offset, 0, 1000)
-    });
+    const data = await searchVkGroups(
+      accessToken, query, toPositiveInt(req.query.count, 20, 100), toPositiveInt(req.query.offset, 0, 1000)
+    );
 
     trackActivity(req, 'source_search', { platform: 'vk', label: query });
     res.json({ success: true, data });

@@ -1,4 +1,4 @@
-import { VkApiError } from './vkClient.js';
+import { describeVkFailure, VkApiError } from './vkClient.js';
 import { getCommunityAnalytics } from './analyticsService.js';
 import { getYoutubeChannelAnalytics } from './youtubeAnalyticsService.js';
 import { rememberViewedSource } from './snapshotService.js';
@@ -64,11 +64,9 @@ export async function getCommunitiesCompare(userId: string, groupIdsValue: unkno
           groupId: externalId,
           platform,
           analytics: null,
-          error: {
-            code: error.code,
-            message: error.message,
-            ...(error instanceof VkApiError ? { vkCode: error.vkCode } : {})
-          }
+          error: error instanceof VkApiError
+            ? describeVkFailure(error, userId, true)
+            : { code: error.code, message: error.message }
         };
       }
 

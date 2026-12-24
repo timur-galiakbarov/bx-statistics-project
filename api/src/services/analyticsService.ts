@@ -339,7 +339,7 @@ async function optionalVkRequest<T>(
   try {
     return await request;
   } catch (error) {
-    if (error instanceof VkApiError) {
+    if (error instanceof VkApiError && error.vkCode !== 5) {
       warnings.push(`${label}: ${error.message}`);
       return fallback;
     }

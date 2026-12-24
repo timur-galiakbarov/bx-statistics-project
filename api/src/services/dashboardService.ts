@@ -1,7 +1,7 @@
 import { getGroups, getVkAccessToken } from '../repositories/accountRepository.js';
 import { DomainError } from '../errors/domainError.js';
 import type { SavedGroup, SocialPlatform } from '../store/types.js';
-import { isVkStatsUnavailableError, VkApiError, vkApiRequest } from './vkClient.js';
+import { describeVkFailure, isVkStatsUnavailableError, VkApiError, vkApiRequest } from './vkClient.js';
 import { fetchGeneralStatsByPeriod, fetchGeneralStatsTotal, type PartnerStatsRequest } from './partnerStatsClient.js';
 import { TtlCache } from './ttlCache.js';
 import { RedisJsonCache } from './redisJsonCache.js';
@@ -297,6 +297,7 @@ export async function loadVkDashboardStats(accessToken: string, ownerId: number,
 }
 
 async function buildDashboardSummaryItem(
+  userId: string,
   savedGroup: SavedGroup,
   period: ReturnType<typeof getPeriod>,
   accessToken: string | undefined,
@@ -441,7 +442,7 @@ async function buildDashboardSummaryItem(
     };
   } catch (error) {
     if (error instanceof VkApiError) {
-      return { ...fallback, error: { code: error.code, message: error.message, vkCode: error.vkCode } };
+      return { ...fallback, error: describeVkFailure(error, userId, true) };
     }
     return { ...fallback, error: { code: 'DASHBOARD_GROUP_FAILED', message: 'Не удалось получить статистику группы.' } };
   }
@@ -471,7 +472,7 @@ async function loadDashboardSummaryItem(
   const pending = pendingSummaryItems.get(pendingKey);
   if (pending) return pending;
 
-  const request = buildDashboardSummaryItem(savedGroup, period, accessToken, managedGroupIds, forceRefresh, includePremiumMetrics)
+  const request = buildDashboardSummaryItem(userId, savedGroup, period, accessToken, managedGroupIds, forceRefresh, includePremiumMetrics)
     .then(async (item) => {
       // Отказ VK и неполную статистику повторяем при следующей загрузке, а не через час.
       if (isDashboardSummaryItemCacheable(item)) await dashboardSummaryItemCache.set(cacheKey, item);

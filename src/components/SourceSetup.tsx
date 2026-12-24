@@ -5,7 +5,7 @@ import { Segment, SegmentedControl } from '@alfalab/core-components-segmented-co
 import { apiGet } from '../api/client';
 import type { ComparisonCollection, TelegramAnalytics, VkGroup, VkListResponse, YoutubeChannel } from '../api/types';
 import { PlatformSegmentTitle } from './PlatformSegmentTitle';
-import { normalizeVkQuery, type SourcePlatform } from '../utils/sourceQuery';
+import { matchesVkGroup, vkSearchQuery, type SourcePlatform } from '../utils/sourceQuery';
 import { plural } from '../utils/placements';
 
 export type SourceChannel = {
@@ -30,14 +30,13 @@ export async function searchSources(text: string, platform: SourcePlatform): Pro
     const data = await apiGet<VkListResponse<YoutubeChannel>>(`/api/youtube/channels/search?q=${encodeURIComponent(text.trim())}`);
     return data.items.map((item) => ({ id: item.id, name: item.name, platform: 'youtube', screen_name: item.handle, photo_100: item.photo, members_count: item.followersCount }));
   }
-  const data = await apiGet<VkListResponse<VkGroup>>(`/api/vk/groups/search?q=${encodeURIComponent(normalizeVkQuery(text))}&count=10`);
+  const data = await apiGet<VkListResponse<VkGroup>>(`/api/vk/groups/search?q=${encodeURIComponent(vkSearchQuery(text))}&count=10`);
   return data.items.map((item) => ({ ...item, platform: 'vk' }));
 }
 
 export function pickUnambiguousSource(results: SourceChannel[], text: string, platform: SourcePlatform, isLink: boolean) {
   if (platform === 'vk') {
-    const screenName = normalizeVkQuery(text).toLowerCase();
-    return results.find((item) => item.screen_name?.toLowerCase() === screenName);
+    return results.find((item) => matchesVkGroup(item, text));
   }
   return isLink ? results[0] : undefined;
 }

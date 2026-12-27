@@ -54,9 +54,9 @@ async function inOrder<T>(key: string, run: () => Promise<T>) {
 }
 
 export function partnerStatsForUser(userId: string, send: PartnerStatsRequest = vkApiRequest) {
-  const key = 'vk:partnerStats:pause:' + userId;
   let limited = false;
-  const request: PartnerStatsRequest = <T>(...args: Parameters<PartnerStatsRequest>) => inOrder(key, async () => {
+  const request: PartnerStatsRequest = <T>(...args: Parameters<PartnerStatsRequest>) => inOrder(userId, async () => {
+    const key = `vk:partnerStats:pause:${userId}:${args[0]}`;
     const state = await readPause(key);
     if (!state || state.until <= Date.now()) {
       try {

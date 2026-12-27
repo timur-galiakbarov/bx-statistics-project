@@ -27,6 +27,7 @@ import { isVkReportPromptDismissed, VkReportPrompt, wasVkReportPromptShownThisVi
 import { DashboardPage } from './pages/DashboardPage';
 import { AccountPage } from './pages/AccountPage';
 import { PaymentPage } from './pages/PaymentPage';
+import { loadAccountData, mergeCounts, refreshCounts } from './utils/accountLoading';
 import { getLegacyPaymentPath } from './utils/accountNavigation';
 import { AdCheckPage } from './pages/AdCheckPage';
 import { AdminPage } from './pages/AdminPage';
@@ -83,6 +84,9 @@ export function App() {
   const isSendingGoalsRef = useRef(false);
   const [groups, setGroups] = useState<SavedGroup[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [accountError, setAccountError] = useState(false);
+  const sessionVersion = useRef(0);
+  const countsVersion = useRef(0);
   const [isUnauthorized, setIsUnauthorized] = useState(false);
   const [vkReconnect, setVkReconnect] = useState(false);
   useEffect(() => {
@@ -99,31 +103,43 @@ export function App() {
   const analyticsUrl = useMemo(() => safeAnalyticsPath(location.pathname, location.search), [location.pathname, location.search]);
   const topMailLastUrlRef = useRef(analyticsUrl);
 
+  const clearAccount = useCallback(() => {
+    sessionVersion.current++;
+    setUser(null);
+    setGroups([]);
+    setAccountError(false);
+    setIsUnauthorized(true);
+  }, []);
+
   // Запросы обновления аккаунта идут по очереди: старый ответ не перетрёт свежий
   // и не вернёт приглашённого на дашборд из-за устаревшего contentPlanEnabled.
   const refreshAccount = useCallback(() => {
+    const session = sessionVersion.current;
+    const batch = ++countsVersion.current;
+    const current = () => session === sessionVersion.current;
     const task = accountQueue.current.catch(() => undefined).then(async () => {
-      try {
-        const [profile, nextGroups] = await Promise.all([
-          apiGet<{ user: User }>('/api/account/me'),
-          apiGet<SavedGroup[]>('/api/account/groups')
-        ]);
-        setUser(profile.user);
-        setGroups(nextGroups);
-        setIsUnauthorized(false);
-        return profile.user;
-      } catch {
-        setUser(null);
-        setGroups([]);
-        setIsUnauthorized(true);
+      if (!current()) return null;
+      const result = await loadAccountData(apiGet);
+      if (!current()) return null;
+      setIsLoading(false);
+      if (result.status === 'unauthorized') {
+        clearAccount();
         return null;
-      } finally {
-        setIsLoading(false);
       }
+      setIsUnauthorized(false);
+      setAccountError(result.status === 'error');
+      if (result.status !== 'ready') return null;
+
+      setUser(result.user);
+      setGroups(result.groups);
+      void refreshCounts(result.groups, apiGet, () => current() && batch === countsVersion.current, counts => {
+        setGroups(previous => mergeCounts(previous, counts));
+      }, clearAccount);
+      return result.user;
     });
     accountQueue.current = task;
     return task;
-  }, []);
+  }, [clearAccount]);
 
   const loadAccount = useCallback(async () => {
     await refreshAccount();
@@ -131,6 +147,7 @@ export function App() {
 
   useEffect(() => {
     void refreshAccount();
+    return () => { sessionVersion.current++; };
   }, [refreshAccount]);
 
   useEffect(() => {
@@ -269,9 +286,7 @@ export function App() {
 
   const logout = async () => {
     await apiPost('/api/auth/logout');
-    setUser(null);
-    setGroups([]);
-    setIsUnauthorized(true);
+    clearAccount();
   };
 
   const openInvitedCabinet = useCallback(async (ownerId: string) => {
@@ -321,6 +336,14 @@ export function App() {
   if (isUnauthorized) {
     return <LoginPage onDevLogin={loadAccount} />;
   }
+
+  const retryAccount = accountError && (
+    <div className="form-message" role="alert">
+      Не удалось загрузить данные аккаунта.{' '}
+      <button type="button" className="secondary-button" onClick={loadAccount}>Повторить</button>
+    </div>
+  );
+  if (!user) return <div className="boot">{retryAccount}</div>;
 
   if (location.pathname === '/login') {
     return <Navigate to={getAfterLoginPath(new URLSearchParams(location.search).get('next')) ?? '/dashboard'} replace />;
@@ -398,6 +421,7 @@ export function App() {
           )}
         </header>
 
+        {retryAccount}
         {user && vkReconnect && (
           <div className="form-message" role="alert">
             Доступ к ВКонтакте нужно обновить.{' '}

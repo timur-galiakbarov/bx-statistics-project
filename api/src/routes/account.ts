@@ -406,7 +406,23 @@ accountRouter.get('/groups', requireUser, async (req, res, next) => {
   try {
     const groups = await getGroups(req.user!.id);
     res.set('Cache-Control', 'no-store');
-    res.json({ success: true, data: await refreshSavedSourceCounts(req.user!.id, groups) });
+    res.json({ success: true, data: groups });
+  } catch (error) {
+    next(error);
+  }
+});
+
+accountRouter.get('/groups/counts', requireUser, async (req, res, next) => {
+  const ids = typeof req.query.ids === 'string' ? req.query.ids.split(',') : [];
+  if (!ids.length || ids.length > 12 || !ids.every(id => isValidObjectId(id))) {
+    res.status(400).json({ success: false, error: 'INVALID_GROUP_IDS' });
+    return;
+  }
+  try {
+    const groups = await getGroups(req.user!.id, undefined, ids);
+    const counts = await refreshSavedSourceCounts(req.user!.id, groups);
+    res.set('Cache-Control', 'no-store');
+    res.json({ success: true, data: counts });
   } catch (error) {
     next(error);
   }

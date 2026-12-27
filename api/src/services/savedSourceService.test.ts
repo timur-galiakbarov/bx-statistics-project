@@ -8,11 +8,11 @@ function source(platform: SavedGroup['platform'], id = '42'): SavedGroup {
 }
 
 test('заменяет сохранённую единицу на 74, сохраняет порядок и не меняет входные данные', async () => {
-  const groups = [source('vk'), source('telegram'), source('youtube')];
+  const groups = [source('vk'), source('telegram', '43'), source('youtube', '44')];
   const refresh = createSavedSourceRefresher(async () => 74);
   const result = await refresh('user', groups);
   assert.deepEqual(result.map((group) => group.membersCount), [74, 74, 74]);
-  assert.deepEqual(result.map((group) => group.platform), ['vk', 'telegram', 'youtube']);
+  assert.deepEqual(result.map(group => group.id), ['42', '43', '44']);
   assert.deepEqual(groups.map((group) => group.membersCount), [1, 1, 1]);
 });
 
@@ -21,9 +21,8 @@ test('ошибка одного источника не мешает остал�
     if (group.platform === 'vk') throw new Error('unavailable');
     return group.platform === 'telegram' ? 0 : null;
   });
-  const result = await refresh('user', [source('vk'), source('telegram'), { ...source('youtube'), followersCount: 1 }]);
-  assert.deepEqual(result.map((group) => group.membersCount), [1, 0, null]);
-  assert.equal(result[2].followersCount, null);
+  const result = await refresh('user', [source('vk'), source('telegram', '43'), { ...source('youtube', '44'), followersCount: 1 }]);
+  assert.deepEqual(result, [{ id: '43', membersCount: 0 }, { id: '44', membersCount: null }]);
 });
 
 test('объединяет одновременные запросы и кэширует счётчик отдельно для каждого пользователя', async () => {
@@ -32,7 +31,7 @@ test('объединяет одновременные запросы и кэши
   await Promise.all([refresh('user', [source('vk'), source('vk')]), refresh('user', [source('vk')])]);
   const result = await refresh('user', [{ ...source('vk'), name: 'Новое название' }]);
   assert.equal(calls, 1);
-  assert.equal(result[0].name, 'Новое название');
+  assert.deepEqual(result, [{ id: '42', membersCount: 74 }]);
   await refresh('another-user', [source('vk')]);
   assert.equal(calls, 2);
 });
@@ -40,6 +39,6 @@ test('объединяет одновременные запросы и кэши
 test('некорректный счётчик сохраняет старое значение и допускает повторную загрузку', async () => {
   let calls = 0;
   const refresh = createSavedSourceRefresher(async () => ++calls === 1 ? undefined : 74);
-  assert.equal((await refresh('user', [source('vk')]))[0].membersCount, 1);
+  assert.deepEqual(await refresh('user', [source('vk')]), []);
   assert.equal((await refresh('user', [source('vk')]))[0].membersCount, 74);
 });

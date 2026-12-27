@@ -4,6 +4,7 @@ import { TtlCache } from './ttlCache.js';
 import { vkRequest } from './vkSourceLoader.js';
 import { resolveYoutubeChannel } from './youtubeClient.js';
 
+type SourceCount = { id: string; membersCount: number | null };
 type CountLoader = (userId: string, group: SavedGroup) => Promise<number | null | undefined>;
 
 const loadCount: CountLoader = async (userId, group) => {
@@ -22,7 +23,7 @@ const loadCount: CountLoader = async (userId, group) => {
 
 // Обновляем только счётчики в ответе: порядок, права и сохранённые источники не меняются.
 export function createSavedSourceRefresher(loader: CountLoader = loadCount) {
-  const cache = new TtlCache<number | null>(5 * 60_000);
+  const cache = new TtlCache<number | null>(5 * 60_000, Date.now, 10_000);
   const pending = new Map<string, Promise<number | null | undefined>>();
 
   async function count(userId: string, group: SavedGroup) {
@@ -43,18 +44,18 @@ export function createSavedSourceRefresher(loader: CountLoader = loadCount) {
     return request;
   }
 
-  return async (userId: string, groups: SavedGroup[]): Promise<SavedGroup[]> => {
-    const result = [...groups];
+  return async (userId: string, groups: SavedGroup[]): Promise<SourceCount[]> => {
+    const result: SourceCount[] = [];
     let next = 0;
     await Promise.all(Array.from({ length: Math.min(3, groups.length) }, async () => {
       while (next < groups.length) {
         const index = next++;
         const group = groups[index];
         const value = await count(userId, group);
-        if (value !== undefined) result[index] = { ...group, membersCount: value, followersCount: value };
+        if (value !== undefined) result[index] = { id: group.id, membersCount: value };
       }
     }));
-    return result;
+    return result.filter(Boolean);
   };
 }
 

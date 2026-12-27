@@ -422,9 +422,10 @@ export async function getVkTokenStatus(userId: string) {
   };
 }
 
-export async function getGroups(userId: string, source?: SavedGroup['source']) {
+export async function getGroups(userId: string, source?: SavedGroup['source'], ids?: string[]) {
   const query = {
     userId,
+    ...(ids && { _id: { $in: ids } }),
     ...(source ? { source } : {})
   };
 

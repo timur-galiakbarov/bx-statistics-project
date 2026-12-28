@@ -3,7 +3,7 @@ import { redis } from './redis.js';
 import { TtlCache } from './ttlCache.js';
 import { VkApiError, vkApiRequest } from './vkClient.js';
 
-const delays = [15, 60, 360].map(minutes => minutes * 60_000);
+const delays = [15, 60, 90].map(minutes => minutes * 60_000);
 const historyMs = 24 * 60 * 60_000;
 type Pause = { until: number; level: number };
 const local = new TtlCache<Pause | undefined>(historyMs, () => Date.now(), 10_000);

@@ -1,3 +1,4 @@
+import { dashboardRowKey, takeDashboardRow } from '../utils/dashboardQueue';
 import { VkStatsNotice } from '../components/VkStatsNotice';
 import { vkSearchQuery } from '../utils/sourceQuery';
 import { ArrowDown, ArrowUp, CalendarClock, CalendarDays, Check, CircleHelp, ExternalLink, GripVertical, Heart, LockKeyhole, MessageCircle, MoreHorizontal, Plus, RefreshCw, Share2, Trash2, Users } from 'lucide-react';
@@ -131,12 +132,25 @@ export function DashboardPage({ groups, hasPaidAccess, isTrialActive, freeGroups
   const [deletingGroupId, setDeletingGroupId] = useState<string | null>(null);
   const [isSummaryLoading, setIsSummaryLoading] = useState(false);
   const summaryRequestId = useRef(0);
+  const visible = useRef(new Set<string>());
+  const rows = useRef(new Map<string, Promise<DashboardSummary>>());
+  const scope = useRef('');
+  const table = useRef<HTMLDivElement>(null);
   const loadSummary = async (forceRefresh = false) => {
     const requestId = ++summaryRequestId.current;
     const pendingGroups = groups.filter((group) => group.isTracked);
     setMessage(''); setIsSummaryLoading(true);
-    setSummary(null);
-    let nextGroupIndex = 0;
+    const nextScope = JSON.stringify([periodQuery, hasPaidAccess, new Date().toDateString()]);
+    if (forceRefresh || scope.current !== nextScope) {
+      rows.current.clear();
+      scope.current = nextScope;
+      setSummary(null);
+    } else {
+      const keys = new Set(pendingGroups.map(dashboardRowKey));
+      for (const key of rows.current.keys()) if (!keys.has(key)) rows.current.delete(key);
+      const ids = new Set(pendingGroups.map(group => group.id));
+      setSummary(current => current && ({ ...current, groups: current.groups.filter(item => ids.has(item.savedGroupId)) }));
+    }
     let failedGroups = 0;
 
     const updateItem = (item: DashboardSummaryItem, response?: DashboardSummary) => {
@@ -149,13 +163,20 @@ export function DashboardPage({ groups, hasPaidAccess, isTrialActive, freeGroups
 
     const worker = async () => {
       while (summaryRequestId.current === requestId) {
-        const group = pendingGroups[nextGroupIndex++];
+        const group = takeDashboardRow(pendingGroups, visible.current);
         if (!group) return;
         try {
-          const response = await apiGet<DashboardSummary>(`/api/dashboard/summary/groups/${encodeURIComponent(group.id)}?${periodQuery}${forceRefresh ? '&refresh=1' : ''}`);
+          const key = dashboardRowKey(group);
+          let request = rows.current.get(key);
+          if (!request) {
+            request = apiGet<DashboardSummary>(`/api/dashboard/summary/groups/${encodeURIComponent(group.id)}?${periodQuery}${forceRefresh ? '&refresh=1' : ''}`);
+            rows.current.set(key, request);
+          }
+          const response = await request;
           const item = response.groups[0];
           if (item) updateItem(item, response);
         } catch (error) {
+          if (summaryRequestId.current === requestId) rows.current.delete(dashboardRowKey(group));
           failedGroups += 1;
           updateItem(failedDashboardItem(group, error));
         }
@@ -187,8 +208,29 @@ export function DashboardPage({ groups, hasPaidAccess, isTrialActive, freeGroups
   }, [customRange]);
   const trackedGroupsKey = groups.filter((group) => group.isTracked).map((group) => `${group.id}:${group.externalId}:${group.platform}:${group.source}`).join(',');
   useEffect(() => {
+    const root = table.current;
+    if (!root || typeof IntersectionObserver === 'undefined') return;
+    const ids = visible.current;
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        const id = (entry.target as HTMLElement).dataset.rowId!;
+        if (entry.isIntersecting) ids.add(id);
+        else ids.delete(id);
+      }
+    });
+    const observeRows = () => {
+      observer.disconnect();
+      ids.clear();
+      root.querySelectorAll('[data-row-id]').forEach(row => observer.observe(row));
+    };
+    observeRows();
+    const changes = new MutationObserver(observeRows);
+    changes.observe(root, { childList: true });
+    return () => { changes.disconnect(); observer.disconnect(); ids.clear(); };
+  }, [trackedGroupsKey]);
+  useEffect(() => {
     if (trackedGroupsKey && isPeriodReady) void loadSummary();
-    else { summaryRequestId.current += 1; setSummary(null); setIsSummaryLoading(false); }
+    else { rows.current.clear(); summaryRequestId.current += 1; setSummary(null); setIsSummaryLoading(false); }
     return () => { summaryRequestId.current += 1; };
   }, [trackedGroupsKey, hasPaidAccess, periodQuery]);
   const search = async (event: FormEvent) => {
@@ -237,7 +279,7 @@ export function DashboardPage({ groups, hasPaidAccess, isTrialActive, freeGroups
   return <div className="page-grid dashboard-page">
     {summary?.groups.some(item => item.vkStatsLimited) && <VkStatsNotice />}
     <div className="span-2 dashboard-top-row">
-      <CommunitiesTable groups={trackedGroups} vkReports={vkReports} onAccountChanged={onGroupsChanged} summary={summary} period={period} customRange={customRange} hasPaidAccess={hasPaidAccess} onPeriodChange={setPeriod} onCustomRangeApply={setCustomRange} onAdd={() => openAddModal('tracked')} onRefresh={() => isPeriodReady && void loadSummary(true)} onReorder={async (groupIds) => { await apiPost('/api/account/groups/order', { groupIds }); await onGroupsChanged(); }} onRemove={remove} onSelect={(group) => navigate(group.platform === 'telegram' ? `/analytics?platform=telegram&channel=${encodeURIComponent(group.handle ?? group.externalId)}` : `/analytics?groupId=${encodeURIComponent(group.externalId)}&platform=${group.platform}`)} deletingGroupId={deletingGroupId} isRefreshing={isSummaryLoading} />
+      <CommunitiesTable tableRef={table} groups={trackedGroups} vkReports={vkReports} onAccountChanged={onGroupsChanged} summary={summary} period={period} customRange={customRange} hasPaidAccess={hasPaidAccess} onPeriodChange={setPeriod} onCustomRangeApply={setCustomRange} onAdd={() => openAddModal('tracked')} onRefresh={() => isPeriodReady && void loadSummary(true)} onReorder={async (groupIds) => { await apiPost('/api/account/groups/order', { groupIds }); await onGroupsChanged(); }} onRemove={remove} onSelect={(group) => navigate(group.platform === 'telegram' ? `/analytics?platform=telegram&channel=${encodeURIComponent(group.handle ?? group.externalId)}` : `/analytics?groupId=${encodeURIComponent(group.externalId)}&platform=${group.platform}`)} deletingGroupId={deletingGroupId} isRefreshing={isSummaryLoading} />
       <CompetitorsWidget groups={groups} locked={!hasPaidAccess} />
     </div>
     {freeGroupsDisabled
@@ -314,7 +356,7 @@ function CustomPeriodForm({ range, onApply }: { range: DateRange | null; onApply
   </div>;
 }
 
-function CommunitiesTable({ groups, vkReports, onAccountChanged, summary, period, customRange, hasPaidAccess, onPeriodChange, onCustomRangeApply, onAdd, onRefresh, onReorder, onRemove, onSelect, deletingGroupId, isRefreshing }: { groups: SavedGroup[]; vkReports?: VkReportSettings; onAccountChanged: () => Promise<void>; summary: DashboardSummary | null; period: DashboardPeriod; customRange: DateRange | null; hasPaidAccess: boolean; onPeriodChange: (period: DashboardPeriod) => void; onCustomRangeApply: (range: DateRange) => void; onAdd: () => void; onRefresh: () => void; onReorder: (groupIds: string[]) => Promise<void>; onRemove: (group: SavedGroup) => Promise<void>; onSelect: (group: SavedGroup) => void; deletingGroupId: string | null; isRefreshing: boolean }) {
+function CommunitiesTable({ tableRef, groups, vkReports, onAccountChanged, summary, period, customRange, hasPaidAccess, onPeriodChange, onCustomRangeApply, onAdd, onRefresh, onReorder, onRemove, onSelect, deletingGroupId, isRefreshing }: { tableRef: React.Ref<HTMLDivElement>; groups: SavedGroup[]; vkReports?: VkReportSettings; onAccountChanged: () => Promise<void>; summary: DashboardSummary | null; period: DashboardPeriod; customRange: DateRange | null; hasPaidAccess: boolean; onPeriodChange: (period: DashboardPeriod) => void; onCustomRangeApply: (range: DateRange) => void; onAdd: () => void; onRefresh: () => void; onReorder: (groupIds: string[]) => Promise<void>; onRemove: (group: SavedGroup) => Promise<void>; onSelect: (group: SavedGroup) => void; deletingGroupId: string | null; isRefreshing: boolean }) {
   const [ownershipFilter, setOwnershipFilter] = useState<'all' | 'mine' | 'other'>('all');
   const [orderedGroupIds, setOrderedGroupIds] = useState(groups.map((group) => group.id));
   const [draggedGroupId, setDraggedGroupId] = useState<string | null>(null);
@@ -388,15 +430,15 @@ function CommunitiesTable({ groups, vkReports, onAccountChanged, summary, period
     {period === 'custom' && <CustomPeriodForm range={customRange} onApply={onCustomRangeApply} />}
     <p className="communities-reorder-hint"><GripVertical size={16} />Перетащите источник за значок слева, чтобы изменить порядок.</p>
     {reorderError && <div className="form-message">{reorderError}</div>}
-    <div className="communities-table">
+    <div ref={tableRef} className="communities-table">
       <div className="communities-table-head"><span aria-label="Перемещение" /><span>Сеть</span><span>Сообщество</span><span>Участники</span><span className="communities-table-head-help">Прирост<GrowthHelp /></span><span>Просмотры</span><span>Охват подписчиков<br />Полный охват</span><span title="Реакции, репосты или пересылки и комментарии к публикациям периода">Активность</span><span aria-label="Действия" /></div>
       {visibleRows.length ? visibleRows.map(({ group, summaryItem, isManaged }) => {
         const membersCount = summaryItem?.membersCount ?? group.membersCount;
         const selectGroup = () => onSelect(group);
-        return <div className={`communities-table-row communities-table-row-action ${draggedGroupId === group.id ? 'is-dragging' : ''}`} key={group.id} onClick={selectGroup} onDragOver={(event) => event.preventDefault()} onDrop={() => void moveGroup(group.id)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectGroup(); } }} role="link" tabIndex={0}>
+        return <div className={`communities-table-row communities-table-row-action ${draggedGroupId === group.id ? 'is-dragging' : ''}`} key={group.id} data-row-id={group.id} onClick={selectGroup} onDragOver={(event) => event.preventDefault()} onDrop={() => void moveGroup(group.id)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectGroup(); } }} role="link" tabIndex={0}>
           <span className="communities-table-drag"><button aria-label={`Переместить ${group.name}`} draggable type="button" onClick={(event) => event.stopPropagation()} onDragEnd={() => setDraggedGroupId(null)} onDragStart={(event) => { event.stopPropagation(); event.dataTransfer.effectAllowed = 'move'; const row = event.currentTarget.closest<HTMLElement>('.communities-table-row'); if (row) { const preview = row.cloneNode(true) as HTMLElement; preview.classList.add('communities-table-drag-preview'); preview.style.width = `${row.getBoundingClientRect().width}px`; document.body.append(preview); event.dataTransfer.setDragImage(preview, 28, 28); requestAnimationFrame(() => preview.remove()); } setDraggedGroupId(group.id); }}><GripVertical size={18} /></button></span>
           <span className="communities-table-network"><PlatformIcon platform={group.platform} /></span>
-          <span className="communities-table-name">{group.platform === 'telegram' ? <TelegramAvatar src={summaryItem?.group.photo ?? group.photo} size={30} /> : group.photo ? <img src={group.photo} alt="" /> : <Users size={18} />}<span><strong>{group.name}</strong><small className={`communities-table-owner ${isManaged ? 'managed' : ''}`}><PlatformIcon platform={group.platform} mobile />{group.platform === 'youtube' ? 'YouTube-канал' : group.platform === 'telegram' ? 'Telegram-канал' : isManaged ? 'Моё сообщество' : 'Чужое сообщество'}</small></span></span>
+          <span className="communities-table-name">{group.platform === 'telegram' ? <TelegramAvatar src={summaryItem?.group.photo ?? group.photo} size={30} /> : group.photo ? <img src={group.photo} alt="" /> : <Users size={18} />}<span><strong>{group.name}</strong><small className={`communities-table-owner ${isManaged ? 'managed' : ''}`}><PlatformIcon platform={group.platform} mobile />{group.platform === 'youtube' ? 'YouTube-канал' : group.platform === 'telegram' ? 'Telegram-канал' : isManaged ? 'Моё сообщество' : 'Чужое сообщество'}</small>{summaryItem?.cachedMetricsAt && <small>Часть данных за {new Date(summaryItem.cachedMetricsAt).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</small>}</span></span>
           <MetricValue value={membersCount} loading={!summaryItem} />
           {group.platform !== 'vk' ? <SnapshotGrowthValue item={summaryItem} periodFrom={summary?.period.dateFrom} /> : <GrowthValue item={summaryItem} periodFrom={summary?.period.dateFrom} />}
           <MetricValue value={isStatsUnavailable(summaryItem) ? null : summaryItem?.traffic.views} loading={!summaryItem} />
@@ -476,7 +518,7 @@ function PairValue({ first, second, firstIcon: FirstIcon, secondIcon: SecondIcon
 
 function TripleValue({ item, loading, platform = 'vk' }: { item?: DashboardSummaryItem; loading: boolean; platform?: Platform }) {
   if (loading) return <MetricValue loading />;
-  if (item?.error) return <MetricValue />;
+  if (item?.error || item?.activityUnavailable) return <MetricValue />;
   return <span className="communities-table-triple"><span className="communities-reaction-values"><small title="Реакции"><Heart size={13} aria-label="Реакции" />{number(item?.activity.likes ?? 0)}</small><small title={platform === 'telegram' ? 'Пересылки' : 'Репосты'}><Share2 size={13} aria-label={platform === 'telegram' ? 'Пересылки' : 'Репосты'} />{platform === 'youtube' ? 'Недоступно' : number(item?.activity.reposts ?? 0)}</small><small title="Комментарии"><MessageCircle size={13} aria-label="Комментарии" />{number(item?.activity.comments ?? 0)}</small></span></span>;
 }
 

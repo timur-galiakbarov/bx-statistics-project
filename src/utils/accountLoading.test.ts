@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { SavedGroup } from '../api/types';
-import { loadAccountData, mergeCounts, refreshCounts } from './accountLoading';
+import { checkLoginSession, loadAccountData, mergeCounts, refreshCounts } from './accountLoading';
 
 const groups: SavedGroup[] = Array.from({ length: 190 }, (_, i) => ({
   id: String(i), externalId: String(i), vkGroupId: String(i), name: 'Group ' + i,
@@ -71,4 +71,19 @@ test('401 в активной фоновой загрузке прекращае
   await refreshCounts(groups, async () => { throw failure(401); }, () => true,
     () => assert.fail(), () => { logins++; });
   assert.equal(logins, 1);
+});
+
+test('старая вкладка видит вход в другой вкладке, новый OAuth нужен только при 401', async () => {
+  let loggedIn = false;
+  const get = async (path: string) => {
+    assert.equal(path, '/api/account/me');
+    if (!loggedIn) throw failure(401);
+    return { user: { id: 'existing' } };
+  };
+  assert.equal(await checkLoginSession(get), 'expired');
+  loggedIn = true;
+  assert.equal(await checkLoginSession(get), 'active');
+  for (const error of [failure(429), failure(504), new TypeError('network')]) {
+    assert.equal(await checkLoginSession(async () => { throw error; }), 'error');
+  }
 });

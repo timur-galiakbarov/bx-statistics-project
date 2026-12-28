@@ -40,6 +40,9 @@ type VkWallResponse = {
 
 export type DashboardSummaryItem = {
   vkStatsLimited?: boolean;
+  statsLimited?: boolean;
+  activityUnavailable?: boolean;
+  cachedMetricsAt?: string;
   savedGroupId: string;
   source: string;
   platform: SocialPlatform;
@@ -92,6 +95,7 @@ const DASHBOARD_SUMMARY_CACHE_TTL_MS = 60 * 60 * 1_000;
 // Старые записи могут содержать отказ VK или сумму дневных охватов вместо охвата за период.
 const dashboardSummaryCache = new RedisJsonCache<DashboardSummaryResult>('dashboard:summary:v2', DASHBOARD_SUMMARY_CACHE_TTL_MS);
 const dashboardSummaryItemCache = new RedisJsonCache<DashboardSummaryItem>('dashboard:summary-item:v2', DASHBOARD_SUMMARY_CACHE_TTL_MS);
+const lastVkSummary = new RedisJsonCache<{ at: string; item: DashboardSummaryItem }>('dashboard:last-vk:v1', 24 * DASHBOARD_SUMMARY_CACHE_TTL_MS);
 const managedGroupIdsCache = new TtlCache<Set<number>>(DASHBOARD_SUMMARY_CACHE_TTL_MS);
 const pendingSummaryItems = new Map<string, Promise<DashboardSummaryItem>>();
 const pendingManagedGroupIds = new Map<string, Promise<Set<number>>>();
@@ -180,12 +184,6 @@ function sumWallActivity(wall: VkWallResponse, unixFrom: number, unixTo: number)
     );
 }
 
-function delay(ms: number) {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-}
-
 function emptySummaryItem(savedGroupId: string, source: string, platform: SocialPlatform, groupId: string, name: string, isManagedByUser: boolean): DashboardSummaryItem {
   return {
     savedGroupId,
@@ -195,7 +193,7 @@ function emptySummaryItem(savedGroupId: string, source: string, platform: Social
       id: groupId,
       name
     },
-    membersCount: platform === 'vk' ? 0 : null,
+    membersCount: null,
     isManagedByUser,
     statsAvailable: null,
     growth: {
@@ -207,8 +205,8 @@ function emptySummaryItem(savedGroupId: string, source: string, platform: Social
       views: 0
     },
     reach: {
-      subscribers: 0,
-      total: 0
+      subscribers: null,
+      total: null
     },
     activity: {
       likes: 0,
@@ -375,9 +373,18 @@ async function buildDashboardSummaryItem(
   const fallback = emptySummaryItem(savedGroup.id, savedGroup.source, 'vk', groupId, savedGroup.name, isManagedByUser);
 
   try {
-    const groupInfoList = await vkApiRequest<VkGroupInfo[]>('groups.getById', accessToken!, {
+    let limited = false;
+    function onLimit(error: unknown) {
+      if (!(error instanceof VkApiError) || ![6, 9].includes(error.vkCode ?? 0)) throw error;
+      describeVkFailure(error, userId, true);
+      limited = true;
+    }
+    const groupInfoList: VkGroupInfo[] = await vkApiRequest<VkGroupInfo[]>('groups.getById', accessToken!, {
       group_id: groupId,
       fields: 'members_count,counters,description,photo_100,photo_200,screen_name'
+    }).catch(error => {
+      onLimit(error);
+      return [{ id: Number(groupId), name: savedGroup.name, members_count: savedGroup.membersCount ?? undefined } satisfies VkGroupInfo];
     });
     const groupInfo = groupInfoList[0];
 
@@ -386,22 +393,39 @@ async function buildDashboardSummaryItem(
     }
 
     const partner = partnerStatsForUser(userId);
+    let statsLimited = false;
+    let denied = false;
+    const request: PartnerStatsRequest = async <T>(...args: Parameters<PartnerStatsRequest>) => {
+      try {
+        return await partner.request<T>(...args);
+      } catch (error) {
+        if (error instanceof VkApiError) {
+          if (error.vkCode === 6 || error.vkCode === 9) statsLimited = true;
+          if (error.vkCode === 7 || error.vkCode === 15) denied = true;
+        }
+        throw error;
+      }
+    };
     const stats = await loadVkDashboardStats(
       accessToken!,
       groupInfo.id,
       period,
       includePremiumMetrics ? 'reach,views,subscribe_action,unsubscribe_action' : 'views,subscribe_action,unsubscribe_action',
-      partner.request
-    );
+      request
+    ).catch(error => {
+      onLimit(error);
+      return { unavailable: true, subscribed: 0, unsubscribed: 0, views: 0, reach: null, reachSubscribers: null };
+    });
     const statsUnavailable = stats.unavailable;
-
-    if (includePremiumMetrics) await delay(350);
 
     const wall = includePremiumMetrics
       ? await vkApiRequest<VkWallResponse>('wall.get', accessToken!, {
           owner_id: -groupInfo.id,
           count: 100,
           offset: 0
+        }).catch(error => {
+          onLimit(error);
+          return null;
         })
       : null;
     const stat = {
@@ -411,11 +435,9 @@ async function buildDashboardSummaryItem(
       reach: stats.reach,
       reachSubscribers: stats.reachSubscribers
     };
-    const membersCount = groupInfo.members_count ?? savedGroup.membersCount ?? 0;
+    const membersCount = groupInfo.members_count ?? savedGroup.membersCount ?? null;
     const snapshotGrowth = statsUnavailable ? await loadSnapshotGrowth('vk', String(groupInfo.id), period, membersCount, includePremiumMetrics) : null;
     const activity = wall ? sumWallActivity(wall, period.unixFrom, period.unixTo) : fallback.activity;
-
-    if (includePremiumMetrics) await delay(350);
 
     return {
       savedGroupId: savedGroup.id,
@@ -432,7 +454,9 @@ async function buildDashboardSummaryItem(
       // своего сообщества, даже если VK не вернул is_admin (каналы, владелец без подписки).
       isManagedByUser: isManagedByUser || !statsUnavailable,
       statsAvailable: !statsUnavailable,
-      ...(partner.limited && { vkStatsLimited: true }),
+      ...((limited || partner.limited) && { vkStatsLimited: true }),
+      ...(statsLimited && !denied ? { statsLimited: true } : {}),
+      ...(includePremiumMetrics && !wall && { activityUnavailable: true }),
       growth: {
         total: stat.subscribed - stat.unsubscribed,
         subscribed: stat.subscribed,
@@ -458,6 +482,32 @@ export function isDashboardSummaryItemCacheable(item: DashboardSummaryItem) {
     (item.platform !== 'vk' || (item.reach.total !== null && item.reach.subscribers !== null));
 }
 
+// Подставляем только отсутствующие поля. Не переносим из кеша права,
+// статус владения, ошибки и свежие показатели других частей строки.
+function recoverVkMetrics(item: DashboardSummaryItem, previous: DashboardSummaryItem, at: string) {
+  if (!item.vkStatsLimited || item.error || !isDashboardSummaryItemCacheable(previous)) return item;
+  const recovered = { ...item };
+  if (item.statsLimited && !item.statsAvailable) {
+    recovered.traffic = previous.traffic;
+    recovered.growth = previous.growth;
+    recovered.statsAvailable = true;
+    recovered.cachedMetricsAt = at;
+  }
+  if (item.statsLimited && (item.reach.total === null || item.reach.subscribers === null)) {
+    recovered.reach = {
+      total: item.reach.total ?? previous.reach.total,
+      subscribers: item.reach.subscribers ?? previous.reach.subscribers
+    };
+    recovered.cachedMetricsAt = at;
+  }
+  if (item.activityUnavailable) {
+    recovered.activity = previous.activity;
+    recovered.activityUnavailable = false;
+    recovered.cachedMetricsAt = at;
+  }
+  return recovered;
+}
+
 async function loadDashboardSummaryItem(
   userId: string,
   savedGroup: SavedGroup,
@@ -480,7 +530,13 @@ async function loadDashboardSummaryItem(
   const request = buildDashboardSummaryItem(userId, savedGroup, period, accessToken, managedGroupIds, forceRefresh, includePremiumMetrics)
     .then(async (item) => {
       // Отказ VK и неполную статистику повторяем при следующей загрузке, а не через час.
-      if (isDashboardSummaryItemCacheable(item)) await dashboardSummaryItemCache.set(cacheKey, item);
+      if (isDashboardSummaryItemCacheable(item)) {
+        await dashboardSummaryItemCache.set(cacheKey, item);
+        if (item.platform === 'vk') await lastVkSummary.set(cacheKey, { at: new Date().toISOString(), item });
+      } else if (item.vkStatsLimited) {
+        const previous = await lastVkSummary.get(cacheKey);
+        if (previous) return recoverVkMetrics(item, previous.item, previous.at);
+      }
       return item;
     })
     .finally(() => pendingSummaryItems.delete(pendingKey));
@@ -490,7 +546,9 @@ async function loadDashboardSummaryItem(
 
 export async function getDashboardSummaryItem(userId: string, savedGroupId: string, periodValue: unknown, forceRefresh = false, includePremiumMetrics = true, dateFrom?: unknown, dateTo?: unknown): Promise<DashboardSummaryResult> {
   const period = getPeriod(periodValue, dateFrom, dateTo);
-  const savedGroup = (await getGroups(userId)).find((group) => group.id === savedGroupId && group.isTracked);
+  const savedGroup = /^[a-f0-9]{24}$/i.test(savedGroupId)
+    ? (await getGroups(userId, undefined, [savedGroupId])).find(group => group.id === savedGroupId && group.isTracked)
+    : undefined;
   if (!savedGroup) {
     throw new DomainError('Сообщество не найдено в списке отслеживаемых.', { status: 404, code: 'DASHBOARD_GROUP_NOT_FOUND' });
   }

@@ -13,7 +13,7 @@ const method = 'partnerStats.getGeneralStatsTotal';
 const days = 'partnerStats.getGeneralStatsByPeriod';
 const paused = { vkCode: 9, code: 'VK_STATS_PAUSED' };
 
-test('пауза действует для одного метода пользователя, растёт до 6 часов и сбрасывается после успеха', async t => {
+test('пауза действует для одного метода пользователя, растёт до 90 минут и сбрасывается после успеха', async t => {
   let now = Date.now();
   t.mock.method(Date, 'now', () => now);
   let calls = 0;
@@ -28,7 +28,7 @@ test('пауза действует для одного метода польз�
   assert.equal(calls, 1);
   await assert.rejects(load('other'), paused);
   assert.equal(calls, 2);
-  for (const minutes of [15, 60, 360, 360]) {
+  for (const minutes of [15, 60, 90, 90]) {
     const before: number = calls;
     now += minutes * 60_000 - 1;
     await assert.rejects(load(), paused);
@@ -37,7 +37,7 @@ test('пауза действует для одного метода польз�
     await assert.rejects(load(), paused);
     assert.equal(calls, before + 1);
   }
-  now += 360 * 60_000;
+  now += 90 * 60_000;
   flood = false;
   await load();
   flood = true;

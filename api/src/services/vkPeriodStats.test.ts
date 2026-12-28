@@ -154,3 +154,47 @@ for (const { mode, failDays } of [
     assert.equal(totalRequests, 2);
   });
 }
+
+test('при лимите обоих методов сохраняем свежую стену и берём показатели только того же периода и тарифа', async t => {
+  const userId = new Types.ObjectId().toString();
+  const id = new Types.ObjectId();
+  t.mock.method(SavedGroupModel, 'find', () => ({ sort: () => ({ lean: async () => [{
+    _id: id, userId, platform: 'vk', externalId: '1', vkGroupId: '1', source: 'bookmark', name: 'Test', isTracked: true
+  }] }) }));
+  t.mock.method(VkTokenModel, 'findOne', () => ({ sort: () => ({ lean: async () => ({ accessToken: 'limited-user' }) }) }));
+  t.mock.method(ChannelSnapshotModel, 'find', () => ({ sort: () => ({ lean: async () => [] }) }));
+  t.mock.method(ChannelSnapshotModel, 'findOne', () => ({ sort: () => ({ lean: async () => null }) }));
+  let limited = false;
+  let wallFailed = false;
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    const method = new URL(input).pathname.split('/').at(-1)!;
+    if (method === 'groups.get') return Response.json({ response: { count: 1, items: [1] } });
+    if (method === 'groups.getById') return Response.json({ response: [{ id: 1, name: 'Test', members_count: limited ? 90 : 74 }] });
+    if (method === 'wall.get' && !wallFailed) return Response.json({ response: { count: 1, items: [
+      { date: Math.floor(Date.now() / 1000), likes: { count: limited ? 9 : 5 } }
+    ] } });
+    if (method === 'wall.get' || limited) return Response.json({ error: { error_code: 9, error_msg: 'Flood control' } });
+    return Response.json({ response: { owner: { reach: { all: 17, subscribers: 11 }, views: { all: 173 } } } });
+  });
+  const load = async (period = 'last7days', full = true) =>
+    (await getDashboardSummaryItem(userId, String(id), period, true, full)).groups[0];
+  const initial = await load();
+  assert.equal(initial.activity.likes, 5);
+  wallFailed = true;
+  const brokenWall = await load();
+  assert.equal(brokenWall.activity.likes, 5);
+  assert.ok(brokenWall.cachedMetricsAt);
+  wallFailed = false;
+  limited = true;
+  const recovered = await load();
+  assert.equal(recovered.membersCount, 90);
+  assert.equal(recovered.activity.likes, 9);
+  assert.equal(recovered.traffic.views, 173);
+  assert.ok(recovered.cachedMetricsAt);
+  assert.equal(isDashboardSummaryItemCacheable(recovered), false);
+  for (const row of [await load('yesterday'), await load('last7days', false)]) {
+    assert.equal(row.cachedMetricsAt, undefined);
+    assert.equal(row.statsAvailable, false);
+    assert.equal(row.reach.total, null);
+  }
+});

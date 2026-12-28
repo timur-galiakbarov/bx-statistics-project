@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 const VK_API_BASE_URL = 'https://api.vk.com/method';
 const VK_API_VERSION = '5.131';
 const VK_TOO_MANY_REQUESTS_CODE = 6;
@@ -107,6 +109,31 @@ async function performVkApiRequest<T>(
   return payload.response;
 }
 
+// Один бюджет для чтения с тем же ключом во всех вкладках, включая фоновые
+// счётчики. В очереди храним только отпечаток ключа. Публикации не задерживаем.
+const readQueues = new Map<string, Promise<void>>();
+async function scheduleRead<T>(token: string, run: () => Promise<T>) {
+  const key = createHash('sha256').update(token).digest('hex');
+  const previous = readQueues.get(key);
+  let release!: () => void;
+  const slot = new Promise<void>(resolve => { release = resolve; });
+  readQueues.set(key, slot);
+  await previous;
+  const started = performance.now();
+  let interval = 360;
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof VkApiError && error.vkCode === 6) interval = 1100;
+    throw error;
+  } finally {
+    setTimeout(() => {
+      if (readQueues.get(key) === slot) readQueues.delete(key);
+      release();
+    }, Math.max(0, interval - (performance.now() - started)));
+  }
+}
+
 export async function vkApiRequest<T>(
   method: string,
   accessToken: string,
@@ -114,9 +141,14 @@ export async function vkApiRequest<T>(
   httpMethod: 'GET' | 'POST' = 'GET',
   signal?: AbortSignal
 ) {
+  const queued = /^(groups\.get(ById)?|groups\.search|wall\.get|partnerStats\..+)$/.test(method);
+  const send = () => {
+    signal?.throwIfAborted();
+    return performVkApiRequest<T>(method, accessToken, params, httpMethod, signal);
+  };
   for (let attempt = 0; attempt <= VK_RETRY_DELAYS_MS.length; attempt++) {
     try {
-      return await performVkApiRequest<T>(method, accessToken, params, httpMethod, signal);
+      return await (queued ? scheduleRead(accessToken, send) : send());
     } catch (error) {
       if (
         error instanceof VkApiError &&

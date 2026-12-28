@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { apiPost } from '../api/client';
+import { checkLoginSession } from '../utils/accountLoading';
+import { apiGet, apiPost } from '../api/client';
 import { getAfterLoginPath, rememberAfterLogin } from '../utils/afterLogin';
 
 type Props = {
@@ -29,10 +30,36 @@ export function LoginPage({ onDevLogin }: Props) {
     rememberAfterLogin(next);
   }, [next]);
 
+  useEffect(() => {
+    if (busy) return;
+    let current = true;
+    const resume = async () => {
+      if (document.visibilityState !== 'visible') return;
+      const session = await checkLoginSession(apiGet);
+      if (current && session === 'active') await onDevLogin();
+    };
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('pageshow', resume);
+    return () => {
+      current = false;
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('pageshow', resume);
+    };
+  }, [busy, onDevLogin]);
+
   async function startVk(path = '/api/auth/vk/start') {
     setBusy(true);
     setLoginError('');
     try {
+      if (path === '/api/auth/vk/start') {
+        const session = await checkLoginSession(apiGet);
+        if (session === 'active') {
+          await onDevLogin();
+          setBusy(false);
+          return;
+        }
+        if (session === 'error') throw new Error('Не удалось проверить вход. Попробуйте ещё раз.');
+      }
       const result = await apiPost<{ authorizeUrl: string }>(path, { next: safeNext ?? undefined });
       window.location.assign(result.authorizeUrl);
     } catch (error) {

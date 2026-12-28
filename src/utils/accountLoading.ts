@@ -50,3 +50,13 @@ export async function refreshCounts(
     if (current() && counts.length) apply(counts);
   }
 }
+
+// Старая вкладка входа может пережить авторизацию в другой вкладке.
+export async function checkLoginSession(get: (path: string) => Promise<unknown>) {
+  try {
+    await get('/api/account/me');
+    return 'active';
+  } catch (error) {
+    return unauthorized(error) ? 'expired' : 'error';
+  }
+}

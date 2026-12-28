@@ -178,6 +178,8 @@ export type VkListResponse<T> = {
 export type DashboardPeriod = 'today' | 'yesterday' | 'last7days' | 'last30days' | 'last90days' | 'currentMonth' | 'custom';
 
 export type DashboardSummaryItem = {
+  activityUnavailable?: boolean;
+  cachedMetricsAt?: string;
   vkStatsLimited?: boolean;
   savedGroupId: string;
   source: string;

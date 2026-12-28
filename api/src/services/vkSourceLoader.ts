@@ -41,12 +41,16 @@ export type SourcePayload = {
 
 /** The user's own token first (own quota), then the app service key. */
 export async function vkRequest<T>(userId: string, method: string, params: Record<string, string | number>) {
+  return withVkReadToken(userId, token => vkApiRequest<T>(method, token, params));
+}
+
+export async function withVkReadToken<T>(userId: string, read: (token: string) => Promise<T>) {
   const userToken = await getVkAccessToken(userId);
   const tokens = [userToken, env.vkServiceKey].filter((token): token is string => Boolean(token));
   if (!tokens.length) throw new DomainError('Проверка VK временно недоступна.', { status: 503, code: 'VK_TOKEN_REQUIRED' });
   for (const [index, token] of tokens.entries()) {
     try {
-      return await vkApiRequest<T>(method, token, params);
+      return await read(token);
     } catch (error) {
       // An expired or limited user token: retry with the service key.
       const retry = error instanceof VkApiError && [5, 6, 29].includes(error.vkCode ?? -1) && index < tokens.length - 1;

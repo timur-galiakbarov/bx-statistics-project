@@ -1,3 +1,4 @@
+import { getVkGroupCard, type VkGroupCard } from './vkGroupCards.js';
 import { partnerStatsForUser } from './partnerStatsPause.js';
 import { getGroups, getVkAccessToken } from '../repositories/accountRepository.js';
 import { DomainError } from '../errors/domainError.js';
@@ -14,18 +15,9 @@ import { CUSTOM_PERIOD_TOO_LONG_MESSAGE, getAnalyticsPeriod, sumPartnerStatsDays
 
 type DashboardPeriod = 'today' | 'yesterday' | 'last7days' | 'last30days' | 'last90days' | 'currentMonth' | 'custom';
 
-type VkGroupInfo = {
-  id: number;
-  name: string;
-  screen_name?: string;
-  photo_100?: string;
-  photo_200?: string;
-  members_count?: number;
-};
-
 type VkGroupsGetResponse = {
   count: number;
-  items: Array<number | VkGroupInfo>;
+  items: Array<number | VkGroupCard>;
 };
 
 type VkWallResponse = {
@@ -379,14 +371,10 @@ async function buildDashboardSummaryItem(
       describeVkFailure(error, userId, true);
       limited = true;
     }
-    const groupInfoList: VkGroupInfo[] = await vkApiRequest<VkGroupInfo[]>('groups.getById', accessToken!, {
-      group_id: groupId,
-      fields: 'members_count,counters,description,photo_100,photo_200,screen_name'
-    }).catch(error => {
+    const groupInfo: VkGroupCard | undefined = await getVkGroupCard(userId, accessToken!, groupId, forceRefresh).catch(error => {
       onLimit(error);
-      return [{ id: Number(groupId), name: savedGroup.name, members_count: savedGroup.membersCount ?? undefined } satisfies VkGroupInfo];
+      return { id: Number(groupId), name: savedGroup.name, members_count: savedGroup.membersCount ?? undefined };
     });
-    const groupInfo = groupInfoList[0];
 
     if (!groupInfo) {
       return { ...fallback, error: { code: 'VK_GROUP_NOT_FOUND', message: 'Группа не найдена.' } };

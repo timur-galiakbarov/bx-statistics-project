@@ -1,7 +1,8 @@
+import { vkDiagnostics } from './vkDiagnostics.js';
 import type { PartnerStatsRequest } from './partnerStatsClient.js';
 import { redis } from './redis.js';
 import { TtlCache } from './ttlCache.js';
-import { VkApiError, vkApiRequest } from './vkClient.js';
+import { shareVkRead, VkApiError, vkApiRequest } from './vkClient.js';
 
 const delays = [15, 60, 90].map(minutes => minutes * 60_000);
 const historyMs = 24 * 60 * 60_000;
@@ -55,7 +56,7 @@ async function inOrder<T>(key: string, run: () => Promise<T>) {
 
 export function partnerStatsForUser(userId: string, send: PartnerStatsRequest = vkApiRequest) {
   let limited = false;
-  const request: PartnerStatsRequest = <T>(...args: Parameters<PartnerStatsRequest>) => inOrder(userId, async () => {
+  const queued: PartnerStatsRequest = <T>(...args: Parameters<PartnerStatsRequest>) => inOrder(userId, async () => {
     const key = `vk:partnerStats:pause:${userId}:${args[0]}`;
     const state = await readPause(key);
     if (!state || state.until <= Date.now()) {
@@ -71,11 +72,21 @@ export function partnerStatsForUser(userId: string, send: PartnerStatsRequest = 
           userId, groupId: error.groupId ?? null, method: args[0], vkCode: 9, pauseMinutes: delays[level] / 60_000
         }));
       }
+    } else {
+      vkDiagnostics.record(args[0], 'paused');
     }
-    limited = true;
     throw new VkApiError('ВКонтакте временно ограничил запросы расширенной статистики', {
       code: 'VK_STATS_PAUSED', status: 429, vkCode: 9
     });
   });
+  const request: PartnerStatsRequest = async <T>(...args: Parameters<PartnerStatsRequest>) => {
+    const [method, token, params, httpMethod = 'GET'] = args;
+    try {
+      return await shareVkRead(userId, method, token, { httpMethod, params }, () => queued<T>(...args));
+    } catch (error) {
+      if (error instanceof VkApiError && error.code === 'VK_STATS_PAUSED') limited = true;
+      throw error;
+    }
+  };
   return { request, get limited() { return limited; } };
 }

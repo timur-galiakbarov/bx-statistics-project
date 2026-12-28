@@ -1,3 +1,4 @@
+import { vkRequestUser } from '../services/vkDiagnostics.js';
 import { refreshVkManagement } from '../services/vkManagementService.js';
 import type { NextFunction, Request, Response } from 'express';
 import { env } from '../config/env.js';
@@ -24,7 +25,10 @@ export async function attachUser(req: Request, res: Response, next: NextFunction
     req.user = await getUserBySession(sessionId);
 
     if (req.user) {
-      void refreshVkManagement(req.user.id).catch(() => console.error('Failed to refresh VK management status'));
+      const userId = req.user.id;
+      vkRequestUser.run(userId, () => {
+        void refreshVkManagement(userId).catch(() => console.error('Failed to refresh VK management status'));
+      });
     }
 
     // Залогиненный пользователь пришёл на сайт по ссылке с метками: лендинг
@@ -38,7 +42,8 @@ export async function attachUser(req: Request, res: Response, next: NextFunction
       res.clearCookie(acquisitionCookieName, { path: '/' });
     }
 
-    next();
+    if (req.user) vkRequestUser.run(req.user.id, next);
+    else next();
   } catch (error) {
     next(error);
   }

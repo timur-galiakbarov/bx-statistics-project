@@ -1,3 +1,4 @@
+import { vkDiagnostics, vkRequestUser } from './vkDiagnostics.js';
 import { createHash } from 'node:crypto';
 
 const VK_API_BASE_URL = 'https://api.vk.com/method';
@@ -134,6 +135,24 @@ async function scheduleRead<T>(token: string, run: () => Promise<T>) {
   }
 }
 
+const pendingReads = new Map<string, Promise<unknown>>();
+
+// Объединяем только совпадающие чтения до завершения запроса, включая повторы.
+// Запросы со своим сигналом отмены должны оставаться независимыми.
+export function shareVkRead<T>(
+  userId: string, method: string, token: string, params: Record<string, unknown>, run: () => Promise<T>
+): Promise<T> {
+  const key = createHash('sha256').update(JSON.stringify([userId, method, token, params])).digest('hex');
+  const pending = pendingReads.get(key);
+  if (pending) {
+    vkDiagnostics.record(method, 'joined');
+    return pending as Promise<T>;
+  }
+  const result = run().finally(() => pendingReads.delete(key));
+  pendingReads.set(key, result);
+  return result;
+}
+
 export async function vkApiRequest<T>(
   method: string,
   accessToken: string,
@@ -141,14 +160,35 @@ export async function vkApiRequest<T>(
   httpMethod: 'GET' | 'POST' = 'GET',
   signal?: AbortSignal
 ) {
+  const run = () => sendWithRetry<T>(method, accessToken, params, httpMethod, signal);
+  if (!signal && method === 'wall.get' && httpMethod === 'GET') {
+    return shareVkRead(vkRequestUser.getStore() ?? '', method, accessToken, params, run);
+  }
+  return run();
+}
+
+async function sendWithRetry<T>(
+  method: string,
+  accessToken: string,
+  params: Record<string, string | number | boolean | undefined>,
+  httpMethod: 'GET' | 'POST' = 'GET',
+  signal?: AbortSignal
+) {
   const queued = /^(groups\.get(ById)?|groups\.search|wall\.get|partnerStats\..+)$/.test(method);
-  const send = () => {
+  const send = async (attempt: number) => {
     signal?.throwIfAborted();
-    return performVkApiRequest<T>(method, accessToken, params, httpMethod, signal);
+    try {
+      const result = await performVkApiRequest<T>(method, accessToken, params, httpMethod, signal);
+      vkDiagnostics.record(method, 'success', { retry: attempt > 0 });
+      return result;
+    } catch (error) {
+      vkDiagnostics.record(method, 'failure', { retry: attempt > 0, code: error instanceof VkApiError ? error.vkCode : undefined });
+      throw error;
+    }
   };
   for (let attempt = 0; attempt <= VK_RETRY_DELAYS_MS.length; attempt++) {
     try {
-      return await (queued ? scheduleRead(accessToken, send) : send());
+      return await (queued ? scheduleRead(accessToken, () => send(attempt)) : send(attempt));
     } catch (error) {
       if (
         error instanceof VkApiError &&

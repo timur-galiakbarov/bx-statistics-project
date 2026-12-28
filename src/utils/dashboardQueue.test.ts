@@ -17,3 +17,12 @@ test('при прокрутке 182 групп сначала загружают
   assert.equal(new Set(pending.map(dashboardRowKey)).size, 179);
   assert.notEqual(dashboardRowKey(groups[0]), dashboardRowKey({ ...groups[0], externalId: 'new' }));
 });
+
+test('без прокрутки очередь отдаёт все 182 группы ровно один раз', () => {
+  const pending = Array.from({ length: 182 }, (_, i) => ({ id: String(i) } as SavedGroup));
+  const visible = new Set(pending.slice(0, 10).map(group => group.id));
+  const expected = pending.map(group => group.id);
+  const loaded: string[] = [];
+  while (pending.length) loaded.push(takeDashboardRow(pending, visible).id);
+  assert.deepEqual(loaded, expected);
+});

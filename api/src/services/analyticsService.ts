@@ -1,3 +1,4 @@
+import { getVkGroupCard } from './vkGroupCards.js';
 import { partnerStatsForUser } from './partnerStatsPause.js';
 import { getVkAccessToken } from '../repositories/accountRepository.js';
 import { isVkStatsUnavailableError, VkApiError, vkApiRequest } from './vkClient.js';
@@ -14,17 +15,6 @@ import {
   getWallCompleteness,
   sumPartnerStatsDays
 } from './analyticsUtils.js';
-
-type VkGroupInfo = {
-  id: number;
-  is_admin?: number | boolean;
-  name: string;
-  screen_name?: string;
-  description?: string;
-  photo_100?: string;
-  photo_200?: string;
-  members_count?: number;
-};
 
 type VkWallPost = {
   id: number;
@@ -420,7 +410,8 @@ async function loadCommunityAnalytics(
   groupId: string,
   periodValue: unknown,
   dateFromValue?: unknown,
-  dateToValue?: unknown
+  dateToValue?: unknown,
+  forceRefresh = false
 ) {
   const accessToken = await getVkAccessToken(userId);
 
@@ -440,11 +431,7 @@ async function loadCommunityAnalytics(
   }
   const previousPeriod = getPreviousAnalyticsPeriod(period);
   const warnings: string[] = [];
-  const groupInfoList = await vkApiRequest<VkGroupInfo[]>('groups.getById', accessToken, {
-    group_id: groupId,
-    fields: 'members_count,counters,description,photo_100,photo_200,screen_name,is_admin'
-  });
-  const groupInfo = groupInfoList[0];
+  const groupInfo = await getVkGroupCard(userId, accessToken, groupId, forceRefresh);
 
   if (!groupInfo) {
     throw new VkApiError('VK group was not found', {
@@ -666,7 +653,7 @@ export async function getCommunityAnalytics(
     }
   }
 
-  const analytics = await loadCommunityAnalytics(userId, groupId, periodValue, dateFromValue, dateToValue);
+  const analytics = await loadCommunityAnalytics(userId, groupId, periodValue, dateFromValue, dateToValue, forceRefresh);
   if (isCommunityAnalyticsCacheable(analytics)) communityAnalyticsCache.set(cacheKey, analytics);
 
   return analytics;

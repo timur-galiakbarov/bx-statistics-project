@@ -1,3 +1,4 @@
+import { VkCommunityConnections } from '../components/VkCommunityConnections';
 import { ContentPlanSharing } from '../components/ContentPlanSharing';
 import { LogOut, MessageCircle, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -90,6 +91,7 @@ export function AccountPage({ user, groups, hasPaidAccess, onAccountChanged, onL
           </a>
         </section>
       </div>
+      {user?.vkCommunityPilot && <VkCommunityConnections key={user.id} />}
       {user?.id && <ContentPlanSharing key={user.id} userId={user.id} canManage={user.isAdmin} />}
       {message && <div className="form-message" role="alert">{message}</div>}
       <section className="panel profile-history">

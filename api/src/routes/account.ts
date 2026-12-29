@@ -42,8 +42,11 @@ import { getAdminExport } from '../services/adminExportService.js';
 import { SurveyResponseModel, surveyOutcomes, surveyPlaces } from '../models/SurveyResponse.js';
 import { getAdminPlacementStats } from '../services/placementStatsService.js';
 import { refreshSavedSourceCounts } from '../services/savedSourceService.js';
+import { canConnectCommunities } from '../services/vkCommunityAccess.js';
+import { communityRouter } from './vkCommunities.js';
 
 export const accountRouter = Router();
+accountRouter.use('/vk-communities', requireUser, communityRouter);
 accountRouter.use('/content-plan-access', requireUser, contentPlanSharingRouter);
 
 function savedSourceFromBody(body: any, source: 'free' | 'bonus' | 'bookmark' | 'managed') {
@@ -94,6 +97,7 @@ accountRouter.get('/me', requireUser, async (req, res, next) => {
           trialEndsAt: user.trialEndsAt,
           freeGroupsDisabled: user.freeGroupsDisabled,
           isAdmin: user.isAdmin,
+          vkCommunityPilot: canConnectCommunities(user),
           enforceAccessRestrictions: user.enforceAccessRestrictions,
           reportPass: getUserReportPassState(user),
           vkReports: await getNotificationSettings(user),

@@ -1,5 +1,5 @@
 import { getVkGroupCard } from './vkGroupCards.js';
-import { partnerStatsForUser } from './partnerStatsPause.js';
+import { partnerStatsForCommunity } from './partnerStatsPause.js';
 import { getVkAccessToken } from '../repositories/accountRepository.js';
 import { isVkStatsUnavailableError, VkApiError, vkApiRequest } from './vkClient.js';
 import { fetchContentStatsAllTime, fetchContentStatsByPeriod, fetchGeneralStatsByPeriod, fetchGeneralStatsTotal, type PartnerStatsRequest } from './partnerStatsClient.js';
@@ -440,7 +440,7 @@ async function loadCommunityAnalytics(
     });
   }
 
-  const partner = partnerStatsForUser(userId);
+  const partner = await partnerStatsForCommunity(userId, groupInfo.id);
   let statsUnavailable = false;
   let statsUnavailableReason: string | null = null;
   const stats = await getStatsForPeriod(accessToken, groupInfo.id, period, (reason) => {

@@ -9,6 +9,9 @@ export const env = {
   oauthStateCookie: process.env.OAUTH_STATE_COOKIE ?? 'socstat_oauth_state',
   mongoUri: process.env.MONGO_URI ?? 'mongodb://localhost:27017/socstat',
   mongoServerSelectionTimeoutMs: Number(process.env.MONGO_SERVER_SELECTION_TIMEOUT_MS ?? 5000),
+  vkCommunityPilot: process.env.VK_COMMUNITY_PILOT !== '0',
+  vkCommunityParticipants: new Set(['vk:30647716', 'socstat:6a8d82f5af9fb4483f14d15c']),
+  vkCommunityKey: (process.env.VK_COMMUNITY_TOKEN_KEY || process.env.CONTENT_PLAN_BOT_TOKEN_KEY || '').trim(),
   vkClientId: process.env.VK_CLIENT_ID ?? '5358505',
   vkClientSecret: process.env.VK_CLIENT_SECRET ?? '',
   // Сервисный ключ приложения: основной ключ ночных срезов VK, запросы идут от имени приложения.

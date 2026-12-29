@@ -5773,3 +5773,16 @@ p.competitors-error { margin-top: 12px !important; padding: 10px 12px; border-ra
 .profile-sharing-person img { border-radius: 50%; }
 .profile-sharing-person small { color: #65716c; display: block; margin-top: 4px; }
 .profile-sharing-person button { margin-left: auto; }
+
+.vk-connections { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.vk-connections :is(p, h2) { margin: 0; }
+.vk-connections h2 { font-size: 19px; }
+.vk-connections p, .vk-connect-row small { color: #56625e; line-height: 1.5; }
+.vk-connect-actions, .vk-connect-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.vk-connect-actions input { min-width: 0; flex: 1 1 210px; padding: 11px; border: 1px solid var(--profile-line); border-radius: 10px; font: inherit; }
+.vk-connections input:focus-visible { outline: 2px solid #59635e; outline-offset: 2px; }
+.vk-connect-list { max-height: 360px; overflow-y: auto; }
+.vk-connect-row { border-bottom: 1px solid var(--profile-line); padding: 12px 4px; }
+.vk-connect-row label { display: flex; gap: 12px; align-items: center; flex: 1 1 220px; overflow-wrap: anywhere; }
+.vk-connect-row input { flex: 0 0 18px; height: 18px; }
+.vk-connect-row small { display: block; margin-top: 3px; }

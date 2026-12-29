@@ -1,3 +1,4 @@
+import { finishCommunityAuth } from './vkCommunities.js';
 import { refreshVkManagement } from '../services/vkManagementService.js';
 import { randomBytes } from 'node:crypto';
 import { Router, type Request, type Response } from 'express';
@@ -291,7 +292,7 @@ authRouter.get('/vk/publishing-start', (_req, res) => {
   }));
 });
 
-authRouter.get('/vk/callback', async (req, res, next) => {
+authRouter.get('/vk/callback', finishCommunityAuth, async (req, res, next) => {
   try {
     const code = typeof req.query.code === 'string' ? req.query.code : undefined;
     const state = typeof req.query.state === 'string' ? req.query.state : undefined;

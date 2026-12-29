@@ -1,5 +1,5 @@
 import { getVkGroupCard, type VkGroupCard } from './vkGroupCards.js';
-import { partnerStatsForUser } from './partnerStatsPause.js';
+import { partnerStatsForCommunity } from './partnerStatsPause.js';
 import { getGroups, getVkAccessToken } from '../repositories/accountRepository.js';
 import { DomainError } from '../errors/domainError.js';
 import type { SavedGroup, SocialPlatform } from '../store/types.js';
@@ -380,7 +380,7 @@ async function buildDashboardSummaryItem(
       return { ...fallback, error: { code: 'VK_GROUP_NOT_FOUND', message: 'Группа не найдена.' } };
     }
 
-    const partner = partnerStatsForUser(userId);
+    const partner = await partnerStatsForCommunity(userId, groupInfo.id);
     let statsLimited = false;
     let denied = false;
     const request: PartnerStatsRequest = async <T>(...args: Parameters<PartnerStatsRequest>) => {

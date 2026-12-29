@@ -27,6 +27,7 @@ import { telegramRouter } from './routes/telegram.js';
 import { snapshotsRouter } from './routes/snapshots.js';
 import { describeVkFailure, VkApiError } from './services/vkClient.js';
 import { DomainError } from './errors/domainError.js';
+import { canConnectCommunities, communitySession } from './services/vkCommunityAccess.js';
 import { redactInvitationTokens } from './services/invitationPrivacy.js';
 
 export function createApp() {
@@ -39,9 +40,13 @@ export function createApp() {
   app.use(express.urlencoded({ extended: true }));
   app.use(cookieParser());
   // Токен приглашения живёт в адресе. В журнал запросов он попадать не должен.
-  morgan.token('url', (req) => redactInvitationTokens((req as express.Request).originalUrl ?? req.url));
+  morgan.token('url', (req) => req.url?.startsWith('/api/auth/vk/callback') ? '/api/auth/vk/callback' : redactInvitationTokens((req as express.Request).originalUrl ?? req.url));
   app.use(morgan('dev'));
   app.use(attachUser);
+  app.use((req, _res, next) => {
+    if (req.user && canConnectCommunities(req.user)) communitySession.run(req.user.id, next);
+    else next();
+  });
 
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', service: 'socstat-api' });

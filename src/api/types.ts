@@ -10,6 +10,7 @@ export type User = {
   activeToExact?: string;
   trialEndsAt?: string;
   freeGroupsDisabled?: boolean;
+  vkCommunityPilot?: boolean;
   isAdmin: boolean;
   enforceAccessRestrictions: boolean;
   /** Бесплатный полный отчёт без доступа; null, когда доступ активен. */

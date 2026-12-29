@@ -1,3 +1,4 @@
+import { communityCredential } from './vkCommunityAccess.js';
 import { vkDiagnostics } from './vkDiagnostics.js';
 import type { PartnerStatsRequest } from './partnerStatsClient.js';
 import { redis } from './redis.js';
@@ -54,10 +55,20 @@ async function inOrder<T>(key: string, run: () => Promise<T>) {
   }
 }
 
-export function partnerStatsForUser(userId: string, send: PartnerStatsRequest = vkApiRequest) {
+type Credential = NonNullable<Awaited<ReturnType<typeof communityCredential>>>;
+
+export async function partnerStatsForCommunity(userId: string, groupId: number) {
+  const credential = await communityCredential(userId, String(groupId));
+  return partnerStatsForUser(userId, vkApiRequest, credential);
+}
+
+export function partnerStatsForUser(userId: string, send: PartnerStatsRequest = vkApiRequest, credential?: Credential) {
+  const source = credential ? userId + ':community:' + credential.groupId : userId;
   let limited = false;
+  let invalid = false;
   const queued: PartnerStatsRequest = <T>(...args: Parameters<PartnerStatsRequest>) => inOrder(userId, async () => {
-    const key = `vk:partnerStats:pause:${userId}:${args[0]}`;
+    const key = `vk:partnerStats:pause:${source}:${args[0]}`;
+    if (invalid) throw new VkApiError('Подключите сообщество заново', { vkCode: 15 });
     const state = await readPause(key);
     if (!state || state.until <= Date.now()) {
       try {
@@ -65,6 +76,11 @@ export function partnerStatsForUser(userId: string, send: PartnerStatsRequest = 
         if (state) await savePause(key);
         return result;
       } catch (error) {
+        if (credential && error instanceof VkApiError && [5, 27].includes(error.vkCode ?? 0)) {
+          invalid = true;
+          await credential.invalidate();
+          throw new VkApiError('Подключите сообщество заново', { vkCode: 15 });
+        }
         if (!(error instanceof VkApiError) || error.vkCode !== 9) throw error;
         const level = Math.min((state?.level ?? -1) + 1, delays.length - 1);
         await savePause(key, { level, until: Date.now() + delays[level] });
@@ -80,6 +96,11 @@ export function partnerStatsForUser(userId: string, send: PartnerStatsRequest = 
     });
   });
   const request: PartnerStatsRequest = async <T>(...args: Parameters<PartnerStatsRequest>) => {
+    if (credential) {
+      if (String(args[2].owner_id) !== '-' + credential.groupId) throw new Error('Community owner mismatch');
+      args[1] = credential.token;
+      args[3] = 'POST';
+    }
     const [method, token, params, httpMethod = 'GET'] = args;
     try {
       return await shareVkRead(userId, method, token, { httpMethod, params }, () => queued<T>(...args));

@@ -80,7 +80,7 @@ communityRouter.post('/start', async (req, res) => {
     const state = 'community_' + randomBytes(24).toString('hex');
     const params = new URLSearchParams({
       client_id: env.vkClientId, redirect_uri: env.vkPublicRedirectUrl, response_type: 'code',
-      group_ids: selected.map(group => group.id).join(','), scope: '0', v: '5.199', state
+      group_ids: selected.map(group => group.id).join(','), v: '5.199', state
     });
     await redis.set(stateKey(req, state), JSON.stringify(selected), { EX: 600 });
     res.json({ success: true, data: { url: 'https://oauth.vk.com/authorize?' + params } });

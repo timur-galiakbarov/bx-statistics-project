@@ -97,6 +97,7 @@ test('OAuth привязан к сессии, сохраняет только в
   const result = await visit('/groups/start', 'a', { ids: ['11', '22'] });
   const auth = new URL((await result.json() as { data: { url: string } }).data.url);
   assert.equal(auth.searchParams.get('group_ids'), '11,22');
+  assert.equal(auth.searchParams.has('scope'), false);
   const callback = '/callback?code=demo&state=' + auth.searchParams.get('state');
   const location = async (session: string) => (await visit(callback, session)).headers.get('location') ?? '';
   assert.match(await location('b'), /expired/);
